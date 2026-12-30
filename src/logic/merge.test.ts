@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPowerDamage, composePower, decomposePower, enemyDisplayCount, visualComposition } from './merge.ts';
+import { applyPowerDamage, composePower, decomposePower, enemyDisplayCount, enemyShowsElite, visualComposition } from './merge.ts';
 
 describe('soldier merge and breakdown', () => {
   it('merges 10 basic into 1 heavy and preserves power', () => {
@@ -31,7 +31,16 @@ describe('soldier merge and breakdown', () => {
     const merged = visualComposition(120);
     expect(merged.some((unit) => unit.tier === 'mech')).toBe(true);
     expect(merged.length).toBeGreaterThanOrEqual(16);
-    expect(visualComposition(9999).length).toBeLessThanOrEqual(36);
+    expect(visualComposition(9999).length).toBeLessThanOrEqual(30);
+  });
+
+  it('shows a large merged army as high-tier units instead of a basic crowd', () => {
+    const army = visualComposition(1200);
+    const basics = army.filter((unit) => unit.tier === 'basic').length;
+    const high = army.length - basics;
+    expect(army.some((unit) => unit.tier === 'giant')).toBe(true);
+    expect(high).toBeGreaterThan(basics);
+    expect(basics).toBeLessThanOrEqual(6);
   });
 
   it('renders one enemy body per unit until the display cap', () => {
@@ -41,5 +50,8 @@ describe('soldier merge and breakdown', () => {
     expect(enemyDisplayCount(16)).toBe(16);
     expect(enemyDisplayCount(17)).toBe(16);
     expect(enemyDisplayCount(220)).toBe(16);
+    expect(enemyShowsElite(16)).toBe(false);
+    expect(enemyShowsElite(17)).toBe(true);
+    expect(enemyShowsElite(210)).toBe(true);
   });
 });

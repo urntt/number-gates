@@ -46,6 +46,8 @@ describe('endless generator', () => {
     expect(late.mul.value).toBe(2);
     expect(scaledMathPair(20, rng).mul.value).toBe(2);
     expect(expectedArmy(24)).toBeGreaterThan(expectedArmy(8));
+    expect(expectedArmy(400)).toBe(expectedArmy(240));
+    expect(expectedArmy(400)).toBeLessThanOrEqual(1800);
   });
 
   it('offers multiply gates sparingly after the opening', () => {

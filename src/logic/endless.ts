@@ -12,10 +12,14 @@ export function endlessDifficulty(index: number): number {
   return 1 + i * 0.14;
 }
 
+/** Late endless armies stay inside a readable badge range. */
+export const ENDLESS_ARMY_CAP = 1800;
+
 export function expectedArmy(index: number): number {
   const i = Math.max(0, Math.floor(index));
   // Opening multiplies lift the squad; later growth comes from adds that track this curve.
-  return Math.round(18 + i * 6.4 + Math.pow(i, 1.08) * 2.2);
+  const raw = Math.round(18 + i * 6.4 + Math.pow(i, 1.08) * 2.2);
+  return Math.min(ENDLESS_ARMY_CAP, raw);
 }
 
 export function scaledMathPair(index: number, rng: () => number): { add: GateDef; mul: GateDef } {
@@ -60,7 +64,7 @@ function crowdCount(index: number): number {
   const pressure = 0.55 + Math.min(1.35, index * 0.02);
   const opening = index < 4 ? 0.72 : 1;
   const surge = 1 + Math.max(0, index - 14) * 0.07;
-  return Math.max(4, Math.round((par * pressure + index * 1.4) * opening * surge));
+  return Math.min(480, Math.max(4, Math.round((par * pressure + index * 1.4) * opening * surge)));
 }
 
 function crateHp(index: number): number {

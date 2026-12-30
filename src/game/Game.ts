@@ -225,7 +225,7 @@ export class Game {
       }
       for (const cue of this.world.takeSfx()) this.playCue(cue);
       this.audio.setMood(snap.bossHp !== null ? 'boss' : 'fight');
-      this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ());
+      this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ(), snap.bossIntro);
       if (snap.failed || snap.finished) this.finishRun(snap.finished && !snap.failed);
     } else if (this.world && this.paused) {
       const snap = this.world.snapshot();
@@ -240,12 +240,12 @@ export class Game {
 
   private noteFrame(dt: number): void {
     this.frameMs = this.frameMs * 0.9 + dt * 1000 * 0.1;
-    if (this.frameMs < 27) {
+    if (this.frameMs < 33) {
       this.slowFrames = 0;
       return;
     }
     this.slowFrames += 1;
-    if (this.slowFrames < 40) return;
+    if (this.slowFrames < 55) return;
     const current = this.runtimeQuality ?? this.save.settings.quality;
     const next: QualityId | null = current === 'high' ? 'medium' : current === 'medium' ? 'low' : null;
     this.slowFrames = 0;

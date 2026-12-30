@@ -91,7 +91,8 @@ html, body, #app {
   position: relative;
   width: 16px; height: 26px; border-radius: 7px 7px 4px 4px;
   background: linear-gradient(#60a5fa, #1d4ed8);
-  animation: march 0.48s ease-in-out infinite alternate;
+  animation: breathe 1.7s ease-in-out infinite;
+  transform-origin: 50% 100%;
   box-shadow: 0 6px 0 -2px #1e3a8a;
 }
 .menu-army i::before {
@@ -109,7 +110,7 @@ button { transition: transform 0.12s ease, filter 0.12s ease; }
 button:hover { filter: brightness(1.05); }
 button:active { transform: translateY(2px) scale(0.98); }
 @keyframes gate-fly { from { transform: translateY(0) scale(0.78); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(90px) scale(1.05); opacity: 0; } }
-@keyframes march { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+@keyframes breathe { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-3px) scaleY(1.06); } }
 @keyframes logo-pop { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
 .logo-mark {
   width: 86px; height: 86px; margin: 8px auto 10px;
@@ -150,9 +151,17 @@ button {
   box-shadow: 0 8px 18px rgba(245,197,66,0.24), inset 0 1px 0 rgba(255,255,255,0.45);
   cursor: pointer;
 }
-button.secondary, button.ghost, .icon-btn, .hud-btn {
+button.secondary, button.ghost, .icon-btn {
   color: var(--text); background: rgba(255,255,255,0.1);
   border: 1px solid var(--line); box-shadow: none;
+}
+.hud-btn {
+  color: #f8fafc;
+  background: rgba(7, 14, 28, 0.86);
+  border: 1px solid rgba(255,255,255,0.2);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+  font-weight: 800;
+  letter-spacing: 1px;
 }
 button:disabled { opacity: 0.45; cursor: default; }
 button:active { transform: translateY(1px); }
@@ -162,7 +171,7 @@ button:active { transform: translateY(1px); }
 .topbar h2 { margin: 0; font-size: 22px; }
 
 .hud { position: absolute; inset: 0; padding: calc(10px + var(--safe-top)) 10px calc(12px + var(--safe-bottom)); display: flex; flex-direction: column; justify-content: space-between; }
-.hud-bottom { padding: 8px 4px 0; }
+.hud-bottom { padding: 8px 4px 28px; }
 .hud-bottom .hint {
   display: block;
   width: fit-content;
@@ -255,18 +264,24 @@ button:active { transform: translateY(1px); }
 .result-stars .on { color: #475569; }
 .result-stars .on.show { color: var(--gold); animation: pop 0.4s ease; }
 .result-badge { animation: pop 0.45s ease; }
-.result-flourish { display: flex; justify-content: center; gap: 6px; height: 18px; margin: 4px 0 8px; }
+.result-flourish { display: flex; justify-content: center; align-items: flex-end; gap: 8px; height: 42px; margin: 4px 0 8px; }
 .result-flourish i {
-  width: 10px; height: 10px; border-radius: 50%;
-  background: var(--gold);
+  width: 14px; height: 22px; border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(#93c5fd, #1d4ed8);
+  animation: troop-in 0.7s ease both;
+}
+.result-flourish b {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3bf, #f5c542 55%, #b45309);
   animation: coin-pop 0.7s ease both;
 }
-.result.lose .result-flourish i { background: #fb7185; }
-.result-flourish i:nth-child(2) { animation-delay: 0.08s; }
-.result-flourish i:nth-child(3) { animation-delay: 0.16s; }
-.result-flourish i:nth-child(4) { animation-delay: 0.24s; }
-.result-flourish i:nth-child(5) { animation-delay: 0.32s; }
-@keyframes coin-pop { from { transform: translateY(10px) scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
+.result.lose .result-flourish i { background: linear-gradient(#fda4af, #9f1239); }
+.result-flourish i:nth-child(2), .result-flourish b:nth-child(2) { animation-delay: 0.08s; }
+.result-flourish i:nth-child(3), .result-flourish b:nth-child(3) { animation-delay: 0.16s; }
+.result-flourish i:nth-child(4), .result-flourish b:nth-child(4) { animation-delay: 0.24s; }
+.result-flourish i:nth-child(5), .result-flourish b:nth-child(5) { animation-delay: 0.32s; }
+@keyframes coin-pop { from { transform: translateY(16px) scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes troop-in { from { transform: translateY(18px) scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .result-sheet { animation: sheet-in 0.32s ease; }
 @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes sheet-in { from { transform: translateY(12px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }

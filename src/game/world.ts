@@ -4,8 +4,8 @@ import { clashRate, clashTick } from '../logic/clash.ts';
 import { applyArmyDamage, bossStrikeDamage, resolveBossHit, shotDamage, volleySize, weaponShotCount } from '../logic/combat.ts';
 import { ENDLESS_LOOKAHEAD, generateEndlessSegment } from '../logic/endless.ts';
 import { applyGate, resolvedGate } from '../logic/gates.ts';
-import { layoutCrowd } from '../logic/formation.ts';
-import { enemyDisplayCount, visualComposition } from '../logic/merge.ts';
+import { layoutArmy, layoutCrowd } from '../logic/formation.ts';
+import { enemyDisplayCount, enemyShowsElite, visualComposition } from '../logic/merge.ts';
 import { chooseGateIndex } from '../logic/pick.ts';
 import { applySteer, sweptOverlap } from '../logic/steer.ts';
 import type { ArmyStats, GateDef, LevelDef, Reward, TierId, WeaponId, WorldEvent } from '../logic/types.ts';
@@ -25,6 +25,7 @@ import {
 } from './config.ts';
 import { createLabel, gateFrameColor, paintBadge, paintGate, type LabelTexture } from './labels.ts';
 import { ParticleSystem } from './particles.ts';
+import { animatedSoldierMaterial, bindPoseAttributes, markPoseDirty, setPose, setPoseTime } from './pose.ts';
 import type { GameScene } from './scene.ts';
 
 export type RunMode = 'campaign' | 'endless';
@@ -53,6 +54,8 @@ export interface WorldSnapshot {
   rescued: string[];
   bossHp: number | null;
   bossMax: number | null;
+  bossIntro: number;
+  bossZ: number | null;
   levelLength: number;
   clashing: boolean;
 }
@@ -123,10 +126,23 @@ interface LiveBoss {
   name: string;
   cooldown: number;
   telegraph: number;
+  style: number;
+  introduced: boolean;
   mesh: THREE.Group;
   tag: LabelTexture;
   sprite: THREE.Sprite;
   dead: boolean;
+}
+
+interface DyingUnit {
+  x: number;
+  z: number;
+  vx: number;
+  age: number;
+  life: number;
+  scale: number;
+  enemy: boolean;
+  phase: number;
 }
 
 interface LiveBullet {
@@ -191,9 +207,16 @@ export class World {
   private soldierMeshes: Record<TierId, THREE.InstancedMesh>;
   private enemyMelee: THREE.InstancedMesh;
   private enemyRanged: THREE.InstancedMesh;
+  private enemyElite: THREE.InstancedMesh;
+  private dying: THREE.InstancedMesh;
   private playerShots: THREE.InstancedMesh;
   private enemyShots: THREE.InstancedMesh;
   private blobs: THREE.InstancedMesh;
+  private time = 0;
+  private recoil = 0;
+  private bossIntro = 0;
+  private deaths: DyingUnit[] = [];
+  private poseMats: THREE.Material[] = [];
   private particles: ParticleSystem;
   private dummy = new THREE.Object3D();
   private root = new THREE.Group();
@@ -211,14 +234,10 @@ export class World {
 
     const skin = CHARACTER_SKINS[characterId] ?? CHARACTER_SKINS.recruit;
     const golden = characterId === 'captain';
-    const soldierMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.34,
-      metalness: golden ? 0.28 : 0.12,
-      emissive: golden ? '#f59e0b' : '#000000',
-      emissiveIntensity: golden ? 0.22 : 0,
-    });
-    const enemyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.08 });
+    const soldierMat = animatedSoldierMaterial({ golden });
+    const enemyMat = animatedSoldierMaterial({ enemy: true });
+    const rangedMat = animatedSoldierMaterial({ enemy: true, ranged: true });
+    this.poseMats = [soldierMat, enemyMat, rangedMat];
     this.soldierMeshes = {
       basic: this.makeCrowdMesh(soldierGeometry('basic', false, golden, skin), soldierMat, MAX_SOLDIERS),
       heavy: this.makeCrowdMesh(soldierGeometry('heavy', false, golden, skin), soldierMat, MAX_HEAVIES),
@@ -226,19 +245,18 @@ export class World {
       giant: this.makeCrowdMesh(soldierGeometry('giant', false, golden, skin), soldierMat, MAX_GIANTS),
     };
     this.enemyMelee = this.makeCrowdMesh(soldierGeometry('basic', true), enemyMat, MAX_ENEMIES);
-    this.enemyRanged = this.makeCrowdMesh(
-      soldierGeometry('heavy', true),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.1, emissive: '#6d28d9', emissiveIntensity: 0.18 }),
-      80,
-    );
+    this.enemyRanged = this.makeCrowdMesh(soldierGeometry('heavy', true), rangedMat, 80);
+    this.enemyElite = this.makeCrowdMesh(soldierGeometry('heavy', true), enemyMat, 24);
+    this.dying = this.makeCrowdMesh(soldierGeometry('basic', true), enemyMat, 36);
+    const tracer = new THREE.BoxGeometry(0.07, 0.07, 0.72);
     this.playerShots = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.09, 8, 8),
-      new THREE.MeshBasicMaterial({ color: '#ffe08a' }),
+      tracer,
+      new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
       MAX_BULLETS,
     );
     this.enemyShots = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.12, 8, 8),
-      new THREE.MeshBasicMaterial({ color: '#ff6b6b' }),
+      new THREE.BoxGeometry(0.09, 0.09, 0.55),
+      new THREE.MeshBasicMaterial({ color: '#ff6b6b', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
       80,
     );
     this.blobs = new THREE.InstancedMesh(
@@ -258,6 +276,8 @@ export class World {
       this.soldierMeshes.giant,
       this.enemyMelee,
       this.enemyRanged,
+      this.enemyElite,
+      this.dying,
       this.playerShots,
       this.enemyShots,
       this.blobs,
@@ -279,13 +299,15 @@ export class World {
   focusZ(): number {
     const clash = this.foes.find((f) => f.clashing && f.count > 0);
     if (clash) return this.z + 1.4;
-    const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 24);
-    if (boss) return boss.z - 1.5;
+    const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 28);
+    if (boss && this.bossIntro > 0) return boss.z;
+    if (boss && boss.z - this.z < 24) return boss.z - 1.5;
     return this.z + 8.5;
   }
 
   snapshot(): WorldSnapshot {
     const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 28);
+    const introBoss = this.bosses.find((b) => !b.dead && b.introduced);
     return {
       mode: this.mode,
       army: { ...this.army },
@@ -302,6 +324,8 @@ export class World {
       rescued: [...this.rescued],
       bossHp: boss ? boss.hp : null,
       bossMax: boss ? boss.maxHp : null,
+      bossIntro: this.bossIntro,
+      bossZ: introBoss ? introBoss.z : boss ? boss.z : null,
       levelLength: this.levelLength,
       clashing: this.foes.some((f) => f.clashing && f.count > 0),
     };
@@ -437,6 +461,11 @@ export class World {
 
   update(dt: number, pointerNx: number, pointerActive: boolean, keyAxis: number): void {
     if (this.finished || this.failed) return;
+    this.time += dt;
+    this.recoil = Math.max(0, this.recoil - dt * 6);
+    this.bossIntro = Math.max(0, this.bossIntro - dt);
+    for (const corpse of this.deaths) corpse.age += dt;
+    this.deaths = this.deaths.filter((corpse) => corpse.age < corpse.life);
     const livingBoss = this.bosses.find((b) => !b.dead);
     const blocked = Boolean(livingBoss && this.z >= livingBoss.z - 2.6);
     if (!blocked) this.z += ARMY_SPEED * dt;
@@ -496,6 +525,7 @@ export class World {
     mesh.frustumCulled = false;
     mesh.castShadow = true;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    bindPoseAttributes(mesh);
     return mesh;
   }
 
@@ -556,9 +586,10 @@ export class World {
       opacity: 1,
       side: THREE.DoubleSide,
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.64, 0.78), panel);
+    const signW = gate.shootable ? Math.min(3.15, width * 0.38) : Math.min(3.35, width * 0.62);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, 0.7), panel);
     const group = new THREE.Group();
-    mesh.position.set(0, 4.42, 0);
+    mesh.position.set(0, 7.15, 0);
     mesh.rotation.y = Math.PI;
     group.add(mesh);
     const frame = gateFrameColor(gate);
@@ -570,17 +601,17 @@ export class World {
       emissiveIntensity: 0.42,
     });
     for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.7, 0.22), frameMat);
-      post.position.set(side * (width / 2), 2.35, 0);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 7.15, 0.22), frameMat);
+      post.position.set(side * (width / 2), 3.58, 0);
       post.castShadow = true;
       const cap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.36), frameMat);
-      cap.position.set(side * (width / 2), 4.78, 0);
+      cap.position.set(side * (width / 2), 7.22, 0);
       const base = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.38), frameMat);
       base.position.set(side * (width / 2), 0.08, 0);
       group.add(post, cap, base);
     }
     const beam = new THREE.Mesh(new THREE.BoxGeometry(width + 0.28, 0.16, 0.2), frameMat);
-    beam.position.set(0, 4.92, 0);
+    beam.position.set(0, 7.32, 0);
     group.add(beam);
     group.position.set(x, 0, z);
     this.root.add(group);
@@ -588,16 +619,18 @@ export class World {
   }
 
   private spawnFoe(z: number, x: number, count: number, ranged: boolean, damage: number): void {
+    const nearGate = this.gates.find((gate) => Math.abs(gate.z - z) < 2.6);
+    const standZ = nearGate ? Math.max(z, nearGate.z + 4.6) : z;
     const tag = createLabel(256, 256);
     paintBadge(tag, String(count), { bg: ranged ? '#5b21b6' : '#9f1239', fg: '#ffffff', accent: '#ffe4e6' });
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false }));
     label.scale.set(1.05, 1.05, 1);
-    label.position.set(x, 2.28, z);
+    label.position.set(x, 2.28, standZ);
     label.renderOrder = 3;
     this.root.add(label);
     this.foes.push({
       id: nextId++,
-      z,
+      z: standZ,
       x,
       count,
       ranged,
@@ -677,28 +710,51 @@ export class World {
   }
 
   private spawnBoss(z: number, hp: number, name: string): void {
+    const style = bossStyle(name);
     const group = new THREE.Group();
-    const stone = new THREE.MeshStandardMaterial({ color: '#b4533a', roughness: 0.62 });
-    const darkStone = new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.7 });
-    const paleStone = new THREE.MeshStandardMaterial({ color: '#d6a07a', roughness: 0.58 });
+    const palette = BOSS_STONE[style % BOSS_STONE.length]!;
+    const stone = new THREE.MeshStandardMaterial({ color: palette.stone, roughness: 0.62 });
+    const darkStone = new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.7 });
+    const paleStone = new THREE.MeshStandardMaterial({ color: palette.pale, roughness: 0.58 });
     const keep = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.3, 2.8), stone);
     const base = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.42, 3.2), darkStone);
     base.position.y = 0.21;
     group.add(base);
     keep.position.y = 1.55;
     keep.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.45, 4), darkStone);
-    roof.position.y = 3.7;
+    const roofMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.45, emissive: palette.dark, emissiveIntensity: 0.12 });
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(style % 3 === 0 ? 3.15 : 2.9, style % 2 === 0 ? 1.9 : 1.55, style % 3 === 1 ? 6 : 4), roofMat);
+    roof.position.y = 4.15;
     roof.rotation.y = Math.PI / 4;
-    const towerL = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.74, 4.3, 10), darkStone);
-    towerL.position.set(-2.35, 2.15, 0.15);
+    const gatehouse = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.45, 0.85), paleStone);
+    gatehouse.position.set(0, 1.28, 1.62);
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.6, 0.2), new THREE.MeshStandardMaterial({ color: '#1c1917', roughness: 0.8 }));
+    arch.position.set(0, 0.9, 2.08);
+    const towerH = 5.1 + (style % 4) * 0.35;
+    const towerL = new THREE.Mesh(
+      style % 2 === 0 ? new THREE.CylinderGeometry(0.62, 0.74, towerH, 10) : new THREE.BoxGeometry(1.15, towerH, 1.15),
+      darkStone,
+    );
+    towerL.position.set(-2.85, towerH / 2, 0.2);
     towerL.castShadow = true;
     const towerR = towerL.clone();
-    towerR.position.x = 2.35;
+    towerR.position.x = 2.85;
     const capL = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.95, 8), new THREE.MeshStandardMaterial({ color: '#f5c542', roughness: 0.32, emissive: '#f59e0b', emissiveIntensity: 0.18 }));
-    capL.position.set(-2.35, 4.7, 0.15);
+    capL.position.set(-2.85, towerH + 0.55, 0.2);
     const capR = capL.clone();
-    capR.position.set(2.35, 4.7, 0.15);
+    capR.position.set(2.85, towerH + 0.55, 0.2);
+    if (style % 4 === 1) {
+      const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.3, 8), new THREE.MeshStandardMaterial({ color: '#44403c', metalness: 0.4, roughness: 0.35 }));
+      cannon.rotation.x = Math.PI / 2;
+      cannon.position.set(0, 2.4, 1.7);
+      cannon.name = 'cannon';
+      group.add(cannon);
+    }
+    if (style % 4 === 2) {
+      const banner = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.05), new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.5 }));
+      banner.position.set(0, 2.6, 1.48);
+      group.add(banner);
+    }
     const door = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 1.45, 0.12),
       new THREE.MeshStandardMaterial({ color: '#3f1d12', roughness: 0.7 }),
@@ -711,7 +767,7 @@ export class World {
     winR.position.x = 1.2;
     const slitMat = new THREE.MeshStandardMaterial({ color: '#431407', roughness: 0.6 });
     const slitL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.08), slitMat);
-    slitL.position.set(-2.35, 2.4, 0.82);
+    slitL.position.set(-2.85, 2.6, 0.9);
     const slitR = slitL.clone();
     slitR.position.x = 2.35;
     const trim = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.16, 2.95), darkStone);
@@ -740,7 +796,7 @@ export class World {
     warn.rotation.x = -Math.PI / 2;
     warn.position.y = 0.06;
     warn.name = 'telegraph';
-    group.add(keep, roof, towerL, towerR, capL, capR, door, winL, winR, slitL, slitR, trim, flagPole, flag, warn);
+    group.add(keep, roof, gatehouse, arch, towerL, towerR, capL, capR, door, winL, winR, slitL, slitR, trim, flagPole, flag, warn);
     group.position.set(0, 0, z);
     const tag = createLabel(512, 256);
     paintBadge(tag, name, { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
@@ -750,7 +806,7 @@ export class World {
     sprite.renderOrder = 2;
     group.add(sprite);
     this.root.add(group);
-    this.bosses.push({ z, hp, maxHp: hp, name, cooldown: 1.6, telegraph: 0, mesh: group, tag, sprite, dead: false });
+    this.bosses.push({ z, hp, maxHp: hp, name, cooldown: 1.6, telegraph: 0, style, introduced: false, mesh: group, tag, sprite, dead: false });
     this.levelLength = Math.max(this.levelLength, z + 8);
   }
 
@@ -771,6 +827,7 @@ export class World {
     const shots = volleySize(this.army.count) * weaponShotCount(this.army.weapon);
     const dmg = shotDamage(this.army);
     this.sfx.push('shoot');
+    this.recoil = 1;
     this.particles.burst(this.x, 0.95, this.z + 0.85, '#fde68a', Math.min(8, Math.max(3, this.particleBudget / 28)), 2.4);
     for (let i = 0; i < shots; i += 1) {
       if (this.bullets.filter((b) => !b.enemy).length >= MAX_BULLETS) break;
@@ -875,6 +932,7 @@ export class World {
         this.float(foe.x, 2.2, foe.z, `-${before - foe.count}`, '#ffd0d0');
         this.sfx.push('hit');
         this.particles.burst(foe.x, 0.9, foe.z, '#fb7185', 6, 2);
+        if (!foe.clashing) this.spawnDeath(foe.x, foe.z, true, foe.ranged ? 1.28 : 1.32);
         if (foe.count <= 0) {
           foe.label.visible = false;
           this.coins += 1;
@@ -944,6 +1002,8 @@ export class World {
         // Hold distant packs in place so a lookahead crowd cannot march into a castle fight.
         foe.z -= 3.2 * dt;
       }
+      const gate = this.gates.find((item) => !item.used && foe.z > item.z && foe.z < item.z + 2.5);
+      if (gate && !foe.clashing) foe.z = gate.z + 4.6;
       foe.label.position.set(foe.x, foe.clashing ? 2.55 : 2.28, foe.z);
     }
   }
@@ -951,18 +1011,29 @@ export class World {
   private updateBosses(dt: number): void {
     for (const boss of this.bosses) {
       if (boss.dead) continue;
+      if (!boss.introduced && boss.z - this.z < 26 && boss.z > this.z) {
+        boss.introduced = true;
+        this.bossIntro = 1.35;
+        this.view.addShake(0.08);
+        this.float(0, 3.4, boss.z, boss.name, '#ffe4e6');
+      }
       if (boss.z - this.z < 10) {
         boss.cooldown -= dt;
-        boss.telegraph = boss.cooldown < 0.55 ? 1 : 0;
-        boss.mesh.scale.setScalar(1 + boss.telegraph * 0.05);
+        boss.telegraph = boss.cooldown < 0.7 ? 1 : 0;
+        const pulse = boss.telegraph ? 1 + Math.sin(this.time * 14) * 0.04 : 1;
+        boss.mesh.scale.setScalar(pulse);
         const warn = boss.mesh.getObjectByName('telegraph');
         if (warn instanceof THREE.Mesh && warn.material instanceof THREE.MeshBasicMaterial) {
-          warn.material.opacity = boss.telegraph ? 0.72 : 0.08;
+          warn.material.opacity = boss.telegraph ? 0.35 + Math.abs(Math.sin(this.time * 10)) * 0.5 : 0.06;
+          warn.material.color.set(boss.style % 3 === 0 ? '#fb7185' : boss.style % 3 === 1 ? '#fbbf24' : '#c4b5fd');
+          warn.position.z = boss.style % 2 === 0 ? 0 : this.z - boss.z;
         }
+        const cannon = boss.mesh.getObjectByName('cannon');
+        if (cannon) cannon.rotation.z = boss.telegraph ? Math.sin(this.time * 16) * 0.2 : 0;
         if (boss.cooldown <= 0) {
           this.hurt(bossStrikeDamage(boss.maxHp));
-          boss.cooldown = 1.9;
-          this.particles.burst(0, 0.4, this.z, '#fb7185', 10, 2.2);
+          boss.cooldown = boss.style % 2 === 0 ? 1.9 : 2.15;
+          this.particles.burst(boss.style % 2 === 0 ? 0 : this.x, 0.4, this.z, '#fb7185', 10, 2.2);
         }
       }
     }
@@ -1107,6 +1178,21 @@ export class World {
     this.view.addShake(0.22);
     this.float(this.x, 2, this.z, `-${amount}`, '#ff8a8a');
     this.particles.burst(this.x, 0.9, this.z, '#fb7185', 8, 2);
+    this.spawnDeath(this.x, this.z, false, 1);
+  }
+
+  private spawnDeath(x: number, z: number, enemy: boolean, scale: number): void {
+    if (this.deaths.length >= 28) this.deaths.shift();
+    this.deaths.push({
+      x: x + (Math.random() - 0.5) * 0.6,
+      z,
+      vx: (Math.random() - 0.5) * 1.4,
+      age: 0,
+      life: 0.42,
+      scale,
+      enemy,
+      phase: Math.random() * 6,
+    });
   }
 
   private constrainFork(): void {
@@ -1145,11 +1231,11 @@ export class World {
     const buckets: Record<TierId, number> = { basic: 0, heavy: 0, mech: 0, giant: 0 };
     let blob = 0;
     const clashing = this.foes.some((foe) => foe.clashing && foe.count > 0);
-    const armySlots = layoutCrowd(
+    const armySlots = layoutArmy(
       units.map((unit) => ({ tier: unit.tier, scale: tierScale(unit.tier) })),
       this.x,
       this.z - 0.15,
-      { maxWidth: 4.85, depthDir: -1, rowGap: clashing ? 0.58 : 0.66 },
+      { maxWidth: 6.6, depthDir: -1 },
     );
     units.forEach((unit, i) => {
       const mesh = this.soldierMeshes[unit.tier];
@@ -1167,9 +1253,10 @@ export class World {
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
       this.dummy.position.set(place.x + sway, wobble + Math.abs(beat) * 0.05 - collapse * 0.16, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
-      this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : 0, Math.PI + sway * 1.2, beat * 0.08 + collapse * 0.2);
+      this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : -this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.08 + collapse * 0.2);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(slot, this.dummy.matrix);
+      setPose(mesh, slot, i * 0.73, clashing ? 0.35 : 1, this.recoil, 0);
       this.dummy.position.y = 0.03;
       this.dummy.scale.setScalar(scale * 0.9);
       this.dummy.rotation.x = -Math.PI / 2;
@@ -1189,49 +1276,83 @@ export class World {
         mesh.setMatrixAt(i, this.dummy.matrix);
       }
       mesh.instanceMatrix.needsUpdate = true;
+      markPoseDirty(mesh);
     }
 
     let melee = 0;
     let ranged = 0;
+    let elite = 0;
     for (const foe of this.foes) {
       if (foe.count <= 0) continue;
       const shown = enemyDisplayCount(foe.count);
+      const eliteCrowd = enemyShowsElite(foe.count);
       const scale = foe.clashing ? 1.38 : foe.ranged ? 1.28 : 1.32;
-      const tier: TierId = foe.ranged ? 'heavy' : 'basic';
-      const slots = layoutCrowd(
-        Array.from({ length: shown }, () => ({ tier, scale })),
-        foe.x,
-        foe.z,
-        { maxWidth: 5.6, depthDir: 1, rowGap: foe.clashing ? 0.58 : 0.66 },
-      );
+      const tier: TierId = foe.ranged || eliteCrowd ? 'heavy' : 'basic';
+      const members = Array.from({ length: shown }, (_, i) => ({
+        tier: eliteCrowd && i === 0 ? ('heavy' as const) : tier,
+        scale: eliteCrowd && i === 0 ? scale * 1.45 : scale,
+      }));
+      const slots = layoutCrowd(members, foe.x, foe.z, { maxWidth: 5.6, depthDir: 1, rowGap: foe.clashing ? 0.58 : 0.66 });
       for (let i = 0; i < shown; i += 1) {
         const place = slots[i];
         if (!place) continue;
+        const isElite = eliteCrowd && i === 0;
+        const bodyScale = members[i]!.scale;
         const bob = Math.sin(this.z * 3 + i) * 0.03;
         const beat = foe.clashing ? Math.sin(this.z * 11 + i * 0.8) : 0;
         const front = place.z < foe.z + 0.35;
         const collapse = foe.clashing && front ? this.clashPulse : 0;
         const lunge = foe.clashing ? -0.26 - beat * 0.14 : 0;
         this.dummy.position.set(place.x, bob + Math.abs(beat) * 0.04 - collapse * 0.18, place.z + lunge + collapse * 0.1);
-        this.dummy.scale.setScalar(scale * (foe.clashing ? 1 + Math.max(0, -beat) * 0.05 : 1) * (1 - collapse * 0.14));
+        this.dummy.scale.setScalar(bodyScale * (foe.clashing ? 1 + Math.max(0, -beat) * 0.05 : 1) * (1 - collapse * 0.14));
         this.dummy.rotation.set(foe.clashing ? 0.2 + beat * 0.08 + collapse * 0.4 : 0, Math.PI, -beat * 0.08 - collapse * 0.18);
         this.dummy.updateMatrix();
-        if (foe.ranged) {
-          if (ranged < this.enemyRanged.count) this.enemyRanged.setMatrixAt(ranged++, this.dummy.matrix);
+        if (isElite && elite < this.enemyElite.count) {
+          this.enemyElite.setMatrixAt(elite, this.dummy.matrix);
+          setPose(this.enemyElite, elite, i * 0.8, 0.7, 0, 0);
+          elite += 1;
+        } else if (foe.ranged) {
+          if (ranged < this.enemyRanged.count) {
+            this.enemyRanged.setMatrixAt(ranged, this.dummy.matrix);
+            setPose(this.enemyRanged, ranged, i * 0.8, 0.55, 0, 0);
+            ranged += 1;
+          }
         } else if (melee < this.enemyMelee.count) {
-          this.enemyMelee.setMatrixAt(melee++, this.dummy.matrix);
+          this.enemyMelee.setMatrixAt(melee, this.dummy.matrix);
+          setPose(this.enemyMelee, melee, i * 0.8, foe.clashing ? 0.4 : 0.85, 0, 0);
+          melee += 1;
         }
       }
     }
     this.hideRest(this.enemyMelee, melee);
     this.hideRest(this.enemyRanged, ranged);
+    this.hideRest(this.enemyElite, elite);
+    markPoseDirty(this.enemyMelee);
+    markPoseDirty(this.enemyRanged);
+    markPoseDirty(this.enemyElite);
+
+    let dying = 0;
+    for (const corpse of this.deaths) {
+      if (dying >= this.dying.count) break;
+      const t = corpse.age / corpse.life;
+      this.dummy.position.set(corpse.x + corpse.vx * corpse.age, 0.05, corpse.z - corpse.age * (corpse.enemy ? 1.6 : -1.2));
+      this.dummy.scale.setScalar(corpse.scale * (1 - t * 0.35));
+      this.dummy.rotation.set(0, corpse.enemy ? Math.PI : 0, 0);
+      this.dummy.updateMatrix();
+      this.dying.setMatrixAt(dying, this.dummy.matrix);
+      setPose(this.dying, dying, corpse.phase, 0, 0, Math.min(1, t * 1.15));
+      dying += 1;
+    }
+    this.hideRest(this.dying, dying);
+    markPoseDirty(this.dying);
+    for (const mat of this.poseMats) setPoseTime(mat, this.time);
 
     let pi = 0;
     let ei = 0;
     for (const bullet of this.bullets) {
-      this.dummy.scale.setScalar(1);
+      this.dummy.scale.set(1, 1, bullet.enemy ? 1 : 1.15);
       this.dummy.rotation.set(0, 0, 0);
-      this.dummy.position.set(bullet.x, 0.75, bullet.z);
+      this.dummy.position.set(bullet.x, 0.78, bullet.z);
       this.dummy.updateMatrix();
       if (bullet.enemy) {
         if (ei < 80) this.enemyShots.setMatrixAt(ei++, this.dummy.matrix);
@@ -1254,6 +1375,21 @@ export class World {
     }
     mesh.instanceMatrix.needsUpdate = true;
   }
+}
+
+const BOSS_STONE = [
+  { stone: '#b4533a', dark: '#7c2d12', pale: '#d6a07a', banner: '#f43f5e' },
+  { stone: '#78716c', dark: '#44403c', pale: '#d6d3d1', banner: '#38bdf8' },
+  { stone: '#57534e', dark: '#1c1917', pale: '#a8a29e', banner: '#f97316' },
+  { stone: '#a16207', dark: '#713f12', pale: '#fde68a', banner: '#facc15' },
+  { stone: '#7f1d1d', dark: '#450a0a', pale: '#fb7185', banner: '#fecdd3' },
+  { stone: '#334155', dark: '#0f172a', pale: '#94a3b8', banner: '#c4b5fd' },
+];
+
+function bossStyle(name: string): number {
+  let hash = 0;
+  for (let i = 0; i < name.length; i += 1) hash = (hash + name.charCodeAt(i) * (i + 3)) % 12;
+  return hash;
 }
 
 function formatGatePass(gate: GateDef, delta: number): string {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { layoutCrowd, minSlotSeparation, unitFootprint } from './formation.ts';
+import { layoutArmy, layoutCrowd, minSlotSeparation, slotsClearOfBodies, unitFootprint } from './formation.ts';
+import { visualComposition } from './merge.ts';
+
+const SCALE = { basic: 1, heavy: 1.16, mech: 1.38, giant: 1.72 } as const;
 
 describe('crowd formation', () => {
   it('keeps neighboring soldiers from occupying the same spot', () => {
@@ -41,5 +44,23 @@ describe('crowd formation', () => {
 
   it('returns no slots for an empty crowd', () => {
     expect(layoutCrowd([], 0, 0, { maxWidth: 6, depthDir: 1 })).toEqual([]);
+  });
+});
+
+describe('army formation', () => {
+  it('puts heavies in front, giants at the back, and keeps bodies apart', () => {
+    const units = visualComposition(1200);
+    const members = units.map((unit) => ({ tier: unit.tier, scale: SCALE[unit.tier] }));
+    const slots = layoutArmy(members, 0, 10, { maxWidth: 6.6, depthDir: -1 });
+    expect(slots).toHaveLength(members.length);
+    expect(slotsClearOfBodies(members, slots)).toBe(true);
+
+    const heavyZ = members.flatMap((member, i) => (member.tier === 'heavy' ? [slots[i]!.z] : []));
+    const giantZ = members.flatMap((member, i) => (member.tier === 'giant' ? [slots[i]!.z] : []));
+    const mechX = members.flatMap((member, i) => (member.tier === 'mech' ? [Math.abs(slots[i]!.x)] : []));
+    expect(heavyZ.length).toBeGreaterThan(0);
+    expect(giantZ.length).toBeGreaterThan(0);
+    expect(Math.min(...heavyZ)).toBeGreaterThan(Math.max(...giantZ));
+    expect(Math.min(...mechX)).toBeGreaterThan(0.6);
   });
 });

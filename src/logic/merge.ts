@@ -44,11 +44,13 @@ export function applyPowerDamage(power: number, damage: number): number {
  * Leftover power stays in the HUD number; displayed units still represent mixed tiers.
  */
 export const VISUAL_CAP: Record<TierId, number> = {
-  basic: 28,
-  heavy: 14,
+  basic: 16,
+  heavy: 12,
   mech: 8,
   giant: 4,
 };
+
+const DISPLAY_BASIC_CAP = 6;
 
 export function visualComposition(power: number, capPerTier?: number): VisualUnit[] {
   const parts = decomposePower(power);
@@ -67,11 +69,21 @@ export function visualComposition(power: number, capPerTier?: number): VisualUni
   if (units.length === 0 && clampPower(power) > 0) {
     units.push({ tier: 'basic', power: 1 });
   }
-  // Merges collapse the true unit count. Escort soldiers keep a readable crowd
-  // while the HUD remains the authoritative power.
+  // Merges collapse the true unit count. A large army is shown as its high tiers,
+  // with only a small escort, while the HUD remains the authoritative power.
   if (capPerTier === undefined && clampPower(power) > 0) {
-    const target = Math.min(36, Math.max(units.length, Math.min(clampPower(power), Math.round(3 + Math.sqrt(power) * 2.2))));
-    while (units.length < target) units.push({ tier: 'basic', power: 1 });
+    const p = clampPower(power);
+    const target = Math.min(30, Math.max(units.length, Math.min(p, Math.round(3 + Math.sqrt(p) * 1.5))));
+    const order: TierId[] = p >= 1000 ? ['giant', 'mech', 'heavy', 'basic'] : p >= 100 ? ['mech', 'heavy', 'basic'] : p >= 10 ? ['heavy', 'basic'] : ['basic'];
+    const shown = (tier: TierId) => units.filter((unit) => unit.tier === tier).length;
+    while (units.length < target) {
+      const tier = order.find((candidate) => {
+        const cap = candidate === 'basic' && p >= 100 ? DISPLAY_BASIC_CAP : VISUAL_CAP[candidate];
+        return shown(candidate) < cap;
+      });
+      if (!tier) break;
+      units.push({ tier, power: TIER_POWER[tier] });
+    }
   }
   return units;
 }
@@ -83,6 +95,11 @@ export function enemyDisplayCount(count: number, cap = ENEMY_DISPLAY_CAP): numbe
   const n = Math.max(0, Math.floor(count));
   if (n <= cap) return n;
   return cap;
+}
+
+/** Crowds above the body cap show one larger elite so the badge is not a small squad. */
+export function enemyShowsElite(count: number, cap = ENEMY_DISPLAY_CAP): boolean {
+  return Math.floor(count) > cap;
 }
 
 export function tierLabel(tier: TierId): string {

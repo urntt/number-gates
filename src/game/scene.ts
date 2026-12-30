@@ -140,21 +140,27 @@ export class GameScene {
     this.renderer.setSize(width, height, false);
   }
 
-  follow(x: number, z: number, dt: number, armyCount: number, focusZ = z + 10): void {
+  follow(x: number, z: number, dt: number, armyCount: number, focusZ = z + 10, intro = 0): void {
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const jx = (Math.random() - 0.5) * this.shake * 0.22;
     const jy = (Math.random() - 0.5) * this.shake * 0.14;
-    const pull = Math.min(8.6, Math.log2(Math.max(1, armyCount)) * 0.9);
+    const pull = Math.min(12.2, Math.log2(Math.max(1, armyCount)) * 1.15);
+    const fov = 50 + Math.min(8, pull * 0.55);
+    if (Math.abs(this.camera.fov - fov) > 0.05) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+    const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const targetY = 7.4 + pull * 0.4;
-    const targetZ = z - 11.6 - pull * 1.2;
-    const k = 1 - Math.exp(-dt * 5.2);
+    const targetY = 7.4 + pull * 0.4 + beat * 2.4;
+    const targetZ = z - 11.6 - pull * 1.2 - beat * 2.2;
+    const k = 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
     this.camX += (targetX - this.camX) * k;
     this.camY += (targetY - this.camY) * k;
     this.camZ += (targetZ - this.camZ) * k;
     this.lookZ += (focusZ - this.lookZ) * k;
     this.camera.position.set(this.camX + jx, this.camY + jy, this.camZ);
-    this.camera.lookAt(x * 0.5, 1.15, this.lookZ);
+    this.camera.lookAt(x * 0.5, 1.15 + beat * 1.4, this.lookZ);
 
     this.sky.position.set(0, 0, z + 20);
     this.ground.position.z = z + 140;

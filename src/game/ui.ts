@@ -209,7 +209,7 @@ export class GameUI {
           <div class="chip">伤害<b id="hud-dmg">1.0</b></div>
           <div class="chip">射速<b id="hud-rate">3.2</b></div>
           <div class="chip">武器<b id="hud-wep">步枪</b></div>
-          <button class="hud-btn" data-act="pause" aria-label="暂停">II</button>
+          <button class="hud-btn" data-act="pause" aria-label="暂停">❚❚</button>
         </div>
         <div class="boss-wrap hidden" id="boss-wrap">
           <div class="boss-name" id="boss-name">城堡</div>
@@ -308,7 +308,7 @@ export class GameUI {
       <div class="screen overlay interactive result ${opts.win ? 'win' : 'lose'}">
         <div class="sheet result-sheet">
           <div class="result-badge">${opts.win ? '胜' : '败'}</div>
-          <div class="result-flourish" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="result-flourish" aria-hidden="true">${opts.win ? '<i></i><i></i><b></b><i></i><b></b><i></i>' : '<i></i><i></i><i></i><i></i>'}</div>
           <h1 class="title">${opts.title}</h1>
           <p class="subtitle">${opts.win ? '战斗胜利' : '部队溃散'}</p>
           ${stars}
