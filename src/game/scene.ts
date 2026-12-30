@@ -18,6 +18,8 @@ export class GameScene {
   private bushes: THREE.InstancedMesh;
   private rocks: THREE.InstancedMesh;
   private hills: THREE.InstancedMesh;
+  private mountains: THREE.InstancedMesh;
+  private keeps: THREE.InstancedMesh;
   private clouds: THREE.InstancedMesh;
   private dummy = new THREE.Object3D();
   private profile: QualityProfile = QUALITY.high;
@@ -34,8 +36,8 @@ export class GameScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
 
-    this.scene.background = new THREE.Color('#7ec4ff');
-    this.scene.fog = new THREE.Fog('#f0d2a4', 48, 128);
+    this.scene.background = new THREE.Color('#8ec8f5');
+    this.scene.fog = new THREE.Fog('#c5ddf2', 36, 150);
 
     this.camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 220);
 
@@ -62,8 +64,8 @@ export class GameScene {
     this.scene.add(this.sky);
 
     this.ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(120, 260),
-      new THREE.MeshStandardMaterial({ color: '#6fb356', roughness: 0.96 }),
+      new THREE.PlaneGeometry(280, 520),
+      new THREE.MeshStandardMaterial({ color: '#5f9a52', roughness: 0.96 }),
     );
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.receiveShadow = true;
@@ -71,15 +73,15 @@ export class GameScene {
 
     this.roadTex = makeRoadTexture();
     this.road = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.2, 260),
+      new THREE.PlaneGeometry(9.2, 520),
       new THREE.MeshStandardMaterial({ map: this.roadTex, roughness: 0.62, metalness: 0.04 }),
     );
     this.road.rotation.x = -Math.PI / 2;
     this.road.position.y = 0.02;
     this.road.receiveShadow = true;
 
-    const shoulderMat = new THREE.MeshStandardMaterial({ color: '#d7c39a', roughness: 0.9 });
-    this.shoulderL = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 260), shoulderMat);
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: '#c3c48a', roughness: 0.92 });
+    this.shoulderL = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 520), shoulderMat);
     this.shoulderR = this.shoulderL.clone();
     this.shoulderL.rotation.x = -Math.PI / 2;
     this.shoulderR.rotation.x = -Math.PI / 2;
@@ -99,15 +101,25 @@ export class GameScene {
     );
     this.hills = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 10, 8),
-      new THREE.MeshStandardMaterial({ color: '#5ea34e', roughness: 1 }),
-      10,
+      new THREE.MeshStandardMaterial({ color: '#6f8f78', roughness: 1 }),
+      12,
+    );
+    this.mountains = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(1, 1.6, 6),
+      new THREE.MeshStandardMaterial({ color: '#7f93a8', roughness: 1 }),
+      9,
+    );
+    this.keeps = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1.4, 1),
+      new THREE.MeshStandardMaterial({ color: '#8d6a62', roughness: 0.86 }),
+      6,
     );
     this.clouds = new THREE.InstancedMesh(
       new THREE.SphereGeometry(1, 10, 8),
       new THREE.MeshBasicMaterial({ color: '#fffaf0', transparent: true, opacity: 0.72, depthWrite: false, fog: false }),
       18,
     );
-    for (const mesh of [this.trees, this.bushes, this.rocks, this.hills, this.clouds]) {
+    for (const mesh of [this.trees, this.bushes, this.rocks, this.hills, this.mountains, this.keeps, this.clouds]) {
       mesh.frustumCulled = false;
       this.scene.add(mesh);
     }
@@ -132,10 +144,10 @@ export class GameScene {
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const jx = (Math.random() - 0.5) * this.shake * 0.22;
     const jy = (Math.random() - 0.5) * this.shake * 0.14;
-    const pull = Math.min(6.2, Math.log2(Math.max(1, armyCount)) * 0.7);
-    const targetX = x * 0.38;
-    const targetY = 7.15 + pull * 0.38;
-    const targetZ = z - 10.8 - pull * 0.92;
+    const pull = Math.min(7.4, Math.log2(Math.max(1, armyCount)) * 0.82);
+    const targetX = x * 0.32;
+    const targetY = 7.3 + pull * 0.42;
+    const targetZ = z - 11.2 - pull * 1.05;
     const k = 1 - Math.exp(-dt * 5.2);
     this.camX += (targetX - this.camX) * k;
     this.camY += (targetY - this.camY) * k;
@@ -145,10 +157,10 @@ export class GameScene {
     this.camera.lookAt(x * 0.5, 1.15, this.lookZ);
 
     this.sky.position.set(0, 0, z + 20);
-    this.ground.position.z = z + 60;
-    this.road.position.z = z + 60;
-    this.shoulderL.position.z = z + 60;
-    this.shoulderR.position.z = z + 60;
+    this.ground.position.z = z + 140;
+    this.road.position.z = z + 140;
+    this.shoulderL.position.z = z + 140;
+    this.shoulderR.position.z = z + 140;
     this.roadTex.offset.y = -z * 0.085;
     this.sun.position.set(x + 9, 18, z - 5);
     this.sun.target.position.set(x, 0, z + 8);
@@ -207,15 +219,35 @@ export class GameScene {
     }
     this.rocks.instanceMatrix.needsUpdate = true;
 
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 12; i += 1) {
       const side = i % 2 === 0 ? -1 : 1;
-      this.dummy.position.set(side * (22 + (i % 3) * 4), -2.4, z + 48 + i * 8);
-      this.dummy.scale.set(8, 2.4, 5);
+      this.dummy.position.set(side * (22 + (i % 3) * 6), -2.4, z + 70 + i * 9);
+      this.dummy.scale.set(18 + (i % 3) * 5, 8 + (i % 4), 12);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.updateMatrix();
       this.hills.setMatrixAt(i, this.dummy.matrix);
     }
     this.hills.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < 9; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.dummy.position.set(side * (10 + (i % 4) * 7), 4.5, z + 118 + (i % 3) * 8);
+      this.dummy.scale.set(14 + (i % 3) * 3, 16 + (i % 4) * 2, 12);
+      this.dummy.rotation.set(0, i * 0.4, 0);
+      this.dummy.updateMatrix();
+      this.mountains.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.mountains.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < 6; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.dummy.position.set(side * (16 + (i % 3) * 5), 1.6, z + 96 + i * 7);
+      this.dummy.scale.set(2.2 + (i % 2), 2.4 + (i % 3) * 0.4, 2.2);
+      this.dummy.rotation.set(0, 0.2 * i, 0);
+      this.dummy.updateMatrix();
+      this.keeps.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.keeps.instanceMatrix.needsUpdate = true;
 
     for (let i = 0; i < 18; i += 1) {
       const cluster = Math.floor(i / 3);
@@ -241,9 +273,9 @@ function makeSky(): THREE.CanvasTexture {
   const ctx = canvas.getContext('2d')!;
   const g = ctx.createLinearGradient(0, 0, 0, 256);
   g.addColorStop(0, '#3d93f5');
-  g.addColorStop(0.42, '#86cbff');
-  g.addColorStop(0.7, '#ffe2b0');
-  g.addColorStop(1, '#f0c27a');
+  g.addColorStop(0.46, '#86cbff');
+  g.addColorStop(0.72, '#c5e4fb');
+  g.addColorStop(1, '#d7ebf8');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 512, 256);
   const sun = ctx.createRadialGradient(390, 78, 4, 390, 78, 36);

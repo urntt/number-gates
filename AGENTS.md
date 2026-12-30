@@ -33,9 +33,10 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Army `count` is total combat power; visuals are derived through `visualComposition`
 - Counts must never go negative
 - Endless generation must stay seedable: same seed + index => same segment
+- Keep endless multiply gates sparse, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts
 - Prefer data edits in level/endless tables over scattering magic numbers through the renderer
 - UI copy is Chinese-first, with a short English subtitle where useful
 
 ## Debug
 
-The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `getState`, `setArmyX`, `setAutoplay`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing.
+The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `getState`, `setArmyX`, `setAutoplay`, `setStrategy`, `runToEnd`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing. `setStrategy` accepts `optimal`, `add`, `mul`, or `random`.

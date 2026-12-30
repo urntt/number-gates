@@ -1,5 +1,4 @@
 import './style.css';
-import { Game } from './game/Game.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game-canvas');
 const ui = document.querySelector<HTMLElement>('#ui-root');
@@ -9,4 +8,6 @@ if (!canvas || !ui || !stage) {
   throw new Error('Missing game mount nodes');
 }
 
-new Game(canvas, ui, stage);
+void import('./game/Game.ts').then(({ Game }) => {
+  new Game(canvas, ui, stage);
+});

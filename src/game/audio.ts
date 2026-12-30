@@ -2,8 +2,18 @@ export class GameAudio {
   private ctx: AudioContext | null = null;
   private musicTimer: number | null = null;
   private musicStep = 0;
+  private mood: 'menu' | 'fight' | 'boss' = 'menu';
   sfx = true;
   music = true;
+
+  setMood(mood: 'menu' | 'fight' | 'boss'): void {
+    if (this.mood === mood) return;
+    this.mood = mood;
+    if (this.musicTimer !== null) {
+      this.stopMusic();
+      this.startMusic();
+    }
+  }
 
   unlock(): void {
     if (!this.ctx) {
@@ -26,7 +36,8 @@ export class GameAudio {
   startMusic(): void {
     if (!this.music || this.musicTimer !== null) return;
     this.unlock();
-    this.musicTimer = window.setInterval(() => this.tickMusic(), 220);
+    const pace = this.mood === 'boss' ? 168 : this.mood === 'fight' ? 196 : 248;
+    this.musicTimer = window.setInterval(() => this.tickMusic(), pace);
   }
 
   stopMusic(): void {
@@ -81,13 +92,19 @@ export class GameAudio {
 
   private tickMusic(): void {
     if (!this.music || !this.ctx) return;
-    const scale = [262, 330, 392, 330, 294, 349, 392, 440, 392, 330, 294, 262];
-    const bass = [131, 131, 147, 165, 131, 110];
+    const scales = {
+      menu: [262, 330, 392, 330, 294, 349, 392, 440],
+      fight: [294, 349, 440, 392, 349, 330, 294, 262, 330, 392],
+      boss: [196, 233, 262, 233, 175, 196, 220, 165],
+    };
+    const scale = scales[this.mood];
     const note = scale[this.musicStep % scale.length] ?? 262;
-    const low = bass[Math.floor(this.musicStep / 2) % bass.length] ?? 131;
-    this.tone(note, 0.18, 'triangle', 0.02, 0, 'music');
+    const low = this.mood === 'boss' ? 98 : this.mood === 'fight' ? 110 : 131;
+    const pace = this.mood === 'boss' ? 0.14 : 0.18;
+    this.tone(note, pace, this.mood === 'boss' ? 'sawtooth' : 'triangle', this.mood === 'menu' ? 0.016 : 0.022, 0, 'music');
     if (this.musicStep % 2 === 0) this.tone(low, 0.24, 'sine', 0.028, 0, 'music');
-    if (this.musicStep % 4 === 0) this.tone(note * 1.5, 0.12, 'sine', 0.01, 0.02, 'music');
+    if (this.mood === 'fight' && this.musicStep % 4 === 0) this.tone(note * 1.5, 0.1, 'square', 0.008, 0.02, 'music');
+    if (this.mood === 'boss' && this.musicStep % 2 === 0) this.tone(note * 0.5, 0.16, 'triangle', 0.02, 0, 'music');
     this.musicStep += 1;
   }
 

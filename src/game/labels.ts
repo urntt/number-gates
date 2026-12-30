@@ -20,6 +20,33 @@ export function createLabel(width = 512, height = 512): LabelTexture {
   return { texture, canvas, ctx };
 }
 
+export function paintBadge(
+  label: LabelTexture,
+  text: string,
+  opts: { bg: string; fg: string; accent?: string },
+): void {
+  const { ctx, canvas, texture } = label;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = opts.bg;
+  roundRect(ctx, 28, 64, w - 56, h - 128, 56);
+  ctx.fill();
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = opts.accent ?? 'rgba(255,255,255,0.82)';
+  roundRect(ctx, 28, 64, w - 56, h - 128, 56);
+  ctx.stroke();
+  ctx.fillStyle = opts.fg;
+  ctx.font = `bold ${text.length > 3 ? 92 : 120}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.strokeText(text, w / 2, h / 2);
+  ctx.fillText(text, w / 2, h / 2);
+  texture.needsUpdate = true;
+}
+
 export function paintLabel(
   label: LabelTexture,
   text: string,

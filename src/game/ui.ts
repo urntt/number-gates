@@ -24,6 +24,12 @@ export class GameUI {
     this.clear();
     this.root.innerHTML = `
       <div class="screen menu interactive">
+        <div class="menu-stage" aria-hidden="true">
+          <div class="menu-gate left">×3</div>
+          <div class="menu-gate right">+50</div>
+          <div class="menu-gate mid">+18</div>
+          <div class="menu-army"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
         <div class="menu-hero">
           <div class="logo-mark"><span>门</span></div>
           <h1 class="title">数字之门</h1>
@@ -244,7 +250,7 @@ export class GameUI {
   }
 
   updateHud(snap: WorldSnapshot): void {
-    setText('hud-count', String(snap.army.count));
+    setText('hud-count', formatCount(snap.army.count));
     setText('hud-dmg', snap.army.damage.toFixed(1));
     setText('hud-rate', snap.army.fireRate.toFixed(1));
     setText('hud-wep', weaponLabel(snap.army.weapon));
@@ -259,7 +265,7 @@ export class GameUI {
         bossWrap.classList.remove('hidden');
         const bossBar = document.getElementById('boss-bar');
         if (bossBar) bossBar.style.width = `${Math.max(0, (snap.bossHp / snap.bossMax) * 100)}%`;
-        setText('boss-name', `城堡 HP ${Math.ceil(snap.bossHp)}`);
+        setText('boss-name', `城堡 ${Math.ceil(snap.bossHp)} / ${Math.ceil(snap.bossMax)}`);
       } else {
         bossWrap.classList.add('hidden');
       }
@@ -313,6 +319,27 @@ export class GameUI {
         </div>
       </div>`;
     this.bind({ primary: opts.onPrimary, menu: opts.onMenu });
+    this.animateResult(opts.lines);
+  }
+
+  private animateResult(lines: string[]): void {
+    const starNodes = [...this.root.querySelectorAll('.result-stars span.on')];
+    starNodes.forEach((node, index) => {
+      node.classList.remove('show');
+      window.setTimeout(() => node.classList.add('show'), 160 + index * 180);
+    });
+    const coinLine = [...this.root.querySelectorAll('.result-lines p')].find((node) => node.textContent?.includes('金币'));
+    const coinMatch = lines.join(' ').match(/金币\s*(\d+)/);
+    if (!coinLine || !coinMatch) return;
+    const target = Number(coinMatch[1]);
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 700);
+      coinLine.textContent = `获得金币 ${Math.round(target * t)}`;
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    coinLine.textContent = '获得金币 0';
+    requestAnimationFrame(tick);
   }
 
   private bind(map: Record<string, () => void>): void {
@@ -329,4 +356,10 @@ function toggleRow(label: string, hint: string, on: boolean, key: string): strin
 function setText(id: string, value: string): void {
   const el = document.getElementById(id);
   if (el) el.textContent = value;
+}
+
+function formatCount(count: number): string {
+  if (count < 10000) return String(count);
+  if (count < 1000000) return `${(count / 1000).toFixed(count < 100000 ? 1 : 0)}k`;
+  return `${(count / 1000000).toFixed(1)}m`;
 }

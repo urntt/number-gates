@@ -66,6 +66,7 @@ export class Game {
     this.mode = 'menu';
     this.input.enabled = false;
     this.audio.startMusic();
+    this.audio.setMood('menu');
     this.ui.menu(this.save, {
       campaign: () => this.ui.levels(this.save, (id) => this.startCampaign(id), () => this.showMenu()),
       endless: () => this.startEndless(),
@@ -154,7 +155,7 @@ export class Game {
   private startEndless(seed = Date.now() >>> 0): void {
     this.audio.unlock();
     this.mode = 'endless';
-    const start = startingArmy(this.save, 1);
+    const start = startingArmy(this.save, 8);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, seed, this.save.selectedCharacter));
   }
 
@@ -166,6 +167,7 @@ export class Game {
     this.input.enabled = true;
     this.applySettings();
     this.ui.hud(() => this.pause());
+    this.audio.setMood('fight');
   }
 
   private pause(): void {
@@ -218,6 +220,7 @@ export class Game {
         this.ui.floater(p.x, p.y, floater.text, floater.color);
       }
       for (const cue of this.world.takeSfx()) this.playCue(cue);
+      this.audio.setMood(snap.bossHp !== null ? 'boss' : 'fight');
       this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ());
       if (snap.failed || snap.finished) this.finishRun(snap.finished && !snap.failed);
     } else if (this.world && this.paused) {
@@ -305,6 +308,19 @@ export class Game {
       setAutoplay: (on: boolean) => {
         this.autoplay = on;
         if (this.world) this.world.autoplay = on;
+      },
+      setStrategy: (strategy: 'optimal' | 'add' | 'mul' | 'random', seed = 1) => {
+        if (this.world) this.world.setStrategy(strategy, seed);
+      },
+      runToEnd: (maxSteps = 24000) => {
+        if (!this.world) return null;
+        this.paused = true;
+        this.world.autoplay = true;
+        for (let i = 0; i < maxSteps; i += 1) {
+          if (this.world.finished || this.world.failed) break;
+          this.world.update(1 / 60, 0, false, 0);
+        }
+        return this.world.snapshot();
       },
       pause: () => this.pause(),
       resume: () => this.resume(),

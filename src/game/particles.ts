@@ -22,7 +22,7 @@ export class ParticleSystem {
 
   constructor(max: number) {
     this.max = max;
-    const geo = new THREE.SphereGeometry(0.11, 6, 6);
+    const geo = new THREE.SphereGeometry(0.24, 6, 6);
     const colors = new Float32Array(geo.getAttribute('position').count * 3).fill(1);
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.mesh = new THREE.InstancedMesh(
@@ -62,7 +62,7 @@ export class ParticleSystem {
       p.vz = (Math.random() - 0.5) * speed;
       p.life = 0.35 + Math.random() * 0.35;
       p.maxLife = p.life;
-      p.scale = 0.6 + Math.random() * 0.9;
+      p.scale = 1.35 + Math.random() * 1.7;
       p.color.set(color);
       spawned += 1;
       if (spawned >= count) break;

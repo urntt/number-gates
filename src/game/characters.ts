@@ -55,8 +55,8 @@ function capsule(r: number, len: number, color: string, x: number, y: number, z:
 
 export function soldierGeometry(tier: TierId, enemy = false, golden = false, skin?: SoldierSkin): THREE.BufferGeometry {
   const palette = skin ?? CHARACTER_SKINS.recruit!;
-  const body = golden ? '#f6c945' : enemy ? '#ef4d4d' : tier === 'basic' ? palette.body : tierColor(tier);
-  const dark = golden ? '#c99212' : enemy ? '#9f1d1d' : tier === 'basic' ? palette.dark : tierDark(tier);
+  const body = golden ? '#f6c945' : enemy ? '#e11d48' : tier === 'basic' ? palette.body : tierColor(tier);
+  const dark = golden ? '#c99212' : enemy ? '#881337' : tier === 'basic' ? palette.dark : tierDark(tier);
   const skinTone = golden ? '#ffe7a3' : '#f6d3b0';
   const boot = golden ? '#8a5a12' : enemy ? '#6b1212' : '#1e293b';
   const parts: THREE.BufferGeometry[] = [];
@@ -103,7 +103,8 @@ export function soldierGeometry(tier: TierId, enemy = false, golden = false, ski
       limb(0.16 * wide, 0.08, 0.24, boot, 0.1 * wide, 0.04, 0.04),
       capsule(0.18 * wide, 0.16, body, 0, 0.5, 0),
       ball(0.17, skinTone, 0, 0.82, 0.03),
-      ball(0.185, dark, 0, 0.9, -0.02, 12),
+      ball(0.2, dark, 0, 0.92, -0.02, 12),
+      limb(0.34, 0.06, 0.22, dark, 0, 0.78, 0.08),
       ball(0.04, '#1e293b', -0.055, 0.83, 0.16, 6),
       ball(0.04, '#1e293b', 0.055, 0.83, 0.16, 6),
       capsule(0.055, 0.2, body, -0.28 * wide, 0.5, 0.02),
