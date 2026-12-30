@@ -37,7 +37,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - 10, 50, 200, 1200, and 15000 must each draw more bodies than the previous count
 - The army formation must stay inside the road and above the bottom HUD in the portrait camera
 - A good late-campaign run should finish with damage around 5 to 7 times the starting value, and the HUD should show both damage and DPS
-- Gate signs must stay large and readable at least two gates ahead
+- Gate signs must stay large and readable at least two gates ahead, and weapon gates use the same sign size with an icon and the weapon name
 - Night levels use darker ambient light, moonlight, and small warm street-lamp pools while keeping the army and gate numbers readable
 - HUD chips stay opaque and single-line at 360×640 and 430×932, including 15000 troops and two-digit damage
 - UI text uses the bundled Noto Sans SC subset so small Chinese labels keep their correct glyphs
@@ -45,7 +45,8 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Campaign gate rows stay at least 18 apart, and only the next two gate rows stay visible
 - Most shootable gates sit beside an alternative gate
 - The equipped character is one hero leading a blue army; troops do not all turn gold
-- Character collection shows 3D portraits for 8 heroes unlocked by coins, stars, rescues, or endless score
+- Character collection shows 3D portraits for 8 heroes unlocked by coins, stars, rescues, or endless score, and each hero keeps a distinct hat, pack, weapon, or cape
+- The level map draws each biome as an illustrated scene with a visible path and round level nodes
 - Rifle shots stay small and warm gold, with tone mapping disabled so they do not wash out to white
 - The first level 1 run shows a skippable coach for moving, gates, crates, and shootable gates
 - Endless generation must stay seedable: same seed + index => same segment

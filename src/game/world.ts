@@ -83,6 +83,7 @@ interface LiveFoe {
   z: number;
   x: number;
   count: number;
+  startCount: number;
   ranged: boolean;
   damage: number;
   cooldown: number;
@@ -336,7 +337,7 @@ export class World {
     const auraColor = CHARACTER_SKINS[characterId]?.body ?? '#93c5fd';
     this.aura = new THREE.Mesh(
       new THREE.RingGeometry(1.15, 1.45, 28),
-      new THREE.MeshBasicMaterial({ color: auraColor, transparent: true, opacity: characterId === 'recruit' ? 0.18 : 0.55, side: THREE.DoubleSide, depthWrite: false, fog: false }),
+      new THREE.MeshBasicMaterial({ color: auraColor, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, fog: false }),
     );
     this.aura.rotation.x = -Math.PI / 2;
     this.aura.position.y = 0.05;
@@ -577,7 +578,8 @@ export class World {
       this.finished = true;
     }
     this.hidePassedProps();
-    this.aura.position.set(this.x, 0.05, this.z + 0.7);
+    this.aura.position.set(this.x, 0.05, this.z + 1.02);
+    this.aura.scale.setScalar(1.35);
     this.aura.visible = this.army.count > 0;
     this.syncVisuals();
     this.layoutBadges();
@@ -621,21 +623,24 @@ export class World {
 
   private spawnFlash(x: number, z: number): void {
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1.2, 12, 10),
-      new THREE.MeshBasicMaterial({ color: '#fdba74', transparent: true, opacity: 0.82, depthWrite: false, fog: false, toneMapped: false }),
+      new THREE.SphereGeometry(0.38, 12, 10),
+      new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.55, depthWrite: false, fog: false, toneMapped: false }),
     );
     mesh.position.set(x, 1.35, z);
     this.root.add(mesh);
-    this.flashes.push({ mesh, life: 0.62 });
+    this.flashes.push({ mesh, life: 0.32 });
+    this.particles.burst(x, 1.2, z, '#fde68a', 48, 7.2, 3.4);
+    this.particles.burst(x, 1.6, z, '#fb923c', 32, 6.0, 2.8);
+    this.particles.burst(x, 1.8, z, '#fff7ed', 20, 5.0, 2.4);
   }
 
   private updateFlashes(dt: number): void {
     for (const flash of this.flashes) {
       flash.life -= dt;
-      const t = Math.max(0, flash.life / 0.62);
-      flash.mesh.scale.setScalar(1.7 + (1 - t) * 3.6);
+      const t = Math.max(0, flash.life / 0.32);
+      flash.mesh.scale.setScalar(0.85 + (1 - t) * 1.1);
       const material = flash.mesh.material;
-      if (material instanceof THREE.MeshBasicMaterial) material.opacity = t * 0.72;
+      if (material instanceof THREE.MeshBasicMaterial) material.opacity = t * 0.42;
       if (flash.life <= 0) {
         this.root.remove(flash.mesh);
         flash.mesh.geometry.dispose();
@@ -771,6 +776,7 @@ export class World {
       z: standZ,
       x,
       count,
+      startCount: count,
       ranged,
       damage,
       cooldown: 0.8,
@@ -1128,7 +1134,8 @@ export class World {
       if (foe.z - this.z > (foe.ranged ? 12 : 7.1)) continue;
       const radius = bullet.blast ? 2.1 : 1.55;
       if (sweptOverlap(bullet.prevZ, bullet.z, foe.z, 0.7) && Math.abs(bullet.x - foe.x) < radius) {
-        const lost = Math.max(1, Math.round(bullet.damage * (foe.ranged ? 1 : 0.38)));
+        const armor = !foe.ranged && foe.startCount >= 80 ? 0.34 : 1;
+        const lost = Math.max(1, Math.round(bullet.damage * (foe.ranged ? 1 : 0.38) * armor));
         const before = foe.count;
         foe.count = Math.max(0, foe.count - lost);
         this.kills += before - foe.count;
@@ -1177,11 +1184,13 @@ export class World {
         bullet.hitIds.add(boss.mesh.id);
         bullet.pierce -= 1;
         paintBadge(boss.tag, boss.name, { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
-        this.particles.burst(bullet.x, 1.6, boss.z, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 28 : 4, bullet.blast ? 4.6 : 1.6, bullet.blast ? 3.0 : 1);
+        const impactZ = bullet.blast ? boss.z - 2.05 : boss.z;
+        this.particles.burst(bullet.x, 1.6, impactZ, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 36 : 4, bullet.blast ? 5.4 : 1.6, bullet.blast ? 4.0 : 1);
+        if (bullet.blast) this.particles.burst(bullet.x, 1.9, impactZ, '#fff7ed', 18, 4.2, 3.2);
         if (bullet.blast) {
-          this.smoke.puff(bullet.x, 1.5, boss.z, '#a8a29e', 8, 1.6);
+          this.smoke.puff(bullet.x, 1.5, impactZ, '#a8a29e', 8, 1.6);
           this.sfx.push('explode');
-          this.spawnFlash(bullet.x, boss.z);
+          this.spawnFlash(bullet.x, impactZ);
         }
         if (boss.hp <= 0) {
           boss.dead = true;
@@ -1350,7 +1359,10 @@ export class World {
       gate.panel.opacity = 1;
       gate.mesh.visible = dist > 0.2 && visible.has(gate.z);
       const sign = gate.mesh.children[0];
-      if (sign) sign.scale.setScalar(this.view.night && gate.z === second ? 1.28 : 1);
+      if (sign) {
+        const far = gate.z === second;
+        sign.scale.setScalar(far ? (this.view.night ? 1.52 : 1.22) : 1);
+      }
     }
   }
 
@@ -1440,7 +1452,8 @@ export class World {
       foe.clashing = true;
       foe.z = this.z + 4.8;
       foe.x += (this.x - foe.x) * Math.min(1, dt * 4);
-      const tick = clashTick(this.army.count, foe.count, clashRate(this.army.count, foe.count), dt, foe.clashCarry);
+      const pace = !foe.ranged && foe.startCount >= 80 ? 2.6 : 1;
+      const tick = clashTick(this.army.count, foe.count, clashRate(this.army.count, foe.count) * pace, dt, foe.clashCarry);
       foe.clashCarry = tick.carry;
       this.army.count = tick.army;
       foe.count = tick.enemies;
@@ -1572,9 +1585,9 @@ export class World {
       { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 5.8, depthDir: -1 },
     );
     this.hero.visible = this.army.count > 0 && !this.failed;
-    this.hero.position.set(this.x, 0, this.z + 0.72);
+    this.hero.position.set(this.x, 0, this.z + 1.02);
     this.hero.rotation.set(0, Math.PI, 0);
-    this.hero.scale.setScalar(1.18);
+    this.hero.scale.setScalar(1.46);
     units.forEach((unit, i) => {
       const mesh = this.soldierMeshes[unit.tier];
       const slot = buckets[unit.tier];

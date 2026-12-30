@@ -73,16 +73,14 @@ export class GameUI {
         const current = level.id === save.unlockedLevel;
         const stars = save.stars[String(level.id)] ?? 0;
         const side = index % 2 === 0 ? 'left' : 'right';
-        return `<button class="map-node path-${side} ${locked ? 'locked' : ''} ${current ? 'current' : ''} ${unlockLevel === level.id ? 'unlocking' : ''}" data-level="${level.id}" ${locked ? 'disabled' : ''}>
+        const top = 16 + index * 34;
+        return `<button class="map-stop side-${side} ${locked ? 'locked' : ''} ${current ? 'current' : ''} ${unlockLevel === level.id ? 'unlocking' : ''}" style="top:${top}%;left:${side === 'left' ? 22 : 78}%" data-level="${level.id}" ${locked ? 'disabled' : ''}>
           <span class="node-id">${locked ? '锁' : level.id}</span>
-          <span class="node-copy"><b>${level.name}</b><small>${locked ? '通关上一关后解锁' : current ? '当前关卡' : level.nameEn}</small></span>
-          <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+          <span class="node-caption"><b>${level.name}</b><small>${locked ? '通关上一关后解锁' : current ? '当前关卡' : level.nameEn}</small><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span></span>
         </button>`;
       }).join('');
-      const path = biome.ids.length === 3
-        ? 'M 22 16 C 78 28, 78 42, 22 52 C 78 64, 78 78, 22 88'
-        : 'M 22 16 C 78 36, 22 64, 78 88';
-      return `<section class="biome-card ${biome.tone}"><h3>${biome.title}</h3><div class="path-lane"><svg class="path-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" /></svg>${cards}</div></section>`;
+      const path = 'M 22 16 C 78 28, 78 40, 78 50 C 78 62, 22 72, 22 84';
+      return `<section class="biome-card ${biome.tone}">${biomeArt(biome.tone)}<h3>${biome.title}</h3><div class="path-lane"><svg class="path-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" /></svg>${cards}</div></section>`;
     }).join('');
     this.root.innerHTML = `
       <div class="screen solid interactive screen-in">
@@ -139,7 +137,8 @@ export class GameUI {
         : ch.unlock === 'shop'
           ? `<button data-buy="${ch.id}" ${save.coins < ch.cost ? 'disabled' : ''}>${ch.cost} 金币</button>`
           : `<button disabled>${ch.unlockHint}</button>`;
-      return `<div class="card char-card ${active ? 'selected' : ''} ${owned ? '' : 'locked'}"><img class="portrait" alt="" src="${portraitUrl(ch.id)}"><div class="card-copy"><b>${ch.name}</b><small>${ch.effect}</small><div class="stat-bars"><span>兵力</span><i style="width:${Math.min(100, 28 + ch.startBonus * 14)}%"></i><span>伤害</span><i style="width:${Math.min(100, 24 + ch.damageBonus * 280)}%"></i><span>射速</span><i style="width:${Math.min(100, 24 + ch.fireRateBonus * 280)}%"></i></div></div>${action}</div>`;
+      const effect = ch.effect.split('，').map((part) => `<span>${part}</span>`).join('');
+      return `<div class="card char-card ${active ? 'selected' : ''} ${owned ? '' : 'locked'}"><img class="portrait" alt="" src="${portraitUrl(ch.id)}"><div class="card-copy"><b>${ch.name}</b><small class="effect-line">${effect}</small><div class="stat-bars"><span>兵力</span><i style="width:${Math.min(100, 28 + ch.startBonus * 14)}%"></i><span>伤害</span><i style="width:${Math.min(100, 24 + ch.damageBonus * 280)}%"></i><span>射速</span><i style="width:${Math.min(100, 24 + ch.fireRateBonus * 280)}%"></i></div></div>${action}</div>`;
     }).join('');
     this.root.innerHTML = `
       <div class="screen solid interactive screen-in">
@@ -148,7 +147,7 @@ export class GameUI {
           <div class="char-preview" id="char-preview"></div>
           <div class="char-hero-copy">
             <b>${selected.name}</b>
-            <small>${selected.effect}</small>
+            <small class="effect-line">${selected.effect.split('，').map((part) => `<span>${part}</span>`).join('')}</small>
             <small>已收集 ${save.characters.length} / ${CHARACTERS.length} · 星级 ${starTotal(save)}</small>
           </div>
         </div>
@@ -378,6 +377,19 @@ export class GameUI {
       el.addEventListener('click', () => map[el.dataset.act ?? '']?.());
     });
   }
+}
+
+function biomeArt(tone: string): string {
+  if (tone === 'desert') {
+    return `<svg class="biome-art" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="desert-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c177"/><stop offset="1" stop-color="#c9843a"/></linearGradient></defs><rect width="360" height="300" fill="url(#desert-sky)"/><circle cx="292" cy="48" r="22" fill="#ffe7a3"/><path d="M0 168 C70 132, 130 188, 200 150 C260 120, 310 168, 360 142 L360 300 L0 300 Z" fill="#d97706"/><path d="M0 214 C90 186, 160 236, 250 198 C300 178, 330 214, 360 196 L360 300 L0 300 Z" fill="#b45309"/><g fill="#166534"><rect x="46" y="176" width="10" height="46" rx="4"/><rect x="34" y="190" width="12" height="8" rx="3"/><rect x="54" y="184" width="14" height="8" rx="3"/><rect x="292" y="188" width="9" height="40" rx="4"/><rect x="282" y="200" width="12" height="7" rx="3"/></g></svg>`;
+  }
+  if (tone === 'snow') {
+    return `<svg class="biome-art" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="snow-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dbeafe"/><stop offset="1" stop-color="#93c5fd"/></linearGradient></defs><rect width="360" height="300" fill="url(#snow-sky)"/><path d="M0 150 L70 92 L130 150 Z" fill="#e2e8f0"/><path d="M90 158 L170 78 L250 158 Z" fill="#f8fafc"/><path d="M210 160 L290 100 L360 160 Z" fill="#e2e8f0"/><path d="M0 188 C80 168, 150 208, 230 180 C290 160, 330 190, 360 176 L360 300 L0 300 Z" fill="#f8fafc"/><g fill="#1e3a5f"><path d="M48 214 L62 176 L76 214 Z"/><path d="M286 222 L302 178 L318 222 Z"/></g></svg>`;
+  }
+  if (tone === 'night') {
+    return `<svg class="biome-art" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="night-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1b4b"/><stop offset="1" stop-color="#312e81"/></linearGradient></defs><rect width="360" height="300" fill="url(#night-sky)"/><circle cx="286" cy="46" r="16" fill="#fde68a"/><circle cx="48" cy="36" r="1.6" fill="#fff"/><circle cx="92" cy="58" r="1.2" fill="#fff"/><circle cx="140" cy="28" r="1.4" fill="#fff"/><circle cx="188" cy="50" r="1.1" fill="#fff"/><path d="M0 210 L360 210 L360 300 L0 300 Z" fill="#1e1b4b"/><g fill="#0f172a"><rect x="146" y="128" width="68" height="82"/><rect x="132" y="112" width="22" height="98"/><rect x="206" y="112" width="22" height="98"/><path d="M132 112 L143 92 L154 112 Z"/><path d="M206 112 L217 92 L228 112 Z"/><rect x="168" y="168" width="24" height="42" fill="#312e81"/></g></svg>`;
+  }
+  return `<svg class="biome-art" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="grass-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#bbf7d0"/></linearGradient></defs><rect width="360" height="300" fill="url(#grass-sky)"/><circle cx="300" cy="46" r="20" fill="#fde68a"/><path d="M0 156 C80 118, 140 176, 220 140 C280 114, 320 156, 360 136 L360 300 L0 300 Z" fill="#4ade80"/><path d="M0 206 C90 176, 170 226, 250 190 C300 168, 330 206, 360 188 L360 300 L0 300 Z" fill="#16a34a"/><g fill="#166534"><path d="M42 214 L58 168 L74 214 Z"/><rect x="54" y="210" width="8" height="16"/><path d="M286 222 L304 170 L322 222 Z"/><rect x="300" y="218" width="8" height="16"/></g></svg>`;
 }
 
 function toggleRow(label: string, hint: string, on: boolean, key: string): string {

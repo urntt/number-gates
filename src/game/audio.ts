@@ -30,11 +30,11 @@ export class GameAudio {
       compressor.attack.value = 0.004;
       compressor.release.value = 0.18;
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.64;
+      this.master.gain.value = 0.92;
       this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = 0.5;
+      this.musicBus.gain.value = 0.78;
       this.sfxBus = this.ctx.createGain();
-      this.sfxBus.gain.value = 0.52;
+      this.sfxBus.gain.value = 0.96;
       this.musicBus.connect(compressor);
       this.sfxBus.connect(compressor);
       compressor.connect(this.master);
@@ -68,91 +68,91 @@ export class GameAudio {
   }
 
   click(): void {
-    this.tone(620, 0.06, 'triangle', 0.035);
+    this.tone(620, 0.06, 'triangle', 0.07);
   }
 
   buy(): void {
-    this.tone(523, 0.08, 'sine', 0.04);
-    this.tone(784, 0.12, 'triangle', 0.035, 0.07);
+    this.tone(523, 0.08, 'sine', 0.07);
+    this.tone(784, 0.12, 'triangle', 0.06, 0.07);
   }
 
   shoot(weapon = 'rifle'): void {
     if (weapon === 'mg') {
-      this.tone(640, 0.025, 'triangle', 0.016);
+      this.tone(640, 0.025, 'triangle', 0.034);
       return;
     }
     if (weapon === 'pierce') {
-      this.tone(880, 0.05, 'sine', 0.02);
+      this.tone(880, 0.05, 'sine', 0.042);
       return;
     }
     if (weapon === 'blast') {
-      this.tone(160, 0.08, 'sine', 0.03);
+      this.tone(160, 0.08, 'sine', 0.062);
       return;
     }
     if (weapon === 'spread') {
-      this.tone(520, 0.035, 'triangle', 0.018);
-      this.tone(660, 0.035, 'triangle', 0.014, 0.02);
+      this.tone(520, 0.035, 'triangle', 0.038);
+      this.tone(660, 0.035, 'triangle', 0.03, 0.02);
       return;
     }
-    this.tone(480, 0.03, 'triangle', 0.012);
+    this.tone(560, 0.04, 'triangle', 0.062);
   }
 
   hit(): void {
     this.hitFlip = (this.hitFlip + 1) % 3;
     const freq = this.hitFlip === 0 ? 220 : this.hitFlip === 1 ? 260 : 196;
-    this.tone(freq, 0.05, 'triangle', 0.02);
+    this.tone(freq, 0.05, 'triangle', 0.04);
   }
 
   gate(kind = 'add'): void {
     if (kind === 'mul') {
-      this.tone(392, 0.08, 'sine', 0.04);
-      this.tone(587, 0.1, 'triangle', 0.035, 0.06);
-      this.tone(784, 0.12, 'sine', 0.03, 0.12);
+      this.tone(392, 0.08, 'sine', 0.07);
+      this.tone(587, 0.1, 'triangle', 0.06, 0.06);
+      this.tone(784, 0.12, 'sine', 0.052, 0.12);
       return;
     }
     if (kind === 'atk' || kind === 'rate' || kind === 'weapon') {
-      this.tone(440, 0.08, 'triangle', 0.035);
-      this.tone(659, 0.12, 'sine', 0.03, 0.07);
+      this.tone(440, 0.08, 'triangle', 0.06);
+      this.tone(659, 0.12, 'sine', 0.052, 0.07);
       return;
     }
     if (kind === 'sub' || kind === 'div') {
-      this.tone(196, 0.1, 'triangle', 0.03);
-      this.tone(147, 0.12, 'sine', 0.025, 0.06);
+      this.tone(196, 0.1, 'triangle', 0.055);
+      this.tone(147, 0.12, 'sine', 0.046, 0.06);
       return;
     }
-    this.tone(523, 0.08, 'sine', 0.035);
-    this.tone(659, 0.1, 'triangle', 0.03, 0.06);
+    this.tone(523, 0.08, 'sine', 0.062);
+    this.tone(659, 0.1, 'triangle', 0.052, 0.06);
   }
 
   coin(): void {
-    this.tone(880, 0.06, 'sine', 0.03);
-    this.tone(1174, 0.08, 'sine', 0.025, 0.05);
+    this.tone(880, 0.06, 'sine', 0.055);
+    this.tone(1174, 0.08, 'sine', 0.046, 0.05);
   }
 
   merge(): void {
-    this.tone(330, 0.08, 'triangle', 0.03);
-    this.tone(494, 0.1, 'sine', 0.028, 0.06);
+    this.tone(330, 0.08, 'triangle', 0.055);
+    this.tone(494, 0.1, 'sine', 0.05, 0.06);
   }
 
   explode(): void {
-    this.tone(110, 0.14, 'sine', 0.045);
-    this.tone(70, 0.16, 'triangle', 0.03, 0.03);
+    this.tone(140, 0.14, 'sine', 0.07);
+    this.tone(90, 0.16, 'triangle', 0.048, 0.03);
   }
 
   shield(): void {
-    this.tone(740, 0.08, 'sine', 0.03);
-    this.tone(988, 0.1, 'triangle', 0.025, 0.05);
+    this.tone(740, 0.08, 'sine', 0.055);
+    this.tone(988, 0.1, 'triangle', 0.046, 0.05);
   }
 
   win(): void {
-    this.tone(523, 0.12, 'sine', 0.04);
-    this.tone(659, 0.12, 'sine', 0.038, 0.12);
-    this.tone(784, 0.2, 'triangle', 0.036, 0.24);
+    this.tone(523, 0.12, 'sine', 0.07);
+    this.tone(659, 0.12, 'sine', 0.066, 0.12);
+    this.tone(784, 0.2, 'triangle', 0.062, 0.24);
   }
 
   lose(): void {
-    this.tone(247, 0.16, 'triangle', 0.035);
-    this.tone(185, 0.22, 'sine', 0.03, 0.14);
+    this.tone(247, 0.16, 'triangle', 0.062);
+    this.tone(185, 0.22, 'sine', 0.054, 0.14);
   }
 
   private tickMusic(): void {
@@ -165,9 +165,9 @@ export class GameAudio {
     const scale = scales[this.mood];
     const note = scale[this.musicStep % scale.length] ?? 262;
     const low = this.mood === 'boss' ? 98 : this.mood === 'fight' ? 110 : 131;
-    this.tone(note, 0.28, 'sine', this.mood === 'menu' ? 0.03 : 0.034, 0, 'music');
-    if (this.musicStep % 2 === 0) this.tone(low, 0.36, 'sine', 0.04, 0, 'music');
-    if (this.mood === 'boss' && this.musicStep % 4 === 0) this.tone(note * 0.5, 0.22, 'triangle', 0.02, 0.02, 'music');
+    this.tone(note, 0.28, 'sine', this.mood === 'menu' ? 0.048 : 0.054, 0, 'music');
+    if (this.musicStep % 2 === 0) this.tone(low, 0.36, 'sine', 0.05, 0, 'music');
+    if (this.mood === 'boss' && this.musicStep % 4 === 0) this.tone(note * 0.5, 0.22, 'triangle', 0.032, 0.02, 'music');
     this.musicStep += 1;
   }
 

@@ -69,7 +69,7 @@ export class ParticleSystem {
       p.vx = (Math.random() - 0.5) * speed;
       p.vy = Math.random() * speed * 0.55 + 0.35;
       p.vz = (Math.random() - 0.5) * speed * 0.7;
-      p.life = (0.16 + Math.random() * 0.16) * (scale > 1.2 ? 1.45 : 1);
+      p.life = (0.16 + Math.random() * 0.16) * (scale > 1.2 ? 2.1 : 1);
       p.maxLife = p.life;
       p.scale = (0.16 + Math.random() * 0.22) * scale;
       p.color.set(color);

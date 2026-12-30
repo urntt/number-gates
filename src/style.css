@@ -97,17 +97,22 @@ html, body, #app {
 .menu-army { position: absolute; left: 50%; bottom: 31%; display: flex; gap: 2px; transform: translateX(-50%); align-items: flex-end; }
 .menu-army img {
   width: 42px; height: 42px; object-fit: contain;
-  animation: breathe 1.7s ease-in-out infinite;
+  animation: soldier-idle 1.5s ease-in-out infinite;
   filter: drop-shadow(0 6px 4px rgba(0,0,0,0.28));
 }
-.menu-army img:nth-child(2n) { animation-delay: 0.12s; }
-.menu-army img:nth-child(3n) { animation-delay: 0.22s; width: 48px; height: 48px; }
+.menu-army img:nth-child(2n) { animation-delay: 0.18s; }
+.menu-army img:nth-child(3n) { animation-delay: 0.32s; width: 48px; height: 48px; }
+.menu-army img:nth-child(4n) { animation-delay: 0.46s; }
 .logo-mark { animation: logo-pop 1.8s ease-in-out infinite; }
 button { transition: transform 0.12s ease, filter 0.12s ease; }
 button:hover { filter: brightness(1.05); }
 button:active { transform: translateY(2px) scale(0.98); }
 @keyframes gate-fly { from { transform: translateY(0) scale(0.78); opacity: 0; } 20% { opacity: 1; } to { transform: translateY(90px) scale(1.05); opacity: 0; } }
 @keyframes breathe { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-3px) scaleY(1.06); } }
+@keyframes soldier-idle {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-7px) rotate(3deg); }
+}
 @keyframes logo-pop { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-6px) rotate(2deg); } }
 .logo-mark {
   width: 86px; height: 86px; margin: 8px auto 10px;
@@ -244,6 +249,7 @@ button:active { transform: translateY(1px); }
 
 .map-list, .shop-list, .char-list {
   display: grid; gap: 10px; overflow: auto; padding-bottom: 8px; flex: 1; min-height: 0; align-content: start;
+  grid-auto-rows: max-content;
   touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
 .map-node, .card {
@@ -323,27 +329,52 @@ button:active { transform: translateY(1px); }
 .char-hero-copy { display: flex; flex-direction: column; gap: 4px; }
 .char-hero-copy b { font-size: 18px; }
 .char-hero-copy small { color: var(--muted); line-height: 1.35; }
+.char-hero-copy small.effect-line { display: flex; flex-wrap: wrap; gap: 0 0.15em; }
+.char-hero-copy small.effect-line span { white-space: nowrap; }
+.char-hero-copy small.effect-line span:not(:last-child)::after { content: '，'; }
 .portrait { width: 64px; height: 64px; object-fit: contain; flex: 0 0 auto; }
 .stat-bars { display: grid; grid-template-columns: 28px 1fr; gap: 3px 6px; align-items: center; margin-top: 4px; }
 .stat-bars span { font-size: 10px; color: var(--muted); }
 .stat-bars i { display: block; height: 5px; border-radius: 99px; background: linear-gradient(90deg, #60a5fa, var(--gold)); }
 .path-map { gap: 14px; }
 .biome-card {
-  padding: 10px; border-radius: 22px; border: 1px solid var(--line);
-  background: rgba(255,255,255,0.05);
+  position: relative; overflow: hidden;
+  min-height: max-content;
+  padding: 10px 10px 12px; border-radius: 22px; border: 1px solid var(--line);
+  background: #12301f;
 }
-.biome-card.grass { background: linear-gradient(180deg, rgba(52, 140, 84, 0.28), rgba(8, 18, 36, 0.2)); }
-.biome-card.desert { background: linear-gradient(180deg, rgba(196, 140, 62, 0.28), rgba(8, 18, 36, 0.2)); }
-.biome-card.snow { background: linear-gradient(180deg, rgba(186, 214, 236, 0.22), rgba(8, 18, 36, 0.2)); }
-.biome-card.night { background: linear-gradient(180deg, rgba(48, 42, 92, 0.42), rgba(8, 18, 36, 0.2)); }
-.path-lane { display: grid; gap: 16px; position: relative; padding: 8px 2px 6px; isolation: isolate; }
-.path-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 0; }
-.path-svg path { fill: none; stroke: rgba(245, 197, 66, 0.92); stroke-width: 2.6; stroke-dasharray: 3.2 2.4; stroke-linecap: round; }
-.map-node.path-left, .map-node.path-right { width: 78%; position: relative; z-index: 1; background: #0b1730; }
-.map-node.path-left { margin-right: auto; }
-.map-node.path-right { margin-left: auto; }
-.biome-card h3 { text-shadow: 0 1px 8px rgba(0,0,0,0.35); }
-.map-node.unlocking { animation: unlock-pop 0.9s ease; }
+.biome-card.desert { background: #7c4a16; }
+.biome-card.snow { background: #dbeafe; }
+.biome-card.night { background: #1e1b4b; }
+.biome-art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.biome-card h3 { position: relative; z-index: 2; margin: 2px 4px 0; text-shadow: 0 1px 8px rgba(0,0,0,0.45); }
+.biome-card.snow h3 { color: #0f172a; text-shadow: none; }
+.path-lane { position: relative; z-index: 1; height: 248px; margin-top: 2px; }
+.path-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 1; }
+.path-svg path { fill: none; stroke: #f5c542; stroke-width: 3.4; stroke-linecap: round; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
+.map-stop {
+  position: absolute; z-index: 2; width: 34px; height: 34px; padding: 0;
+  border: 0; background: transparent; box-shadow: none; color: var(--text);
+  transform: translate(-50%, -50%);
+}
+.map-stop .node-id { box-shadow: 0 0 0 3px rgba(8, 16, 32, 0.35); }
+.map-stop .node-caption {
+  position: absolute; top: 50%; left: 42px; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 1px; width: max-content; max-width: 148px;
+  padding: 5px 8px; border-radius: 12px; text-align: left;
+  background: rgba(8, 16, 32, 0.82); border: 1px solid rgba(255,255,255,0.16);
+}
+.map-stop.side-right .node-caption { left: auto; right: 42px; text-align: right; align-items: flex-end; }
+.map-stop .node-caption b, .map-stop .node-caption small { white-space: nowrap; }
+.map-stop .stars { margin: 0; font-size: 11px; letter-spacing: 0; }
+.map-stop.locked .node-caption { color: rgba(226, 232, 245, 0.78); }
+.map-stop.current .node-id { box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.85); }
+.map-stop:disabled { opacity: 1; }
+.map-stop:active { transform: translate(-50%, -50%) scale(0.98); }
+.map-stop.unlocking { animation: unlock-pop 0.9s ease; }
+.char-card small.effect-line { display: flex; flex-wrap: wrap; gap: 0 0.15em; }
+.char-card small.effect-line span { white-space: nowrap; }
+.char-card small.effect-line span:not(:last-child)::after { content: '，'; }
 @keyframes unlock-pop {
   0% { transform: scale(0.86); box-shadow: 0 0 0 0 rgba(245,197,66,0.0); }
   45% { transform: scale(1.04); box-shadow: 0 0 0 4px rgba(245,197,66,0.55); }

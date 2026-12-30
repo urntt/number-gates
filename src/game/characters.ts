@@ -157,19 +157,65 @@ export function heroGeometry(characterId: string): THREE.BufferGeometry {
   const base = soldierGeometry('heavy', false, golden, skin);
   const extras: THREE.BufferGeometry[] = [base];
   if (characterId === 'captain') {
-    extras.push(limb(0.08, 0.34, 0.08, '#fff3bf', 0, 1.28, -0.02), ball(0.07, '#fde68a', 0, 1.48, -0.02, 8));
+    extras.push(
+      limb(0.1, 0.42, 0.1, '#fff7cc', 0, 1.42, -0.02),
+      ball(0.09, '#fde68a', 0, 1.68, -0.02, 8),
+      limb(0.78, 0.78, 0.08, '#92400e', 0, 0.56, -0.36),
+      limb(0.54, 0.1, 0.28, '#fff3bf', 0, 1.12, -0.02),
+      limb(0.16, 0.16, 0.16, '#f59e0b', -0.34, 0.78, 0.02),
+      limb(0.16, 0.16, 0.16, '#f59e0b', 0.34, 0.78, 0.02),
+    );
   } else if (characterId === 'medic') {
-    extras.push(limb(0.22, 0.06, 0.04, '#e11d48', 0, 0.62, 0.2), limb(0.06, 0.22, 0.04, '#e11d48', 0, 0.62, 0.2));
+    extras.push(
+      limb(0.46, 0.16, 0.34, '#f8fafc', 0, 1.16, -0.02),
+      limb(0.22, 0.07, 0.05, '#e11d48', 0, 1.16, 0.18),
+      limb(0.07, 0.22, 0.05, '#e11d48', 0, 1.16, 0.18),
+      limb(0.28, 0.08, 0.05, '#e11d48', 0, 0.62, 0.22),
+      limb(0.08, 0.28, 0.05, '#e11d48', 0, 0.62, 0.22),
+      limb(0.22, 0.26, 0.16, '#fecdd3', -0.32, 0.46, -0.08),
+    );
   } else if (characterId === 'scout') {
-    extras.push(limb(0.42, 0.08, 0.28, '#0c4a6e', 0, 1.08, -0.02));
+    extras.push(
+      limb(0.56, 0.36, 0.44, '#0c4a6e', 0, 1.14, -0.04),
+      limb(0.34, 0.16, 0.12, '#082f49', 0, 0.98, 0.18),
+      limb(0.12, 0.12, 0.22, '#e0f2fe', -0.1, 0.98, 0.3),
+      limb(0.12, 0.12, 0.22, '#e0f2fe', 0.1, 0.98, 0.3),
+      limb(0.18, 0.34, 0.14, '#075985', 0.3, 0.5, -0.16),
+    );
   } else if (characterId === 'sapper') {
-    extras.push(limb(0.36, 0.16, 0.18, '#fdba74', 0, 0.58, -0.24));
+    extras.push(
+      limb(0.5, 0.16, 0.4, '#fdba74', 0, 1.16, -0.02),
+      limb(0.7, 0.07, 0.54, '#9a3412', 0, 1.06, 0.02),
+      limb(0.36, 0.4, 0.22, '#c2410c', 0, 0.58, -0.3),
+      limb(0.1, 0.36, 0.1, '#fde68a', 0.34, 0.4, 0.24, PART_GUN),
+      limb(0.22, 0.08, 0.08, '#fef3c7', 0.34, 0.58, 0.24, PART_GUN),
+    );
   } else if (characterId === 'ace') {
-    extras.push(limb(0.08, 0.42, 0.28, '#9f1239', -0.22, 0.62, -0.16));
+    extras.push(
+      limb(0.28, 0.9, 0.1, '#be123c', -0.46, 0.5, 0.02),
+      limb(0.28, 0.9, 0.1, '#be123c', 0.46, 0.5, 0.02),
+      limb(0.42, 0.1, 0.28, '#4c0519', 0, 1.08, 0.1),
+      limb(0.08, 0.08, 0.56, '#ffe4e6', 0.34, 0.4, 0.32, PART_GUN),
+    );
   } else if (characterId === 'gunner') {
-    extras.push(limb(0.12, 0.12, 0.55, '#ddd6fe', 0.34, 0.42, 0.28, PART_GUN));
+    extras.push(
+      limb(0.2, 0.2, 0.95, '#ede9fe', 0.4, 0.42, 0.4, PART_GUN),
+      limb(0.5, 0.18, 0.4, '#4c1d95', 0, 1.18, -0.02),
+      limb(0.42, 0.5, 0.24, '#6d28d9', 0, 0.58, -0.34),
+      ball(0.16, '#c4b5fd', -0.34, 0.52, 0.02, 8),
+    );
   } else if (characterId === 'ranger') {
-    extras.push(limb(0.08, 0.08, 0.62, '#ccfbf1', 0.34, 0.42, 0.3, PART_GUN));
+    extras.push(
+      limb(0.1, 0.1, 1.02, '#f0fdfa', 0.4, 0.42, 0.42, PART_GUN),
+      limb(0.86, 0.08, 0.58, '#115e59', 0, 1.12, -0.02),
+      limb(0.32, 0.42, 0.18, '#0f766e', -0.34, 0.54, -0.12),
+      limb(0.14, 0.36, 0.14, '#134e4a', 0.32, 0.64, -0.16),
+    );
+  } else {
+    extras.push(
+      limb(0.4, 0.1, 0.3, '#1d4ed8', 0, 1.1, -0.02),
+      limb(0.28, 0.08, 0.22, '#1e40af', 0, 1.02, 0.12),
+    );
   }
   const geo = extras.length === 1 ? base : merge(extras);
   geo.scale(1.22, 1.22, 1.22);

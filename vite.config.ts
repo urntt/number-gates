@@ -11,10 +11,17 @@ export default defineConfig({
     port: 4173,
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules/three')) return 'three';
+        codeSplitting: {
+          groups: [
+            {
+              name: 'three',
+              test: /node_modules[\\/]three/,
+              maxSize: 480_000,
+              priority: 10,
+            },
+          ],
         },
       },
     },

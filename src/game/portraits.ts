@@ -20,8 +20,8 @@ function getRenderer(): THREE.WebGLRenderer {
 function makeScene(characterId: string): { scene: THREE.Scene; camera: THREE.PerspectiveCamera; hero: THREE.Mesh } {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
-  camera.position.set(0.35, 1.05, -2.55);
-  camera.lookAt(0, 0.78, 0);
+  camera.position.set(0.72, 1.18, -2.55);
+  camera.lookAt(0, 0.88, 0);
   scene.add(new THREE.HemisphereLight('#fff7e8', '#334155', 1.2));
   const sun = new THREE.DirectionalLight('#fff4d2', 1.4);
   sun.position.set(2, 4, 3);

@@ -334,7 +334,7 @@ export class Game {
   private tickCoach(): void {
     if (this.save.tutorialDone || !this.world || this.levelId !== 1 || this.mode !== 'campaign') return;
     const snap = this.world.snapshot();
-    const held = performance.now() - this.coachHold > 1400;
+    const held = performance.now() - this.coachHold > 700;
     const before = this.coachStep;
     if (held && this.coachStep === 0 && Math.abs(snap.x) > 0.7) this.coachStep = 1;
     else if (held && this.coachStep === 1 && snap.gatesPassed >= 1) this.coachStep = 2;

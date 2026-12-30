@@ -121,11 +121,50 @@ export function gateFrameColor(gate: GateDef, hits = 0): { color: string; glow: 
 
 export function paintGate(label: LabelTexture, gate: GateDef, hits: number): void {
   const colors = gatePalette(gate, hits);
+  if (gate.op === 'weapon') {
+    paintWeaponLabel(label, formatGateLabel(gate, hits), colors);
+    return;
+  }
   paintLabel(label, formatGateLabel(gate, hits), {
     ...colors,
     sub: gate.shootable ? '射击升级' : gate.golden ? '黄金增益' : undefined,
     progress: gate.shootable ? shootableProgress(gate, hits) : undefined,
   });
+}
+
+function paintWeaponLabel(
+  label: LabelTexture,
+  name: string,
+  colors: { bg: string; fg: string; accent: string },
+): void {
+  const { ctx, canvas, texture } = label;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = colors.bg;
+  roundRect(ctx, 16, 16, w - 32, h - 32, 48);
+  ctx.fill();
+  ctx.lineWidth = 18;
+  ctx.strokeStyle = colors.accent;
+  roundRect(ctx, 16, 16, w - 32, h - 32, 48);
+  ctx.stroke();
+  ctx.fillStyle = colors.fg;
+  ctx.fillRect(w * 0.22, h * 0.28, w * 0.4, h * 0.1);
+  ctx.fillRect(w * 0.58, h * 0.24, w * 0.16, h * 0.18);
+  ctx.beginPath();
+  ctx.moveTo(w * 0.3, h * 0.38);
+  ctx.lineTo(w * 0.4, h * 0.54);
+  ctx.lineTo(w * 0.24, h * 0.54);
+  ctx.closePath();
+  ctx.fill();
+  ctx.font = 'bold 168px "Noto Sans SC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+  ctx.strokeText(name, w / 2, h * 0.74);
+  ctx.fillText(name, w / 2, h * 0.74);
+  texture.needsUpdate = true;
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
