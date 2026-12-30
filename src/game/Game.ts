@@ -1,8 +1,8 @@
 import { getLevel, LEVELS } from '../logic/levels.ts';
-import { loadSave, recordCampaignWin, recordEndlessRun, writeSave } from '../logic/save.ts';
+import { loadSave, recordCampaignWin, recordEndlessRun, withSettings, writeSave } from '../logic/save.ts';
 import { campaignCoins, campaignStars, endlessCoins, endlessScore } from '../logic/score.ts';
 import { buyCharacter, buyUpgrade, startingArmy, unlockCharacter } from '../logic/shop.ts';
-import type { SaveData } from '../logic/types.ts';
+import type { QualityId, SaveData } from '../logic/types.ts';
 import { GameAudio } from './audio.ts';
 import { InputController } from './input.ts';
 import { GameScene } from './scene.ts';
@@ -19,20 +19,36 @@ export class Game {
   private mode: RunMode | 'menu' = 'menu';
   private levelId = 1;
   private last = performance.now();
-  private running = true;
+  private paused = false;
   private stage: HTMLElement;
+  private autoplay = false;
+  private pauseLatch = false;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, stage: HTMLElement) {
     this.stage = stage;
     this.scene = new GameScene(canvas);
     this.ui = new GameUI(uiRoot);
     this.input = new InputController(stage);
-    this.audio.setMuted(this.save.muted);
+    this.applySettings();
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    const unlockAudio = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+    window.visualViewport?.addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.world && !this.paused) this.pause();
+    });
     this.showMenu();
     this.loop(this.last);
     this.exposeDebug();
+  }
+
+  private applySettings(): void {
+    this.audio.setSfx(this.save.settings.sfx);
+    this.audio.setMusic(this.save.settings.music);
+    this.scene.setQuality(this.save.settings.quality);
+    this.world?.setParticleBudget(this.save.settings.quality === 'low' ? 60 : this.save.settings.quality === 'medium' ? 120 : 220);
   }
 
   private resize(): void {
@@ -46,13 +62,16 @@ export class Game {
 
   private showMenu(): void {
     this.teardownWorld();
+    this.paused = false;
     this.mode = 'menu';
+    this.input.enabled = false;
+    this.audio.startMusic();
     this.ui.menu(this.save, {
       campaign: () => this.ui.levels(this.save, (id) => this.startCampaign(id), () => this.showMenu()),
       endless: () => this.startEndless(),
       shop: () => this.showShop(),
       chars: () => this.showChars(),
-      mute: () => this.toggleMute(() => this.showMenu()),
+      settings: () => this.showSettings(),
     });
   }
 
@@ -62,6 +81,7 @@ export class Game {
       (id) => {
         this.save = buyUpgrade(this.save, id);
         this.persist();
+        this.audio.click();
         this.showShop();
       },
       () => this.showMenu(),
@@ -87,38 +107,88 @@ export class Game {
     );
   }
 
-  private toggleMute(refresh: () => void): void {
-    this.save = { ...this.save, muted: !this.save.muted };
-    this.audio.setMuted(this.save.muted);
-    this.persist();
-    refresh();
+  private showSettings(): void {
+    this.ui.settings(
+      this.save,
+      (key) => {
+        this.save = withSettings(this.save, { [key]: !this.save.settings[key] });
+        this.persist();
+        this.applySettings();
+        this.showSettings();
+      },
+      (quality: QualityId) => {
+        this.save = withSettings(this.save, { quality });
+        this.persist();
+        this.applySettings();
+        this.resize();
+        this.showSettings();
+      },
+      () => this.showMenu(),
+    );
   }
 
   private startCampaign(id: number): void {
+    const level = getLevel(id);
+    if (!level) return;
+    if (!this.save.tutorialDone) {
+      this.ui.tutorial(() => {
+        this.save = { ...this.save, tutorialDone: true };
+        this.persist();
+        this.beginCampaign(id);
+      });
+      return;
+    }
+    this.beginCampaign(id);
+  }
+
+  private beginCampaign(id: number): void {
     const level = getLevel(id);
     if (!level) return;
     this.audio.unlock();
     this.levelId = id;
     this.mode = 'campaign';
     const start = startingArmy(this.save, level.startCount);
-    this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'campaign', level));
+    this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'campaign', level, 1, this.save.selectedCharacter));
   }
 
   private startEndless(seed = Date.now() >>> 0): void {
     this.audio.unlock();
     this.mode = 'endless';
     const start = startingArmy(this.save, 1);
-    this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, seed));
+    this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, seed, this.save.selectedCharacter));
   }
 
   private beginWorld(world: World): void {
     this.teardownWorld();
     this.world = world;
-    this.ui.hud(
-      this.save.muted,
-      () => this.toggleMute(() => this.ui.hud(this.save.muted, () => this.toggleMute(() => undefined), () => this.showMenu())),
+    this.world.autoplay = this.autoplay;
+    this.paused = false;
+    this.input.enabled = true;
+    this.applySettings();
+    this.ui.hud(() => this.pause());
+  }
+
+  private pause(): void {
+    if (!this.world || this.paused) return;
+    this.paused = true;
+    this.input.enabled = false;
+    this.ui.pause(
+      () => this.resume(),
+      () => this.restart(),
       () => this.showMenu(),
     );
+  }
+
+  private resume(): void {
+    this.paused = false;
+    this.input.enabled = true;
+    this.ui.hidePause();
+    this.last = performance.now();
+  }
+
+  private restart(): void {
+    if (this.mode === 'campaign') this.beginCampaign(this.levelId);
+    else if (this.mode === 'endless') this.startEndless();
   }
 
   private teardownWorld(): void {
@@ -127,11 +197,19 @@ export class Game {
   }
 
   private loop = (now: number): void => {
-    if (!this.running) return;
-    const dt = Math.min(0.033, (now - this.last) / 1000);
+    const frameDt = Math.min(0.25, (now - this.last) / 1000);
     this.last = now;
-    if (this.world) {
-      this.world.update(dt, this.input.targetX, this.input.axis());
+    const pauseNow = this.input.pausePressed();
+    if (pauseNow && !this.pauseLatch && this.world && !this.paused) this.pause();
+    this.pauseLatch = pauseNow;
+    if (this.world && !this.paused) {
+      let remaining = frameDt;
+      while (remaining > 0 && this.world && !this.world.finished && !this.world.failed) {
+        const dt = Math.min(1 / 60, remaining);
+        this.world.update(dt, this.input.pointerNx, this.input.pointerActive, this.input.axis());
+        remaining -= dt;
+      }
+      const dt = frameDt;
       const snap = this.world.snapshot();
       this.ui.updateHud(snap);
       const rect = this.stage.getBoundingClientRect();
@@ -139,19 +217,34 @@ export class Game {
         const p = this.scene.project(floater.x, floater.y, floater.z, rect.width, rect.height);
         this.ui.floater(p.x, p.y, floater.text, floater.color);
       }
-      this.scene.follow(this.world.x, this.world.z, dt);
+      for (const cue of this.world.takeSfx()) this.playCue(cue);
+      this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ());
       if (snap.failed || snap.finished) this.finishRun(snap.finished && !snap.failed);
-    } else {
-      this.scene.follow(0, 8, dt);
+    } else if (this.world && this.paused) {
+      const snap = this.world.snapshot();
+      if (snap.failed || snap.finished) this.finishRun(snap.finished && !snap.failed);
+    } else if (!this.world) {
+      this.scene.follow(0, 8, frameDt, 1);
     }
     this.scene.render();
     requestAnimationFrame(this.loop);
   };
 
+  private playCue(cue: string): void {
+    if (cue === 'shoot') this.audio.shoot();
+    if (cue === 'hit') this.audio.hit();
+    if (cue === 'gate') this.audio.gate();
+    if (cue === 'coin') this.audio.coin();
+    if (cue === 'merge') this.audio.merge();
+    if (cue === 'explode') this.audio.explode();
+    if (this.save.settings.vibration && cue !== 'shoot' && navigator.vibrate) navigator.vibrate(12);
+  }
+
   private finishRun(win: boolean): void {
     if (!this.world) return;
     const snap = this.world.snapshot();
     this.teardownWorld();
+    this.input.enabled = false;
     if (this.mode === 'campaign') {
       if (win) {
         const stars = campaignStars(snap.army.count, snap.peak);
@@ -163,7 +256,8 @@ export class Game {
         this.ui.result({
           win: true,
           title: '关卡完成',
-          lines: [`星级 ${'★'.repeat(stars)}`, `剩余兵力 ${snap.army.count}`, `获得金币 ${coins}`],
+          stars,
+          lines: [`剩余兵力 ${snap.army.count}`, `获得金币 ${coins}`],
           primary: this.levelId < LEVELS.length ? '下一关' : '返回关卡',
           onPrimary: () => (this.levelId < LEVELS.length ? this.startCampaign(this.levelId + 1) : this.showMenu()),
           onMenu: () => this.showMenu(),
@@ -185,7 +279,6 @@ export class Game {
     const score = endlessScore(snap.z, snap.kills);
     const coins = endlessCoins(snap.z, snap.kills, snap.miniBosses);
     this.save = recordEndlessRun(this.save, score, coins);
-    for (const id of snap.rescued) this.save = unlockCharacter(this.save, id);
     this.persist();
     this.audio.lose();
     this.ui.result({
@@ -200,17 +293,25 @@ export class Game {
 
   private exposeDebug(): void {
     const api = {
-      startCampaign: (id: number) => this.startCampaign(id),
+      startCampaign: (id: number) => {
+        this.save = { ...this.save, tutorialDone: true };
+        this.beginCampaign(id);
+      },
       startEndless: (seed?: number) => this.startEndless(seed),
-      getState: () => this.world?.snapshot() ?? { mode: this.mode, save: this.save },
+      getState: () => this.world?.snapshot() ?? { mode: this.mode, paused: this.paused, save: this.save },
       setArmyX: (x: number) => {
         if (this.world) this.world.x = x;
       },
+      setAutoplay: (on: boolean) => {
+        this.autoplay = on;
+        if (this.world) this.world.autoplay = on;
+      },
+      pause: () => this.pause(),
+      resume: () => this.resume(),
       forceWin: () => {
         if (this.world) {
           this.world.finished = true;
           this.world.failed = false;
-          this.world.z = this.world.levelLength;
         }
       },
       forceLose: () => {

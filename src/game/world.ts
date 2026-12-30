@@ -1,20 +1,30 @@
 import * as THREE from 'three';
-import { applyArmyDamage, resolveBossHit, resolveCrowdClash, shotDamage, volleySize, weaponShotCount } from '../logic/combat.ts';
+import { bulletHitsBoss } from '../logic/aim.ts';
+import { clashRate, clashTick } from '../logic/clash.ts';
+import { applyArmyDamage, bossStrikeDamage, resolveBossHit, shotDamage, volleySize, weaponShotCount } from '../logic/combat.ts';
 import { ENDLESS_LOOKAHEAD, generateEndlessSegment } from '../logic/endless.ts';
 import { applyGate, resolvedGate } from '../logic/gates.ts';
+import { layoutCrowd } from '../logic/formation.ts';
 import { visualComposition } from '../logic/merge.ts';
-import type { ArmyStats, GateDef, LevelDef, Reward, WeaponId, WorldEvent } from '../logic/types.ts';
+import { chooseGateIndex } from '../logic/pick.ts';
+import { applySteer, sweptOverlap } from '../logic/steer.ts';
+import type { ArmyStats, GateDef, LevelDef, Reward, TierId, WeaponId, WorldEvent } from '../logic/types.ts';
+import { CHARACTER_SKINS, soldierGeometry, tierScale } from './characters.ts';
 import {
   ARMY_SPEED,
   BULLET_SPEED,
   ENEMY_BULLET_SPEED,
   MAX_BULLETS,
   MAX_ENEMIES,
+  MAX_GIANTS,
+  MAX_HEAVIES,
+  MAX_MECHS,
+  MAX_PARTICLES,
   MAX_SOLDIERS,
   ROAD_HALF,
-  STEER_LERP,
 } from './config.ts';
-import { gateTexture, makeTextTexture } from './labels.ts';
+import { createLabel, paintGate, paintLabel, type LabelTexture } from './labels.ts';
+import { ParticleSystem } from './particles.ts';
 import type { GameScene } from './scene.ts';
 
 export type RunMode = 'campaign' | 'endless';
@@ -32,6 +42,7 @@ export interface WorldSnapshot {
   army: ArmyStats;
   peak: number;
   z: number;
+  x: number;
   kills: number;
   coins: number;
   crates: number;
@@ -43,18 +54,20 @@ export interface WorldSnapshot {
   bossHp: number | null;
   bossMax: number | null;
   levelLength: number;
+  clashing: boolean;
 }
 
 interface LiveGate {
   id: number;
+  row: number;
   z: number;
   x: number;
   width: number;
   gate: GateDef;
   hits: number;
   used: boolean;
-  mesh: THREE.Mesh;
-  lastLabel: string;
+  mesh: THREE.Group;
+  label: LabelTexture;
 }
 
 interface LiveFoe {
@@ -62,11 +75,13 @@ interface LiveFoe {
   z: number;
   x: number;
   count: number;
-  max: number;
   ranged: boolean;
   damage: number;
   cooldown: number;
+  clashing: boolean;
+  clashCarry: number;
   label: THREE.Sprite;
+  tag: LabelTexture;
 }
 
 interface LiveCrate {
@@ -74,9 +89,10 @@ interface LiveCrate {
   z: number;
   x: number;
   hp: number;
-  maxHp: number;
   reward: Reward;
-  mesh: THREE.Mesh;
+  mesh: THREE.Group;
+  tag: LabelTexture;
+  sprite: THREE.Sprite;
   broken: boolean;
 }
 
@@ -86,7 +102,6 @@ interface LiveObstacle {
   width: number;
   damage: number;
   hit: boolean;
-  mesh: THREE.Mesh;
 }
 
 interface LiveRescue {
@@ -96,6 +111,8 @@ interface LiveRescue {
   characterId: string;
   freed: boolean;
   mesh: THREE.Mesh;
+  tag: LabelTexture;
+  sprite: THREE.Sprite;
 }
 
 interface LiveBoss {
@@ -104,14 +121,17 @@ interface LiveBoss {
   maxHp: number;
   name: string;
   cooldown: number;
+  telegraph: number;
   mesh: THREE.Group;
-  label: THREE.Sprite;
+  tag: LabelTexture;
+  sprite: THREE.Sprite;
   dead: boolean;
 }
 
 interface LiveBullet {
   x: number;
   z: number;
+  prevZ: number;
   vx: number;
   damage: number;
   enemy: boolean;
@@ -127,6 +147,8 @@ interface LiveFork {
 }
 
 let nextId = 1;
+
+const TIER_LIST: TierId[] = ['basic', 'heavy', 'mech', 'giant'];
 
 export class World {
   readonly army: ArmyStats;
@@ -146,6 +168,7 @@ export class World {
   mode: RunMode;
   seed = 1;
   spawnedEndless = 0;
+  autoplay = false;
 
   private gates: LiveGate[] = [];
   private foes: LiveFoe[] = [];
@@ -157,26 +180,22 @@ export class World {
   private forks: LiveFork[] = [];
   private finishZ = 9999;
   private floaters: Floater[] = [];
-  private soldierBodies: THREE.InstancedMesh;
-  private soldierHeads: THREE.InstancedMesh;
-  private enemyBodies: THREE.InstancedMesh;
+  private rowSeq = 1;
+  private lastTier = '';
+  private soldierMeshes: Record<TierId, THREE.InstancedMesh>;
+  private enemyMelee: THREE.InstancedMesh;
+  private enemyRanged: THREE.InstancedMesh;
   private playerShots: THREE.InstancedMesh;
   private enemyShots: THREE.InstancedMesh;
+  private blobs: THREE.InstancedMesh;
+  private particles: ParticleSystem;
   private dummy = new THREE.Object3D();
-  private tierBasic = new THREE.Color('#3b82f6');
-  private tierHeavy = new THREE.Color('#0f766e');
-  private tierMech = new THREE.Color('#94a3b8');
-  private tierGold = new THREE.Color('#f5c542');
   private root = new THREE.Group();
-  private readonly view: GameScene;
+  private view: GameScene;
+  private particleBudget = MAX_PARTICLES;
+  private sfx: string[] = [];
 
-  constructor(
-    view: GameScene,
-    stats: ArmyStats,
-    mode: RunMode,
-    campaign?: LevelDef,
-    seed = 1,
-  ) {
+  constructor(view: GameScene, stats: ArmyStats, mode: RunMode, campaign?: LevelDef, seed = 1, characterId = 'recruit') {
     this.view = view;
     this.army = { ...stats };
     this.peak = stats.count;
@@ -184,32 +203,60 @@ export class World {
     this.seed = seed;
     view.scene.add(this.root);
 
-    const bodyGeo = new THREE.CapsuleGeometry(0.16, 0.28, 3, 6);
-    const headGeo = new THREE.SphereGeometry(0.13, 8, 8);
-    this.soldierBodies = new THREE.InstancedMesh(
-      bodyGeo,
-      new THREE.MeshLambertMaterial({ color: '#ffffff' }),
-      MAX_SOLDIERS,
+    const skin = CHARACTER_SKINS[characterId] ?? CHARACTER_SKINS.recruit;
+    const golden = characterId === 'captain';
+    const soldierMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.34,
+      metalness: golden ? 0.28 : 0.12,
+      emissive: golden ? '#f59e0b' : '#000000',
+      emissiveIntensity: golden ? 0.22 : 0,
+    });
+    const enemyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.08 });
+    this.soldierMeshes = {
+      basic: this.makeCrowdMesh(soldierGeometry('basic', false, golden, skin), soldierMat, MAX_SOLDIERS),
+      heavy: this.makeCrowdMesh(soldierGeometry('heavy', false, golden, skin), soldierMat, MAX_HEAVIES),
+      mech: this.makeCrowdMesh(soldierGeometry('mech', false, golden, skin), soldierMat, MAX_MECHS),
+      giant: this.makeCrowdMesh(soldierGeometry('giant', false, golden, skin), soldierMat, MAX_GIANTS),
+    };
+    this.enemyMelee = this.makeCrowdMesh(soldierGeometry('basic', true), enemyMat, MAX_ENEMIES);
+    this.enemyRanged = this.makeCrowdMesh(
+      soldierGeometry('heavy', true),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.1, emissive: '#6d28d9', emissiveIntensity: 0.18 }),
+      80,
     );
-    this.soldierHeads = new THREE.InstancedMesh(headGeo, new THREE.MeshLambertMaterial({ color: '#f1d2b0' }), MAX_SOLDIERS);
-    this.enemyBodies = new THREE.InstancedMesh(bodyGeo, new THREE.MeshLambertMaterial({ color: '#c24141' }), MAX_ENEMIES);
-    this.soldierBodies.frustumCulled = false;
-    this.soldierHeads.frustumCulled = false;
-    this.enemyBodies.frustumCulled = false;
-    this.soldierBodies.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_SOLDIERS * 3), 3);
     this.playerShots = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.08, 6, 6),
+      new THREE.SphereGeometry(0.09, 8, 8),
       new THREE.MeshBasicMaterial({ color: '#ffe08a' }),
       MAX_BULLETS,
     );
     this.enemyShots = new THREE.InstancedMesh(
-      new THREE.SphereGeometry(0.1, 6, 6),
+      new THREE.SphereGeometry(0.12, 8, 8),
       new THREE.MeshBasicMaterial({ color: '#ff6b6b' }),
       80,
     );
+    this.blobs = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(0.28, 10),
+      new THREE.MeshBasicMaterial({ color: '#1f2933', transparent: true, opacity: 0.28 }),
+      MAX_SOLDIERS + 40,
+    );
     this.playerShots.frustumCulled = false;
     this.enemyShots.frustumCulled = false;
-    this.root.add(this.soldierBodies, this.soldierHeads, this.enemyBodies, this.playerShots, this.enemyShots);
+    this.blobs.frustumCulled = false;
+    this.blobs.rotation.x = 0;
+    this.particles = new ParticleSystem(MAX_PARTICLES);
+    this.root.add(
+      this.soldierMeshes.basic,
+      this.soldierMeshes.heavy,
+      this.soldierMeshes.mech,
+      this.soldierMeshes.giant,
+      this.enemyMelee,
+      this.enemyRanged,
+      this.playerShots,
+      this.enemyShots,
+      this.blobs,
+      this.particles.mesh,
+    );
 
     if (mode === 'campaign' && campaign) {
       this.spawnEvents(campaign.events);
@@ -219,13 +266,26 @@ export class World {
     }
   }
 
+  setParticleBudget(count: number): void {
+    this.particleBudget = count;
+  }
+
+  focusZ(): number {
+    const clash = this.foes.find((f) => f.clashing && f.count > 0);
+    if (clash) return this.z + 1.4;
+    const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 24);
+    if (boss) return boss.z - 1.5;
+    return this.z + 8.5;
+  }
+
   snapshot(): WorldSnapshot {
-    const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 22);
+    const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 28);
     return {
       mode: this.mode,
       army: { ...this.army },
       peak: this.peak,
       z: this.z,
+      x: this.x,
       kills: this.kills,
       coins: this.coins,
       crates: this.crates,
@@ -237,6 +297,7 @@ export class World {
       bossHp: boss ? boss.hp : null,
       bossMax: boss ? boss.maxHp : null,
       levelLength: this.levelLength,
+      clashing: this.foes.some((f) => f.clashing && f.count > 0),
     };
   }
 
@@ -246,12 +307,63 @@ export class World {
     return out;
   }
 
-  update(dt: number, targetNx: number, keyAxis: number): void {
+  takeSfx(): string[] {
+    const out = this.sfx;
+    this.sfx = [];
+    return out;
+  }
+
+  suggestX(): number {
+    const gate = this.gates
+      .filter((g) => !g.used && g.z > this.z && g.z < this.z + 18)
+      .sort((a, b) => a.z - b.z)[0];
+    if (gate) {
+      const row = this.gates.filter((g) => g.row === gate.row && !g.used);
+      let best = row[0];
+      let bestScore = -Infinity;
+      for (const candidate of row) {
+        const preview = applyGate(this.army, candidate.gate, candidate.hits);
+        const score = preview.count * 10 + preview.damage + preview.fireRate;
+        if (score > bestScore) {
+          bestScore = score;
+          best = candidate;
+        }
+      }
+      if (best) return best.x;
+    }
+    const threat = this.foes.find((f) => f.count > 0 && f.ranged && f.z > this.z && f.z < this.z + 14);
+    if (threat) return threat.x > 0 ? -2.2 : 2.2;
+    const pack = this.foes.find((f) => f.count > 0 && !f.ranged && f.z > this.z && f.z < this.z + 12);
+    if (pack) return pack.x;
+    const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 22);
+    if (boss) return 0;
+    const crate = this.cratesLive.find((c) => !c.broken && c.z > this.z && c.z < this.z + 16);
+    if (crate) return crate.x;
+    const obstacle = this.obstacles.find((o) => !o.hit && o.z > this.z && o.z < this.z + 10);
+    if (obstacle) return obstacle.x > 0 ? -2.4 : 2.4;
+    return this.x;
+  }
+
+  update(dt: number, pointerNx: number, pointerActive: boolean, keyAxis: number): void {
     if (this.finished || this.failed) return;
-    this.z += ARMY_SPEED * dt;
-    const desired = THREE.MathUtils.clamp(targetNx * ROAD_HALF + keyAxis * 3.2 * dt * 8, -ROAD_HALF, ROAD_HALF);
-    const keyNudge = keyAxis * 7.5 * dt;
-    this.x = THREE.MathUtils.clamp(this.x + (desired - this.x) * Math.min(1, STEER_LERP * dt) + keyNudge, -ROAD_HALF, ROAD_HALF);
+    const livingBoss = this.bosses.find((b) => !b.dead);
+    const blocked = Boolean(livingBoss && this.z >= livingBoss.z - 2.6);
+    if (!blocked) this.z += ARMY_SPEED * dt;
+
+    let targetNx = pointerNx;
+    let active = pointerActive;
+    if (this.autoplay) {
+      targetNx = this.suggestX() / ROAD_HALF;
+      active = true;
+    }
+    this.x = applySteer({
+      x: this.x,
+      dt,
+      pointerNx: targetNx,
+      pointerActive: active,
+      keyAxis,
+      roadHalf: ROAD_HALF,
+    });
     this.constrainFork();
 
     this.fireCd -= dt;
@@ -265,32 +377,32 @@ export class World {
     this.updateFoes(dt);
     this.updateBosses(dt);
     this.checkGates();
-    this.checkCratesAndRescue();
+    this.checkPassedProps();
     this.checkObstacles();
-    this.checkCrowdClash();
+    this.checkCrowdClash(dt);
+    this.particles.update(dt);
 
     if (this.mode === 'endless') this.ensureEndless();
     if (this.army.count <= 0) {
       this.army.count = 0;
       this.failed = true;
     }
-    const livingBoss = this.bosses.find((b) => !b.dead);
-    if (livingBoss && this.z > livingBoss.z - 2.4) {
-      this.z = livingBoss.z - 2.4;
-    }
     if (this.mode === 'campaign' && this.z >= this.finishZ && this.bosses.every((b) => b.dead)) {
       this.finished = true;
     }
-
     this.syncVisuals();
   }
 
   dispose(): void {
     this.view.scene.remove(this.root);
-    this.root.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (mesh.geometry) mesh.geometry.dispose();
-    });
+  }
+
+  private makeCrowdMesh(geo: THREE.BufferGeometry, mat: THREE.Material, count: number): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.frustumCulled = false;
+    mesh.castShadow = true;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    return mesh;
   }
 
   private spawnEvents(events: WorldEvent[]): void {
@@ -299,9 +411,11 @@ export class World {
 
   private spawnEvent(event: WorldEvent): void {
     switch (event.kind) {
-      case 'gateRow':
-        for (const spawn of event.gates) this.spawnGate(event.z, spawn.x, spawn.width, spawn.gate);
+      case 'gateRow': {
+        const row = this.rowSeq++;
+        for (const spawn of event.gates) this.spawnGate(row, event.z, spawn.x, spawn.width, spawn.gate);
         break;
+      }
       case 'crowd':
         this.spawnFoe(event.z, event.x, event.count, false, 0);
         break;
@@ -334,128 +448,219 @@ export class World {
     }
   }
 
-  private spawnGate(z: number, x: number, width: number, gate: GateDef): void {
-    const tex = gateTexture(gate, 0);
+  private spawnGate(row: number, z: number, x: number, width: number, gate: GateDef): void {
+    const label = createLabel();
+    paintGate(label, gate, 0);
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(width, 2.4),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide }),
+      new THREE.PlaneGeometry(width * 0.9, 2.35),
+      new THREE.MeshStandardMaterial({
+        map: label.texture,
+        transparent: true,
+        depthWrite: true,
+        alphaTest: 0.12,
+        roughness: 0.28,
+        metalness: 0.04,
+        emissive: '#ffffff',
+        emissiveMap: label.texture,
+        emissiveIntensity: 0.28,
+        side: THREE.DoubleSide,
+      }),
     );
-    mesh.position.set(x, 1.3, z);
+    const group = new THREE.Group();
+    mesh.position.set(0, 1.28, 0);
     mesh.rotation.y = Math.PI;
-    this.root.add(mesh);
-    const postMat = new THREE.MeshLambertMaterial({ color: gate.golden ? '#f5c542' : '#e5e7eb' });
+    group.add(mesh);
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: gate.golden ? '#f5c542' : '#f8fafc',
+      roughness: 0.28,
+      metalness: 0.35,
+      emissive: gate.golden ? '#f59e0b' : '#dbeafe',
+      emissiveIntensity: 0.12,
+    });
     for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.6, 0.12), postMat);
-      post.position.set(x + side * (width / 2), 1.3, z);
-      this.root.add(post);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 2.7, 10), frameMat);
+      post.position.set(side * (width / 2), 1.35, 0);
+      post.castShadow = true;
+      group.add(post);
     }
-    this.gates.push({ id: nextId++, z, x, width, gate, hits: 0, used: false, mesh, lastLabel: '' });
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, 0.14, 0.14), frameMat);
+    beam.position.set(0, 2.62, 0);
+    group.add(beam);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(width + 0.1, 0.1, 0.18), frameMat);
+    foot.position.set(0, 0.08, 0);
+    group.add(foot);
+    group.position.set(x, 0, z);
+    this.root.add(group);
+    this.gates.push({ id: nextId++, row, z, x, width, gate, hits: 0, used: false, mesh: group, label });
   }
 
   private spawnFoe(z: number, x: number, count: number, ranged: boolean, damage: number): void {
-    const label = this.makeSprite(String(count), ranged ? '#7f1d1d' : '#9f1239');
-    label.position.set(x, 2.1, z);
+    const tag = createLabel(256, 256);
+    paintLabel(tag, String(count), { bg: ranged ? '#6d28d9' : '#be123c', fg: '#ffffff' });
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true }));
+    label.scale.set(1.45, 1.45, 1);
+    label.position.set(x, 3.55, z);
     this.root.add(label);
     this.foes.push({
       id: nextId++,
       z,
       x,
       count,
-      max: count,
       ranged,
       damage,
-      cooldown: 0.6,
+      cooldown: 0.8,
+      clashing: false,
+      clashCarry: 0,
       label,
+      tag,
     });
   }
 
   private spawnCrate(z: number, x: number, hp: number, reward: Reward): void {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 1.3, 1.3),
-      new THREE.MeshLambertMaterial({ color: '#b45309' }),
+    const group = new THREE.Group();
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(1.28, 1.28, 1.28),
+      new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.48, metalness: 0.08 }),
     );
-    mesh.position.set(x, 0.65, z);
-    const tag = this.makeSprite(String(hp), '#7c2d12');
-    tag.position.set(0, 1.1, 0);
-    mesh.add(tag);
-    this.root.add(mesh);
-    this.cratesLive.push({ id: nextId++, z, x, hp, maxHp: hp, reward, mesh, broken: false });
+    box.position.y = 0.64;
+    box.castShadow = true;
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(1.36, 0.18, 1.36),
+      new THREE.MeshStandardMaterial({ color: '#fde68a', metalness: 0.45, roughness: 0.28 }),
+    );
+    band.position.y = 0.64;
+    const lid = new THREE.Mesh(
+      new THREE.BoxGeometry(1.34, 0.12, 1.34),
+      new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.5 }),
+    );
+    lid.position.y = 1.28;
+    const tag = createLabel(256, 256);
+    paintLabel(tag, String(hp), { bg: '#7c2d12', fg: '#fff7ed' });
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true }));
+    sprite.scale.set(1.45, 1.45, 1);
+    sprite.position.set(0, 2.05, 0);
+    const braceMat = new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.55 });
+    for (const sx of [-0.58, 0.58]) {
+      for (const sz of [-0.58, 0.58]) {
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.32, 0.12), braceMat);
+        brace.position.set(sx, 0.66, sz);
+        group.add(brace);
+      }
+    }
+    group.add(box, band, lid, sprite);
+    group.position.set(x, 0, z);
+    this.root.add(group);
+    this.cratesLive.push({ id: nextId++, z, x, hp, reward, mesh: group, tag, sprite, broken: false });
   }
 
   private spawnObstacle(z: number, x: number, width: number, damage: number): void {
     const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(width, 1.1, 0.7),
-      new THREE.MeshLambertMaterial({ color: '#44403c' }),
+      new THREE.BoxGeometry(width, 1.05, 0.7),
+      new THREE.MeshStandardMaterial({ color: '#57534e', roughness: 0.8 }),
     );
-    mesh.position.set(x, 0.55, z);
+    mesh.position.set(x, 0.52, z);
+    mesh.castShadow = true;
     this.root.add(mesh);
-    this.obstacles.push({ z, x, width, damage, hit: false, mesh });
+    this.obstacles.push({ z, x, width, damage, hit: false });
   }
 
   private spawnRescue(z: number, x: number, hp: number, characterId: string): void {
     const mesh = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.22, 0.5, 4, 8),
-      new THREE.MeshLambertMaterial({ color: '#f5c542' }),
+      soldierGeometry('basic', false, true),
+      new THREE.MeshStandardMaterial({ vertexColors: true, emissive: '#f59e0b', emissiveIntensity: 0.45, roughness: 0.3 }),
     );
-    mesh.position.set(x, 0.7, z);
-    const tag = this.makeSprite(String(hp), '#854d0e');
-    tag.position.set(0, 1.1, 0);
-    mesh.add(tag);
+    mesh.position.set(x, 0, z);
+    mesh.castShadow = true;
+    const tag = createLabel(256, 256);
+    paintLabel(tag, String(hp), { bg: '#854d0e', fg: '#fffbeb' });
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true }));
+    sprite.scale.set(1.15, 1.15, 1);
+    sprite.position.set(0, 1.5, 0);
+    mesh.add(sprite);
     this.root.add(mesh);
-    this.rescues.push({ z, x, hp, characterId, freed: false, mesh });
+    this.rescues.push({ z, x, hp, characterId, freed: false, mesh, tag, sprite });
   }
 
   private spawnBoss(z: number, hp: number, name: string): void {
     const group = new THREE.Group();
-    const keep = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.6, 2.2), new THREE.MeshLambertMaterial({ color: '#7f1d1d' }));
-    keep.position.y = 1.3;
-    const towerL = new THREE.Mesh(new THREE.BoxGeometry(0.8, 3.4, 0.8), new THREE.MeshLambertMaterial({ color: '#991b1b' }));
-    towerL.position.set(-1.5, 1.7, 0);
+    const stone = new THREE.MeshStandardMaterial({ color: '#c2410c', roughness: 0.48 });
+    const darkStone = new THREE.MeshStandardMaterial({ color: '#9a3412', roughness: 0.5 });
+    const keep = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.1, 2.6), stone);
+    keep.position.y = 1.55;
+    keep.castShadow = true;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.45, 4), darkStone);
+    roof.position.y = 3.7;
+    roof.rotation.y = Math.PI / 4;
+    const towerL = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.74, 4.3, 10), darkStone);
+    towerL.position.set(-2.35, 2.15, 0.15);
+    towerL.castShadow = true;
     const towerR = towerL.clone();
-    towerR.position.x = 1.5;
-    group.add(keep, towerL, towerR);
+    towerR.position.x = 2.35;
+    const capL = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.95, 8), new THREE.MeshStandardMaterial({ color: '#f5c542', roughness: 0.32, emissive: '#f59e0b', emissiveIntensity: 0.18 }));
+    capL.position.set(-2.35, 4.7, 0.15);
+    const capR = capL.clone();
+    capR.position.set(2.35, 4.7, 0.15);
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 1.45, 0.12),
+      new THREE.MeshStandardMaterial({ color: '#3f1d12', roughness: 0.7 }),
+    );
+    door.position.set(0, 0.82, 1.34);
+    const windowMat = new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#f59e0b', emissiveIntensity: 0.55 });
+    const winL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.08), windowMat);
+    winL.position.set(-1.2, 2.05, 1.34);
+    const winR = winL.clone();
+    winR.position.x = 1.2;
+    for (let i = -2; i <= 2; i += 1) {
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), stone);
+      merlon.position.set(i * 0.72, 3.25, 1.1);
+      group.add(merlon);
+    }
+    const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6), new THREE.MeshStandardMaterial({ color: '#e2e8f0' }));
+    flagPole.position.set(0, 4.85, 0);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.38, 0.04), new THREE.MeshStandardMaterial({ color: '#f43f5e' }));
+    flag.position.set(0.38, 5.2, 0);
+    const warn = new THREE.Mesh(
+      new THREE.RingGeometry(2.6, 3.15, 24),
+      new THREE.MeshBasicMaterial({ color: '#fb7185', transparent: true, opacity: 0, side: THREE.DoubleSide }),
+    );
+    warn.rotation.x = -Math.PI / 2;
+    warn.position.y = 0.06;
+    warn.name = 'telegraph';
+    group.add(keep, roof, towerL, towerR, capL, capR, door, winL, winR, flagPole, flag, warn);
     group.position.set(0, 0, z);
-    const label = this.makeSprite(`${name} ${hp}`, '#450a0a');
-    label.position.set(0, 3.6, 0);
-    group.add(label);
+    const tag = createLabel(512, 256);
+    paintLabel(tag, String(hp), { bg: '#4c0519', fg: '#ffe4e6', sub: name });
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true }));
+    sprite.scale.set(2.8, 1.4, 1);
+    sprite.position.set(0, 6.05, 0);
+    group.add(sprite);
     this.root.add(group);
-    this.bosses.push({ z, hp, maxHp: hp, name, cooldown: 1.4, mesh: group, label, dead: false });
+    this.bosses.push({ z, hp, maxHp: hp, name, cooldown: 1.6, telegraph: 0, mesh: group, tag, sprite, dead: false });
     this.levelLength = Math.max(this.levelLength, z + 8);
   }
 
   private spawnForkWalls(z: number, length: number): void {
-    const mat = new THREE.MeshLambertMaterial({ color: '#334155' });
+    const mat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.7 });
     for (const x of [-1.35, 1.35]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.2, length), mat);
-      wall.position.set(x, 0.6, z + length / 2);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.15, length), mat);
+      wall.position.set(x, 0.58, z + length / 2);
+      wall.castShadow = true;
       this.root.add(wall);
     }
-  }
-
-  private makeSprite(text: string, bg: string): THREE.Sprite {
-    const tex = makeTextTexture(text, { bg, fg: '#ffffff' });
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
-    const sprite = new THREE.Sprite(mat);
-    sprite.scale.set(1.6, 1.6, 1);
-    return sprite;
-  }
-
-  private refreshSprite(sprite: THREE.Sprite, text: string, bg: string): void {
-    const mat = sprite.material as THREE.SpriteMaterial;
-    mat.map?.dispose();
-    mat.map = makeTextTexture(text, { bg, fg: '#ffffff' });
-    mat.needsUpdate = true;
   }
 
   private fire(): void {
     const shots = volleySize(this.army.count) * weaponShotCount(this.army.weapon);
     const dmg = shotDamage(this.army);
+    this.sfx.push('shoot');
+    this.particles.burst(this.x, 0.8, this.z + 0.7, '#ffe08a', Math.min(6, this.particleBudget / 20), 1.2);
     for (let i = 0; i < shots; i += 1) {
       if (this.bullets.filter((b) => !b.enemy).length >= MAX_BULLETS) break;
       const spread = this.army.weapon === 'spread' ? (i - (shots - 1) / 2) * 0.28 : (i - (shots - 1) / 2) * 0.08;
       this.bullets.push({
         x: this.x + spread,
         z: this.z + 0.8,
+        prevZ: this.z + 0.8,
         vx: this.army.weapon === 'spread' ? spread * 1.4 : 0,
         damage: dmg,
         enemy: false,
@@ -468,15 +673,21 @@ export class World {
 
   private updateBullets(dt: number): void {
     for (const bullet of this.bullets) {
+      bullet.prevZ = bullet.z;
       bullet.z += (bullet.enemy ? -ENEMY_BULLET_SPEED : BULLET_SPEED) * dt;
       bullet.x += bullet.vx * dt;
     }
 
     for (const bullet of this.bullets) {
       if (bullet.enemy) {
-        if (Math.abs(bullet.z - this.z) < 0.55 && Math.abs(bullet.x - this.x) < 0.7 && this.hurtCd <= 0) {
-          this.hurt(bullet.damage, '敌军火力');
-          bullet.z = -999;
+        const hitHalf = Math.min(2.15, 0.7 + Math.sqrt(Math.max(1, this.army.count)) * 0.07);
+        if (
+          sweptOverlap(bullet.prevZ, bullet.z, this.z, 0.55) &&
+          Math.abs(bullet.x - this.x) < hitHalf &&
+          this.hurtCd <= 0
+        ) {
+          this.hurt(bullet.damage);
+          bullet.pierce = 0;
         }
         continue;
       }
@@ -485,36 +696,38 @@ export class World {
       this.hitBosses(bullet);
     }
 
-    this.bullets = this.bullets.filter((b) => b.z > this.z - 4 && b.z < this.z + 46 && b.pierce > 0);
+    this.bullets = this.bullets.filter((b) => b.z > this.z - 4 && b.z < this.z + 18 && b.pierce > 0);
   }
 
   private hitShootables(bullet: LiveBullet): void {
     for (const gate of this.gates) {
       if (gate.used || !gate.gate.shootable || bullet.hitIds.has(gate.id)) continue;
-      if (Math.abs(bullet.z - gate.z) < 0.45 && Math.abs(bullet.x - gate.x) < gate.width / 2) {
+      if (sweptOverlap(bullet.prevZ, bullet.z, gate.z, 0.4) && Math.abs(bullet.x - gate.x) < gate.width / 2) {
         gate.hits += 1;
         bullet.hitIds.add(gate.id);
         bullet.pierce -= 1;
-        this.refreshGate(gate);
-        this.float(gate.x, 2.2, gate.z, formatHit(gate), '#ffe08a');
+        paintGate(gate.label, gate.gate, gate.hits);
+        this.particles.burst(gate.x, 1.6, gate.z, '#ffe08a', 4, 1.4);
       }
     }
     for (const crate of this.cratesLive) {
       if (crate.broken || bullet.hitIds.has(crate.id)) continue;
-      if (Math.abs(bullet.z - crate.z) < 0.7 && Math.abs(bullet.x - crate.x) < 0.9) {
+      if (sweptOverlap(bullet.prevZ, bullet.z, crate.z, 0.7) && Math.abs(bullet.x - crate.x) < 0.95) {
         crate.hp -= bullet.damage;
         bullet.hitIds.add(crate.id);
         bullet.pierce -= 1;
-        this.refreshSprite(crate.mesh.children[0] as THREE.Sprite, String(Math.max(0, Math.ceil(crate.hp))), '#7c2d12');
+        paintLabel(crate.tag, String(Math.max(0, Math.ceil(crate.hp))), { bg: '#7c2d12', fg: '#fff7ed' });
+        this.particles.burst(crate.x, 0.8, crate.z, '#fdba74', 5, 1.8);
         if (crate.hp <= 0) this.breakCrate(crate);
       }
     }
     for (const rescue of this.rescues) {
-      if (rescue.freed) continue;
-      if (Math.abs(bullet.z - rescue.z) < 0.7 && Math.abs(bullet.x - rescue.x) < 0.7) {
+      if (rescue.freed || bullet.hitIds.has(rescue.mesh.id)) continue;
+      if (sweptOverlap(bullet.prevZ, bullet.z, rescue.z, 0.7) && Math.abs(bullet.x - rescue.x) < 0.75) {
         rescue.hp -= bullet.damage;
+        bullet.hitIds.add(rescue.mesh.id);
         bullet.pierce -= 1;
-        this.refreshSprite(rescue.mesh.children[0] as THREE.Sprite, String(Math.max(0, Math.ceil(rescue.hp))), '#854d0e');
+        paintLabel(rescue.tag, String(Math.max(0, Math.ceil(rescue.hp))), { bg: '#854d0e', fg: '#fffbeb' });
         if (rescue.hp <= 0) {
           rescue.freed = true;
           rescue.mesh.visible = false;
@@ -522,6 +735,7 @@ export class World {
           this.army.count += 4;
           this.peak = Math.max(this.peak, this.army.count);
           this.float(rescue.x, 2, rescue.z, '救援成功', '#f5c542');
+          this.particles.burst(rescue.x, 1, rescue.z, '#f5c542', 16, 2.6);
         }
       }
     }
@@ -530,25 +744,34 @@ export class World {
   private hitFoes(bullet: LiveBullet): void {
     for (const foe of this.foes) {
       if (foe.count <= 0 || bullet.hitIds.has(foe.id)) continue;
-      const radius = bullet.blast ? 1.8 : 1.15;
-      if (Math.abs(bullet.z - foe.z) < 0.7 && Math.abs(bullet.x - foe.x) < radius) {
-        const lost = Math.max(1, Math.round(bullet.damage));
+      if (foe.z - this.z > (foe.ranged ? 12 : 7.1)) continue;
+      const radius = bullet.blast ? 2.1 : 1.55;
+      if (sweptOverlap(bullet.prevZ, bullet.z, foe.z, 0.7) && Math.abs(bullet.x - foe.x) < radius) {
+        const lost = Math.max(1, Math.round(bullet.damage * (foe.ranged ? 1 : 0.38)));
+        const before = foe.count;
         foe.count = Math.max(0, foe.count - lost);
-        this.kills += lost;
+        this.kills += before - foe.count;
         bullet.hitIds.add(foe.id);
         bullet.pierce -= 1;
-        this.refreshSprite(foe.label, String(foe.count), foe.ranged ? '#7f1d1d' : '#9f1239');
-        this.float(foe.x, 2.2, foe.z, `-${lost}`, '#ffd0d0');
+        paintLabel(foe.tag, String(foe.count), { bg: foe.ranged ? '#6d28d9' : '#be123c', fg: '#ffffff' });
+        this.float(foe.x, 2.2, foe.z, `-${before - foe.count}`, '#ffd0d0');
+        this.sfx.push('hit');
+        this.particles.burst(foe.x, 0.9, foe.z, '#fb7185', 6, 2);
         if (foe.count <= 0) {
           foe.label.visible = false;
           this.coins += 1;
+          this.sfx.push('coin');
+          this.particles.burst(foe.x, 0.8, foe.z, '#fecdd3', 12, 2.4);
         }
         if (bullet.blast) {
           for (const other of this.foes) {
             if (other === foe || other.count <= 0) continue;
             if (Math.abs(other.z - foe.z) < 2.2 && Math.abs(other.x - foe.x) < 2.2) {
-              other.count = Math.max(0, other.count - Math.max(1, Math.round(bullet.damage * 0.5)));
-              this.refreshSprite(other.label, String(other.count), other.ranged ? '#7f1d1d' : '#9f1239');
+              const splash = Math.max(1, Math.round(bullet.damage * 0.5));
+              const prev = other.count;
+              other.count = Math.max(0, other.count - splash);
+              this.kills += prev - other.count;
+              paintLabel(other.tag, String(other.count), { bg: other.ranged ? '#6d28d9' : '#be123c', fg: '#ffffff' });
             }
           }
         }
@@ -558,11 +781,13 @@ export class World {
 
   private hitBosses(bullet: LiveBullet): void {
     for (const boss of this.bosses) {
-      if (boss.dead) continue;
-      if (Math.abs(bullet.z - boss.z) < 1.3 && Math.abs(bullet.x) < 2.2) {
+      if (boss.dead || bullet.hitIds.has(boss.mesh.id)) continue;
+      if (sweptOverlap(bullet.prevZ, bullet.z, boss.z, 1.35) && bulletHitsBoss(bullet.x)) {
         boss.hp = resolveBossHit(boss.hp, bullet.damage);
+        bullet.hitIds.add(boss.mesh.id);
         bullet.pierce -= 1;
-        this.refreshSprite(boss.label, `${boss.name} ${Math.ceil(boss.hp)}`, '#450a0a');
+        paintLabel(boss.tag, String(Math.ceil(boss.hp)), { bg: '#4c0519', fg: '#ffe4e6', sub: boss.name });
+        this.particles.burst(bullet.x, 1.6, boss.z, '#fda4af', 4, 1.6);
         if (boss.hp <= 0) {
           boss.dead = true;
           boss.mesh.visible = false;
@@ -570,6 +795,9 @@ export class World {
           this.coins += 12;
           if (this.mode === 'endless') this.miniBosses += 1;
           this.float(0, 3, boss.z, '城堡击破', '#f5c542');
+          this.particles.burst(0, 1.8, boss.z, '#f5c542', 24, 3.2);
+          this.sfx.push('explode');
+          this.view.addShake(0.28);
         }
       }
     }
@@ -584,19 +812,20 @@ export class World {
           this.bullets.push({
             x: foe.x,
             z: foe.z - 0.4,
-            vx: (this.x - foe.x) * 0.15,
+            prevZ: foe.z - 0.4,
+            vx: (this.x - foe.x) * 0.12,
             damage: foe.damage,
             enemy: true,
             pierce: 1,
             blast: false,
             hitIds: new Set(),
           });
-          foe.cooldown = 1.25;
+          foe.cooldown = 1.35;
         }
-      } else if (foe.z > this.z) {
-        foe.z -= 3.4 * dt;
-        foe.label.position.z = foe.z;
+      } else if (!foe.clashing && foe.z > this.z) {
+        foe.z -= 3.2 * dt;
       }
+      foe.label.position.set(foe.x, foe.clashing ? 3.7 : 3.55, foe.z);
     }
   }
 
@@ -605,38 +834,59 @@ export class World {
       if (boss.dead) continue;
       if (boss.z - this.z < 10) {
         boss.cooldown -= dt;
+        boss.telegraph = boss.cooldown < 0.55 ? 1 : 0;
+        boss.mesh.scale.setScalar(1 + boss.telegraph * 0.05);
+        const warn = boss.mesh.getObjectByName('telegraph');
+        if (warn instanceof THREE.Mesh && warn.material instanceof THREE.MeshBasicMaterial) {
+          warn.material.opacity = boss.telegraph ? 0.72 : 0.08;
+        }
         if (boss.cooldown <= 0) {
-          this.hurt(Math.max(2, Math.round(boss.maxHp / 80)), '城堡炮击');
-          boss.cooldown = 1.8;
+          this.hurt(bossStrikeDamage(boss.maxHp));
+          boss.cooldown = 1.9;
+          this.particles.burst(0, 0.4, this.z, '#fb7185', 10, 2.2);
         }
       }
     }
   }
 
   private checkGates(): void {
+    const rows = new Map<number, LiveGate[]>();
     for (const gate of this.gates) {
-      if (gate.used) continue;
-      if (this.z >= gate.z - 0.2) {
+      if (gate.used || this.z < gate.z - 0.15) continue;
+      const list = rows.get(gate.row) ?? [];
+      list.push(gate);
+      rows.set(gate.row, list);
+    }
+    for (const row of rows.values()) {
+      const index = chooseGateIndex(
+        this.x,
+        row.map((g) => ({ x: g.x, width: g.width })),
+      );
+      for (const gate of row) {
         gate.used = true;
         gate.mesh.visible = false;
-        if (Math.abs(this.x - gate.x) <= gate.width / 2 + 0.15) {
-          const before = this.army.count;
-          const next = applyGate(this.army, gate.gate, gate.hits);
-          this.army.count = next.count;
-          this.army.damage = next.damage;
-          this.army.fireRate = next.fireRate;
-          this.army.weapon = next.weapon;
-          this.peak = Math.max(this.peak, this.army.count);
-          const live = resolvedGate(gate.gate, gate.hits);
-          this.float(gate.x, 2.4, gate.z, formatGatePass(live, this.army.count - before), '#ffffff');
-        }
       }
+      const chosen = index >= 0 ? row[index] : undefined;
+      if (!chosen) continue;
+      const before = this.army.count;
+      const next = applyGate(this.army, chosen.gate, chosen.hits);
+      this.army.count = next.count;
+      this.army.damage = next.damage;
+      this.army.fireRate = next.fireRate;
+      this.army.weapon = next.weapon;
+      this.peak = Math.max(this.peak, this.army.count);
+      const live = resolvedGate(chosen.gate, chosen.hits);
+      const delta = this.army.count - before;
+      this.float(chosen.x, 2.4, chosen.z, formatGatePass(live, delta), '#ffffff');
+      this.sfx.push('gate');
+      this.particles.burst(chosen.x, 1.4, chosen.z, chosen.gate.golden ? '#f5c542' : '#86efac', 14, 2.4);
+      this.view.addShake(0.08);
     }
   }
 
-  private checkCratesAndRescue(): void {
+  private checkPassedProps(): void {
     for (const crate of this.cratesLive) {
-      if (!crate.broken && this.z > crate.z + 1.2) {
+      if (!crate.broken && this.z > crate.z + 1.3) {
         crate.broken = true;
         crate.mesh.visible = false;
       }
@@ -646,26 +896,38 @@ export class World {
   private checkObstacles(): void {
     for (const obs of this.obstacles) {
       if (obs.hit) continue;
-      if (Math.abs(this.z - obs.z) < 0.6 && Math.abs(this.x - obs.x) < obs.width / 2 + 0.3) {
+      if (Math.abs(this.z - obs.z) < 0.65 && Math.abs(this.x - obs.x) < obs.width / 2 + 0.28) {
         obs.hit = true;
-        this.hurt(obs.damage, '障碍');
+        this.hurt(obs.damage);
       }
     }
   }
 
-  private checkCrowdClash(): void {
+  private checkCrowdClash(dt: number): void {
     for (const foe of this.foes) {
       if (foe.count <= 0 || foe.ranged) continue;
-      if (Math.abs(foe.z - this.z) < 0.85 && Math.abs(foe.x - this.x) < 1.5) {
-        const result = resolveCrowdClash(this.army.count, foe.count);
-        this.kills += result.enemiesLost;
-        this.army.count = result.army;
-        foe.count = result.enemies;
-        this.refreshSprite(foe.label, String(foe.count), '#9f1239');
-        if (foe.count <= 0) foe.label.visible = false;
-        this.float(this.x, 2, this.z, `-${result.armyLost}`, '#ff8a8a');
-        this.view.addShake(0.25);
+      const close = foe.z - this.z < 5.0 && foe.z > this.z - 0.3 && Math.abs(foe.x - this.x) < 1.85;
+      if (!close && !foe.clashing) continue;
+      foe.clashing = true;
+      foe.z = this.z + 3.5;
+      foe.x += (this.x - foe.x) * Math.min(1, dt * 4);
+      const tick = clashTick(this.army.count, foe.count, clashRate(this.army.count, foe.count), dt, foe.clashCarry);
+      foe.clashCarry = tick.carry;
+      this.army.count = tick.army;
+      foe.count = tick.enemies;
+      this.kills += tick.enemiesLost;
+      paintLabel(foe.tag, String(foe.count), { bg: '#be123c', fg: '#ffffff' });
+      if (tick.armyLost > 0) {
+        this.float(this.x, 2.1, this.z + 0.8, `-${tick.armyLost}`, '#ff8a8a');
+        this.particles.burst((this.x + foe.x) / 2, 0.9, this.z + 1.05, '#fda4af', 5, 1.8);
+        this.view.addShake(0.06);
       }
+      if (foe.count <= 0) {
+        foe.label.visible = false;
+        foe.clashing = false;
+        this.coins += 1;
+      }
+      if (this.army.count <= 0) break;
     }
   }
 
@@ -675,7 +937,8 @@ export class World {
     this.crates += 1;
     this.coins += 6;
     this.applyReward(crate.reward, crate.x, crate.z);
-    this.view.addShake(0.2);
+    this.particles.burst(crate.x, 0.9, crate.z, '#fbbf24', 16, 2.8);
+    this.view.addShake(0.16);
   }
 
   private applyReward(reward: Reward, x: number, z: number): void {
@@ -699,12 +962,13 @@ export class World {
     this.peak = Math.max(this.peak, this.army.count);
   }
 
-  private hurt(amount: number, _reason: string): void {
+  private hurt(amount: number): void {
     if (this.hurtCd > 0) return;
     this.army.count = applyArmyDamage(this.army.count, amount);
-    this.hurtCd = 0.35;
-    this.view.addShake(0.3);
+    this.hurtCd = 0.38;
+    this.view.addShake(0.22);
     this.float(this.x, 2, this.z, `-${amount}`, '#ff8a8a');
+    this.particles.burst(this.x, 0.9, this.z, '#fb7185', 8, 2);
   }
 
   private constrainFork(): void {
@@ -714,9 +978,7 @@ export class World {
     for (const lane of fork.lanes) {
       if (!best || Math.abs(this.x - lane.x) < Math.abs(this.x - best.x)) best = lane;
     }
-    if (best) {
-      this.x = THREE.MathUtils.clamp(this.x, best.x - best.width / 2, best.x + best.width / 2);
-    }
+    if (best) this.x = THREE.MathUtils.clamp(this.x, best.x - best.width / 2, best.x + best.width / 2);
   }
 
   private ensureEndless(): void {
@@ -729,98 +991,124 @@ export class World {
     }
   }
 
-  private refreshGate(gate: LiveGate): void {
-    const mat = gate.mesh.material as THREE.MeshBasicMaterial;
-    mat.map?.dispose();
-    mat.map = gateTexture(gate.gate, gate.hits);
-    mat.needsUpdate = true;
-  }
-
   private float(x: number, y: number, z: number, text: string, color: string): void {
     this.floaters.push({ x, y, z, text, color });
   }
 
   private syncVisuals(): void {
-    const units = visualComposition(this.army.count, 8).slice(0, MAX_SOLDIERS);
-    for (let i = 0; i < MAX_SOLDIERS; i += 1) {
-      const unit = units[i];
-      if (!unit) {
-        this.dummy.scale.setScalar(0);
-        this.dummy.position.set(0, -10, 0);
-      } else {
-        const col = i % 6;
-        const row = Math.floor(i / 6);
-        const scale = unit.tier === 'giant' ? 2.5 : unit.tier === 'mech' ? 1.9 : unit.tier === 'heavy' ? 1.45 : 1;
-        const color =
-          unit.tier === 'giant' ? this.tierGold : unit.tier === 'mech' ? this.tierMech : unit.tier === 'heavy' ? this.tierHeavy : this.tierBasic;
-        this.soldierBodies.setColorAt(i, color);
-        this.dummy.position.set(this.x + (col - 2.5) * 0.38 * scale, 0.38 * scale, this.z - row * 0.42);
-        this.dummy.scale.setScalar(scale);
-      }
-      this.dummy.updateMatrix();
-      this.soldierBodies.setMatrixAt(i, this.dummy.matrix);
-      this.dummy.position.y += 0.38 * (this.dummy.scale.x || 1);
-      this.dummy.updateMatrix();
-      this.soldierHeads.setMatrixAt(i, this.dummy.matrix);
+    const units = visualComposition(this.army.count);
+    const signature = units.filter((unit) => unit.tier !== 'basic').map((unit) => unit.tier).join(',') || 'basic';
+    if (this.lastTier && signature !== this.lastTier && signature !== 'basic') {
+      this.sfx.push('merge');
+      this.particles.burst(this.x, 1, this.z, '#fde68a', 12, 2.2);
     }
-    this.soldierBodies.instanceMatrix.needsUpdate = true;
-    if (this.soldierBodies.instanceColor) this.soldierBodies.instanceColor.needsUpdate = true;
-    this.soldierHeads.instanceMatrix.needsUpdate = true;
+    this.lastTier = signature;
 
-    let ei = 0;
+    const buckets: Record<TierId, number> = { basic: 0, heavy: 0, mech: 0, giant: 0 };
+    let blob = 0;
+    const clashing = this.foes.some((foe) => foe.clashing && foe.count > 0);
+    const armySlots = layoutCrowd(
+      units.map((unit) => ({ tier: unit.tier, scale: tierScale(unit.tier) })),
+      this.x,
+      this.z - 0.15,
+      { maxWidth: 5.15, depthDir: -1, rowGap: clashing ? 0.58 : 0.66 },
+    );
+    units.forEach((unit, i) => {
+      const mesh = this.soldierMeshes[unit.tier];
+      const slot = buckets[unit.tier];
+      buckets[unit.tier] += 1;
+      const place = armySlots[i];
+      if (slot >= mesh.count || !place) return;
+      const scale = tierScale(unit.tier);
+      const wobble = Math.sin(this.z * 3.1 + i) * 0.03;
+      const sway = Math.sin(this.z * 2.4 + i * 0.7) * 0.03;
+      const lunge = clashing ? 0.18 + Math.sin(this.z * 9 + i) * 0.08 : 0;
+      this.dummy.position.set(place.x + sway, wobble, place.z + lunge);
+      this.dummy.scale.setScalar(scale);
+      this.dummy.rotation.set(clashing ? -0.12 : 0, Math.PI + sway * 1.2, 0);
+      this.dummy.updateMatrix();
+      mesh.setMatrixAt(slot, this.dummy.matrix);
+      this.dummy.position.y = 0.03;
+      this.dummy.scale.setScalar(scale * 0.9);
+      this.dummy.rotation.x = -Math.PI / 2;
+      this.dummy.updateMatrix();
+      if (blob < this.blobs.count) {
+        this.blobs.setMatrixAt(blob, this.dummy.matrix);
+        blob += 1;
+      }
+    });
+    for (const tier of TIER_LIST) {
+      const mesh = this.soldierMeshes[tier];
+      for (let i = buckets[tier]; i < mesh.count; i += 1) {
+        this.dummy.scale.setScalar(0);
+        this.dummy.position.set(0, -20, 0);
+        this.dummy.rotation.set(0, 0, 0);
+        this.dummy.updateMatrix();
+        mesh.setMatrixAt(i, this.dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    let melee = 0;
+    let ranged = 0;
     for (const foe of this.foes) {
       if (foe.count <= 0) continue;
-      const shown = Math.min(12, Math.max(1, Math.ceil(Math.sqrt(foe.count))));
-      for (let i = 0; i < shown && ei < MAX_ENEMIES; i += 1) {
-        const col = i % 4;
-        const row = Math.floor(i / 4);
-        this.dummy.position.set(foe.x + (col - 1.5) * 0.4, 0.46, foe.z + row * 0.4);
-        this.dummy.scale.setScalar(1.25);
+      const shown = Math.min(24, Math.max(5, Math.ceil(Math.sqrt(foe.count) * 2.5)));
+      const scale = foe.clashing ? 1.38 : foe.ranged ? 1.28 : 1.32;
+      const tier: TierId = foe.ranged ? 'heavy' : 'basic';
+      const slots = layoutCrowd(
+        Array.from({ length: shown }, () => ({ tier, scale })),
+        foe.x,
+        foe.z,
+        { maxWidth: 5.6, depthDir: 1, rowGap: foe.clashing ? 0.58 : 0.66 },
+      );
+      for (let i = 0; i < shown; i += 1) {
+        const place = slots[i];
+        if (!place) continue;
+        const bob = Math.sin(this.z * 3 + i) * 0.03;
+        const lunge = foe.clashing ? -0.16 - Math.sin(this.z * 9 + i) * 0.08 : 0;
+        this.dummy.position.set(place.x, bob, place.z + lunge);
+        this.dummy.scale.setScalar(scale);
+        this.dummy.rotation.set(foe.clashing ? 0.12 : 0, Math.PI, 0);
         this.dummy.updateMatrix();
-        this.enemyBodies.setMatrixAt(ei, this.dummy.matrix);
-        ei += 1;
+        if (foe.ranged) {
+          if (ranged < this.enemyRanged.count) this.enemyRanged.setMatrixAt(ranged++, this.dummy.matrix);
+        } else if (melee < this.enemyMelee.count) {
+          this.enemyMelee.setMatrixAt(melee++, this.dummy.matrix);
+        }
       }
-      foe.label.position.set(foe.x, 2.1, foe.z);
     }
-    for (; ei < MAX_ENEMIES; ei += 1) {
-      this.dummy.scale.setScalar(0);
-      this.dummy.position.set(0, -10, 0);
-      this.dummy.updateMatrix();
-      this.enemyBodies.setMatrixAt(ei, this.dummy.matrix);
-    }
-    this.enemyBodies.instanceMatrix.needsUpdate = true;
+    this.hideRest(this.enemyMelee, melee);
+    this.hideRest(this.enemyRanged, ranged);
 
     let pi = 0;
-    let eiB = 0;
+    let ei = 0;
     for (const bullet of this.bullets) {
       this.dummy.scale.setScalar(1);
-      this.dummy.position.set(bullet.x, 0.7, bullet.z);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.position.set(bullet.x, 0.75, bullet.z);
       this.dummy.updateMatrix();
       if (bullet.enemy) {
-        if (eiB < 80) this.enemyShots.setMatrixAt(eiB++, this.dummy.matrix);
+        if (ei < 80) this.enemyShots.setMatrixAt(ei++, this.dummy.matrix);
       } else if (pi < MAX_BULLETS) {
         this.playerShots.setMatrixAt(pi++, this.dummy.matrix);
       }
     }
-    for (; pi < MAX_BULLETS; pi += 1) {
-      this.dummy.scale.setScalar(0);
-      this.dummy.updateMatrix();
-      this.playerShots.setMatrixAt(pi, this.dummy.matrix);
-    }
-    for (; eiB < 80; eiB += 1) {
-      this.dummy.scale.setScalar(0);
-      this.dummy.updateMatrix();
-      this.enemyShots.setMatrixAt(eiB, this.dummy.matrix);
-    }
-    this.playerShots.instanceMatrix.needsUpdate = true;
-    this.enemyShots.instanceMatrix.needsUpdate = true;
+    this.hideRest(this.playerShots, pi);
+    this.hideRest(this.enemyShots, ei);
+    this.hideRest(this.blobs, blob);
   }
-}
 
-function formatHit(gate: LiveGate): string {
-  return resolvedGate(gate.gate, gate.hits).value >= 0
-    ? `+${resolvedGate(gate.gate, gate.hits).value}`
-    : `${resolvedGate(gate.gate, gate.hits).value}`;
+  private hideRest(mesh: THREE.InstancedMesh, used: number): void {
+    for (let i = used; i < mesh.count; i += 1) {
+      this.dummy.scale.setScalar(0);
+      this.dummy.position.set(0, -20, 0);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.updateMatrix();
+      mesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
 }
 
 function formatGatePass(gate: GateDef, delta: number): string {

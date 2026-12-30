@@ -25,7 +25,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Commit with Conventional Commits
 - Bypass the VM default commit hook: `git -c core.hooksPath=/dev/null commit ...`
 - Before every push, verify `git log -1 --format=%B` contains **no** `Co-authored-by` trailer
-- The owner asked for the initial v1 to land on `main`
+- The owner asked for polish rounds to land on `main`
 
 ## Code conventions
 
@@ -38,4 +38,4 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 
 ## Debug
 
-The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `getState`, `setArmyX`, `forceWin`, `forceLose`, and `grantPower` for local play-testing.
+The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `getState`, `setArmyX`, `setAutoplay`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing.
