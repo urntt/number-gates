@@ -152,15 +152,15 @@ export class GameScene {
     }
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const targetY = 7.4 + pull * 0.4 + beat * 2.4;
-    const targetZ = z - 11.6 - pull * 1.2 - beat * 2.2;
+    const targetY = 8.1 + pull * 0.35 + beat * 2.2;
+    const targetZ = z - 12.4 - pull * 1.05 - beat * 2.0;
     const k = 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
     this.camX += (targetX - this.camX) * k;
     this.camY += (targetY - this.camY) * k;
     this.camZ += (targetZ - this.camZ) * k;
     this.lookZ += (focusZ - this.lookZ) * k;
     this.camera.position.set(this.camX + jx, this.camY + jy, this.camZ);
-    this.camera.lookAt(x * 0.5, 1.15 + beat * 1.4, this.lookZ);
+    this.camera.lookAt(x * 0.45, 1.35 + beat * 1.2, this.lookZ);
 
     this.sky.position.set(0, 0, z + 20);
     this.ground.position.z = z + 140;

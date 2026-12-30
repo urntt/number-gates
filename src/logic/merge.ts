@@ -50,8 +50,6 @@ export const VISUAL_CAP: Record<TierId, number> = {
   giant: 4,
 };
 
-const DISPLAY_BASIC_CAP = 6;
-
 export function visualComposition(power: number, capPerTier?: number): VisualUnit[] {
   const parts = decomposePower(power);
   const units: VisualUnit[] = [];
@@ -68,22 +66,6 @@ export function visualComposition(power: number, capPerTier?: number): VisualUni
   push('basic', parts.basic);
   if (units.length === 0 && clampPower(power) > 0) {
     units.push({ tier: 'basic', power: 1 });
-  }
-  // Merges collapse the true unit count. A large army is shown as its high tiers,
-  // with only a small escort, while the HUD remains the authoritative power.
-  if (capPerTier === undefined && clampPower(power) > 0) {
-    const p = clampPower(power);
-    const target = Math.min(30, Math.max(units.length, Math.min(p, Math.round(3 + Math.sqrt(p) * 1.5))));
-    const order: TierId[] = p >= 1000 ? ['giant', 'mech', 'heavy', 'basic'] : p >= 100 ? ['mech', 'heavy', 'basic'] : p >= 10 ? ['heavy', 'basic'] : ['basic'];
-    const shown = (tier: TierId) => units.filter((unit) => unit.tier === tier).length;
-    while (units.length < target) {
-      const tier = order.find((candidate) => {
-        const cap = candidate === 'basic' && p >= 100 ? DISPLAY_BASIC_CAP : VISUAL_CAP[candidate];
-        return shown(candidate) < cap;
-      });
-      if (!tier) break;
-      units.push({ tier, power: TIER_POWER[tier] });
-    }
   }
   return units;
 }

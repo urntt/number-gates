@@ -308,7 +308,8 @@ export class GameUI {
       <div class="screen overlay interactive result ${opts.win ? 'win' : 'lose'}">
         <div class="sheet result-sheet">
           <div class="result-badge">${opts.win ? '胜' : '败'}</div>
-          <div class="result-flourish" aria-hidden="true">${opts.win ? '<i></i><i></i><b></b><i></i><b></b><i></i>' : '<i></i><i></i><i></i><i></i>'}</div>
+          <div class="result-flourish" aria-hidden="true">${opts.win ? '<i></i><i></i><i></i><i></i>' : '<i></i><i></i><i></i>'}</div>
+          <div class="result-burst" aria-hidden="true">${opts.win ? '<b></b><b></b><b></b><b></b><b></b>' : ''}</div>
           <h1 class="title">${opts.title}</h1>
           <p class="subtitle">${opts.win ? '战斗胜利' : '部队溃散'}</p>
           ${stars}

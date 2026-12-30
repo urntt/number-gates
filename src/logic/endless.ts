@@ -78,7 +78,7 @@ function bossHp(index: number): number {
   const threat = index < 20 ? par : Math.max(par, Math.round(36 + index * index * 0.85));
   const body = index < 12 ? Math.max(32, par * 0.62) : threat * (1.05 + Math.min(1.4, late * 0.03));
   const seconds = index < 12 ? 4.8 : 6.6 + Math.min(7, late * 0.09);
-  const surge = 1 + late * 0.03;
+  const surge = 1 + late * 0.04;
   return Math.round(body * 3.2 * seconds * surge);
 }
 

@@ -43,15 +43,15 @@ export function animatedSoldierMaterial(opts: {
         `#include <begin_vertex>
         float gait = aGait * (1.0 - aDeath);
         float stride = sin(uTime * 9.2 + aPhase) * gait;
-        float bob = abs(sin(uTime * 9.2 + aPhase)) * 0.045 * gait;
+        float bob = abs(sin(uTime * 9.2 + aPhase)) * 0.07 * gait;
         bob += sin(uTime * 2.1 + aPhase) * 0.018 * (1.0 - gait);
         transformed.y += bob;
-        if (part > 0.5 && part < 1.5) transformed = swingAround(transformed, vec3(-0.12, 0.34, 0.0), stride * 0.62);
-        if (part > 1.5 && part < 2.5) transformed = swingAround(transformed, vec3(0.12, 0.34, 0.0), -stride * 0.62);
-        if (part > 2.5 && part < 3.5) transformed = swingAround(transformed, vec3(-0.28, 0.62, 0.0), -stride * 0.48);
-        if (part > 3.5 && part < 4.5) transformed = swingAround(transformed, vec3(0.28, 0.62, 0.0), stride * 0.42 - aRecoil * 0.35);
-        if (part > 4.5) transformed = swingAround(transformed, vec3(0.28, 0.5, 0.08), -aRecoil * 0.55);
-        transformed.z -= aRecoil * 0.08;
+        if (part > 0.5 && part < 1.5) transformed = swingAround(transformed, vec3(-0.12, 0.34, 0.0), stride * 0.9);
+        if (part > 1.5 && part < 2.5) transformed = swingAround(transformed, vec3(0.12, 0.34, 0.0), -stride * 0.9);
+        if (part > 2.5 && part < 3.5) transformed = swingAround(transformed, vec3(-0.28, 0.62, 0.0), -stride * 0.7);
+        if (part > 3.5 && part < 4.5) transformed = swingAround(transformed, vec3(0.28, 0.62, 0.0), stride * 0.62 - aRecoil * 0.7);
+        if (part > 4.5) transformed = swingAround(transformed, vec3(0.28, 0.5, 0.08), -aRecoil * 0.95);
+        transformed.z -= aRecoil * 0.16;
         if (aDeath > 0.001) {
           float fall = aDeath * 1.35;
           transformed = swingAround(transformed, vec3(0.0, 0.08, 0.0), fall);

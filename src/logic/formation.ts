@@ -74,8 +74,8 @@ export function layoutCrowd(
 }
 
 /**
- * Army ranks: heavies in front, basics behind them, mechs on the flanks,
- * giants at the back center. Slots stay in the same order as `members`.
+ * Compact army block that stays inside the road.
+ * Heavies and basics lead, mechs follow, giants stand in the back rank with extra depth.
  */
 export function layoutArmy(
   members: FormationMember[],
@@ -88,25 +88,22 @@ export function layoutArmy(
   const dir = opts.depthDir ?? -1;
   const groups: Record<TierId, number[]> = { basic: [], heavy: [], mech: [], giant: [] };
   members.forEach((member, index) => groups[member.tier].push(index));
+  const width = Math.min(opts.maxWidth, 5.4);
 
   let depth = 0;
-  depth = placeBand(members, slots, groups.heavy, originX, originZ, dir, depth, opts.maxWidth, 0);
-  depth = placeBand(members, slots, groups.basic, originX, originZ, dir, depth, opts.maxWidth, 0);
-
-  const giantIds = groups.giant;
-  const mechIds = groups.mech;
-  let rearDepth = depth;
-  if (giantIds.length > 0) {
-    rearDepth = placeBand(members, slots, giantIds, originX, originZ, dir, depth, Math.max(opts.maxWidth - 1.6, 5.7), 0);
-  }
-  if (mechIds.length > 0) {
-    const left = mechIds.filter((_, i) => i % 2 === 0);
-    const right = mechIds.filter((_, i) => i % 2 === 1);
-    const flankX = opts.maxWidth * 0.5 - 0.15;
-    placeBand(members, slots, left, originX - flankX, originZ, dir, rearDepth, 1.3, 0);
-    placeBand(members, slots, right, originX + flankX, originZ, dir, rearDepth, 1.3, 0);
+  depth = placeBand(members, slots, groups.heavy, originX, originZ, dir, depth, width, 0);
+  depth = placeBand(members, slots, groups.basic, originX, originZ, dir, depth, width, 0);
+  depth = placeBand(members, slots, groups.mech, originX, originZ, dir, depth, width, 0);
+  if (groups.giant.length > 0) {
+    depth += 0.35;
+    placeBand(members, slots, groups.giant, originX, originZ, dir, depth, width, 0);
   }
   separateSlots(members, slots);
+  const limit = width * 0.5;
+  for (let i = 0; i < slots.length; i += 1) {
+    const radius = unitRadius(members[i]!);
+    slots[i]!.x = Math.min(originX + limit - radius, Math.max(originX - limit + radius, slots[i]!.x));
+  }
   return slots;
 }
 

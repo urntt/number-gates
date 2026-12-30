@@ -33,7 +33,8 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Army `count` is total combat power; visuals are derived through `visualComposition`
 - Counts must never go negative
 - Enemy crowds of 16 or fewer must render exactly that many bodies; larger crowds may cap the bodies, show one larger elite, and keep the badge equal to the true count
-- A merged army of about 1200 should read as high-tier units in a spaced formation, not a pile of basic soldiers
+- Visible soldiers must match the merge decomposition and the per-tier display cap: 154 shows 1 mech, 5 heavies, and 4 basics
+- The army formation must stay inside the road and above the bottom HUD in the portrait camera
 - Endless generation must stay seedable: same seed + index => same segment
 - Keep endless multiply gates sparse, cap late expected army size, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts
 - Prefer data edits in level/endless tables over scattering magic numbers through the renderer

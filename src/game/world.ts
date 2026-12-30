@@ -106,6 +106,7 @@ interface LiveObstacle {
   width: number;
   damage: number;
   hit: boolean;
+  mesh: THREE.Mesh;
 }
 
 interface LiveRescue {
@@ -210,6 +211,7 @@ export class World {
   private enemyElite: THREE.InstancedMesh;
   private dying: THREE.InstancedMesh;
   private playerShots: THREE.InstancedMesh;
+  private shotMat: THREE.MeshBasicMaterial;
   private enemyShots: THREE.InstancedMesh;
   private blobs: THREE.InstancedMesh;
   private time = 0;
@@ -248,15 +250,15 @@ export class World {
     this.enemyRanged = this.makeCrowdMesh(soldierGeometry('heavy', true), rangedMat, 80);
     this.enemyElite = this.makeCrowdMesh(soldierGeometry('heavy', true), enemyMat, 24);
     this.dying = this.makeCrowdMesh(soldierGeometry('basic', true), enemyMat, 36);
-    const tracer = new THREE.BoxGeometry(0.07, 0.07, 0.72);
-    this.playerShots = new THREE.InstancedMesh(
-      tracer,
-      new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
-      MAX_BULLETS,
-    );
+    const tracer = new THREE.CylinderGeometry(0.018, 0.008, 0.85, 6);
+    tracer.rotateX(Math.PI / 2);
+    this.shotMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.playerShots = new THREE.InstancedMesh(tracer, this.shotMat, MAX_BULLETS);
+    const enemyTracer = new THREE.CylinderGeometry(0.03, 0.014, 0.48, 6);
+    enemyTracer.rotateX(Math.PI / 2);
     this.enemyShots = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.09, 0.09, 0.55),
-      new THREE.MeshBasicMaterial({ color: '#ff6b6b', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+      enemyTracer,
+      new THREE.MeshBasicMaterial({ color: '#ff8a8a', transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }),
       80,
     );
     this.blobs = new THREE.InstancedMesh(
@@ -689,7 +691,7 @@ export class World {
     mesh.position.set(x, 0.52, z);
     mesh.castShadow = true;
     this.root.add(mesh);
-    this.obstacles.push({ z, x, width, damage, hit: false });
+    this.obstacles.push({ z, x, width, damage, hit: false, mesh });
   }
 
   private spawnRescue(z: number, x: number, hp: number, characterId: string): void {
@@ -713,9 +715,9 @@ export class World {
     const style = bossStyle(name);
     const group = new THREE.Group();
     const palette = BOSS_STONE[style % BOSS_STONE.length]!;
-    const stone = new THREE.MeshStandardMaterial({ color: palette.stone, roughness: 0.62 });
-    const darkStone = new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.7 });
-    const paleStone = new THREE.MeshStandardMaterial({ color: palette.pale, roughness: 0.58 });
+    const stone = new THREE.MeshStandardMaterial({ color: palette.stone, roughness: 0.58, emissive: palette.stone, emissiveIntensity: 0.08 });
+    const darkStone = new THREE.MeshStandardMaterial({ color: palette.stone, roughness: 0.55, emissive: palette.pale, emissiveIntensity: 0.16 });
+    const paleStone = new THREE.MeshStandardMaterial({ color: palette.pale, roughness: 0.52, emissive: palette.pale, emissiveIntensity: 0.05 });
     const keep = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.3, 2.8), stone);
     const base = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.42, 3.2), darkStone);
     base.position.y = 0.21;
@@ -728,7 +730,7 @@ export class World {
     roof.rotation.y = Math.PI / 4;
     const gatehouse = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.45, 0.85), paleStone);
     gatehouse.position.set(0, 1.28, 1.62);
-    const arch = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.6, 0.2), new THREE.MeshStandardMaterial({ color: '#1c1917', roughness: 0.8 }));
+    const arch = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.75, 0.22), new THREE.MeshStandardMaterial({ color: '#44403c', roughness: 0.7, emissive: '#292524', emissiveIntensity: 0.08 }));
     arch.position.set(0, 0.9, 2.08);
     const towerH = 5.1 + (style % 4) * 0.35;
     const towerL = new THREE.Mesh(
@@ -750,11 +752,12 @@ export class World {
       cannon.name = 'cannon';
       group.add(cannon);
     }
-    if (style % 4 === 2) {
-      const banner = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.05), new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.5 }));
-      banner.position.set(0, 2.6, 1.48);
-      group.add(banner);
-    }
+    const banner = new THREE.Mesh(
+      new THREE.BoxGeometry(0.72, 1.15, 0.05),
+      new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.48, emissive: palette.banner, emissiveIntensity: 0.12 }),
+    );
+    banner.position.set(0, 2.55, 2.12);
+    group.add(banner);
     const door = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 1.45, 0.12),
       new THREE.MeshStandardMaterial({ color: '#3f1d12', roughness: 0.7 }),
@@ -1024,9 +1027,9 @@ export class World {
         boss.mesh.scale.setScalar(pulse);
         const warn = boss.mesh.getObjectByName('telegraph');
         if (warn instanceof THREE.Mesh && warn.material instanceof THREE.MeshBasicMaterial) {
-          warn.material.opacity = boss.telegraph ? 0.35 + Math.abs(Math.sin(this.time * 10)) * 0.5 : 0.06;
+          warn.material.opacity = boss.telegraph ? 0.45 + Math.abs(Math.sin(this.time * 10)) * 0.45 : 0.08;
           warn.material.color.set(boss.style % 3 === 0 ? '#fb7185' : boss.style % 3 === 1 ? '#fbbf24' : '#c4b5fd');
-          warn.position.z = boss.style % 2 === 0 ? 0 : this.z - boss.z;
+          warn.position.set(this.x, 0.06, this.z - boss.z + 1.6);
         }
         const cannon = boss.mesh.getObjectByName('cannon');
         if (cannon) cannon.rotation.z = boss.telegraph ? Math.sin(this.time * 16) * 0.2 : 0;
@@ -1097,6 +1100,12 @@ export class World {
         crate.mesh.visible = false;
       }
     }
+    for (const obs of this.obstacles) {
+      if (this.z > obs.z + 1.4) {
+        obs.hit = true;
+        obs.mesh.visible = false;
+      }
+    }
   }
 
   private checkObstacles(): void {
@@ -1104,6 +1113,7 @@ export class World {
       if (obs.hit) continue;
       if (Math.abs(this.z - obs.z) < 0.65 && Math.abs(this.x - obs.x) < obs.width / 2 + 0.28) {
         obs.hit = true;
+        obs.mesh.visible = false;
         this.hurt(obs.damage);
       }
     }
@@ -1235,7 +1245,7 @@ export class World {
       units.map((unit) => ({ tier: unit.tier, scale: tierScale(unit.tier) })),
       this.x,
       this.z - 0.15,
-      { maxWidth: 6.6, depthDir: -1 },
+      { maxWidth: 5.2, depthDir: -1 },
     );
     units.forEach((unit, i) => {
       const mesh = this.soldierMeshes[unit.tier];
@@ -1347,10 +1357,12 @@ export class World {
     markPoseDirty(this.dying);
     for (const mat of this.poseMats) setPoseTime(mat, this.time);
 
+    const shotColor = this.army.weapon === 'spread' ? '#86efac' : this.army.weapon === 'pierce' ? '#7dd3fc' : this.army.weapon === 'blast' ? '#fb923c' : '#ffe08a';
+    this.shotMat.color.set(shotColor);
     let pi = 0;
     let ei = 0;
     for (const bullet of this.bullets) {
-      this.dummy.scale.set(1, 1, bullet.enemy ? 1 : 1.15);
+      this.dummy.scale.set(1, 1, 1);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.position.set(bullet.x, 0.78, bullet.z);
       this.dummy.updateMatrix();
@@ -1378,12 +1390,12 @@ export class World {
 }
 
 const BOSS_STONE = [
-  { stone: '#b4533a', dark: '#7c2d12', pale: '#d6a07a', banner: '#f43f5e' },
-  { stone: '#78716c', dark: '#44403c', pale: '#d6d3d1', banner: '#38bdf8' },
-  { stone: '#57534e', dark: '#1c1917', pale: '#a8a29e', banner: '#f97316' },
-  { stone: '#a16207', dark: '#713f12', pale: '#fde68a', banner: '#facc15' },
-  { stone: '#7f1d1d', dark: '#450a0a', pale: '#fb7185', banner: '#fecdd3' },
-  { stone: '#334155', dark: '#0f172a', pale: '#94a3b8', banner: '#c4b5fd' },
+  { stone: '#c2410c', dark: '#9a3412', pale: '#fdba74', banner: '#f43f5e' },
+  { stone: '#a8a29e', dark: '#78716c', pale: '#f5f5f4', banner: '#38bdf8' },
+  { stone: '#a8a29e', dark: '#57534e', pale: '#e7e5e4', banner: '#f97316' },
+  { stone: '#d97706', dark: '#b45309', pale: '#fde68a', banner: '#facc15' },
+  { stone: '#be123c', dark: '#9f1239', pale: '#fda4af', banner: '#fecdd3' },
+  { stone: '#64748b', dark: '#475569', pale: '#cbd5e1', banner: '#c4b5fd' },
 ];
 
 function bossStyle(name: string): number {

@@ -268,7 +268,7 @@ button:active { transform: translateY(1px); }
 .result-flourish i {
   width: 14px; height: 22px; border-radius: 6px 6px 3px 3px;
   background: linear-gradient(#93c5fd, #1d4ed8);
-  animation: troop-in 0.7s ease both;
+  animation: troop-cheer 0.9s ease both;
 }
 .result-flourish b {
   width: 16px; height: 16px; border-radius: 50%;
@@ -281,7 +281,26 @@ button:active { transform: translateY(1px); }
 .result-flourish i:nth-child(4), .result-flourish b:nth-child(4) { animation-delay: 0.24s; }
 .result-flourish i:nth-child(5), .result-flourish b:nth-child(5) { animation-delay: 0.32s; }
 @keyframes coin-pop { from { transform: translateY(16px) scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes troop-in { from { transform: translateY(18px) scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes troop-cheer {
+  0% { transform: translateY(18px) scale(0.4); opacity: 0; }
+  55% { transform: translateY(-10px) scale(1.08); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.result-burst { position: relative; height: 0; }
+.result-burst b {
+  position: absolute; left: 50%; top: -8px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3bf, #f5c542 55%, #b45309);
+  animation: coin-burst 0.9s ease both;
+}
+.result-burst b:nth-child(1) { --dx: -46px; }
+.result-burst b:nth-child(2) { --dx: -22px; animation-delay: 0.05s; }
+.result-burst b:nth-child(3) { --dx: 8px; animation-delay: 0.1s; }
+.result-burst b:nth-child(4) { --dx: 28px; animation-delay: 0.15s; }
+.result-burst b:nth-child(5) { --dx: 50px; animation-delay: 0.2s; }
+@keyframes coin-burst {
+  from { transform: translate(0, 16px) scale(0.2); opacity: 0; }
+  to { transform: translate(var(--dx), -28px) scale(1); opacity: 1; }
+}
 .result-sheet { animation: sheet-in 0.32s ease; }
 @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes sheet-in { from { transform: translateY(12px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }

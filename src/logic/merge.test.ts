@@ -26,21 +26,21 @@ describe('soldier merge and breakdown', () => {
     expect(visualComposition(1)[0]?.tier).toBe('basic');
   });
 
-  it('keeps a readable crowd after merges collapse the true unit count', () => {
-    expect(visualComposition(1)).toHaveLength(1);
-    const merged = visualComposition(120);
-    expect(merged.some((unit) => unit.tier === 'mech')).toBe(true);
-    expect(merged.length).toBeGreaterThanOrEqual(16);
-    expect(visualComposition(9999).length).toBeLessThanOrEqual(30);
-  });
-
-  it('shows a large merged army as high-tier units instead of a basic crowd', () => {
-    const army = visualComposition(1200);
-    const basics = army.filter((unit) => unit.tier === 'basic').length;
-    const high = army.length - basics;
-    expect(army.some((unit) => unit.tier === 'giant')).toBe(true);
-    expect(high).toBeGreaterThan(basics);
-    expect(basics).toBeLessThanOrEqual(6);
+  it('draws only the units produced by the merge rule, within the display cap', () => {
+    const tiers = (power: number) => {
+      const units = visualComposition(power);
+      return {
+        giant: units.filter((unit) => unit.tier === 'giant').length,
+        mech: units.filter((unit) => unit.tier === 'mech').length,
+        heavy: units.filter((unit) => unit.tier === 'heavy').length,
+        basic: units.filter((unit) => unit.tier === 'basic').length,
+      };
+    };
+    expect(tiers(9)).toEqual({ giant: 0, mech: 0, heavy: 0, basic: 9 });
+    expect(tiers(10)).toEqual({ giant: 0, mech: 0, heavy: 1, basic: 0 });
+    expect(tiers(154)).toEqual({ giant: 0, mech: 1, heavy: 5, basic: 4 });
+    expect(tiers(1200)).toEqual({ giant: 1, mech: 2, heavy: 0, basic: 0 });
+    expect(tiers(15000)).toEqual({ giant: 4, mech: 0, heavy: 0, basic: 0 });
   });
 
   it('renders one enemy body per unit until the display cap', () => {
