@@ -42,14 +42,17 @@ export interface CharacterDef {
   id: string;
   name: string;
   cost: number;
-  unlock: 'default' | 'shop' | 'rescue';
+  unlock: 'default' | 'shop' | 'rescue' | 'stars' | 'endless';
+  unlockValue: number;
   startBonus: number;
   damageBonus: number;
   fireRateBonus: number;
   coinBonus: number;
   shield: number;
+  crateBonus: number;
   blurb: string;
   effect: string;
+  unlockHint: string;
 }
 
 export const CHARACTERS: CharacterDef[] = [
@@ -58,54 +61,144 @@ export const CHARACTERS: CharacterDef[] = [
     name: '新兵',
     cost: 0,
     unlock: 'default',
+    unlockValue: 0,
     startBonus: 0,
     damageBonus: 0,
     fireRateBonus: 0,
     coinBonus: 0,
     shield: 0,
+    crateBonus: 0,
     blurb: '最初的一名士兵。',
     effect: '无额外效果',
+    unlockHint: '初始角色',
   },
   {
     id: 'ranger',
     name: '游骑兵',
     cost: 180,
     unlock: 'shop',
+    unlockValue: 180,
     startBonus: 2,
     damageBonus: 0.18,
     fireRateBonus: 0,
     coinBonus: 0,
     shield: 0,
+    crateBonus: 0,
     blurb: '更高的单发伤害。',
     effect: '开局兵力 +2，伤害 +18%',
+    unlockHint: '180 金币',
   },
   {
     id: 'gunner',
     name: '机枪手',
     cost: 220,
     unlock: 'shop',
+    unlockValue: 220,
     startBonus: 0,
     damageBonus: 0,
     fireRateBonus: 0.22,
     coinBonus: 0,
     shield: 0,
+    crateBonus: 0,
     blurb: '更快的射击节奏。',
     effect: '射速光环 +22%',
+    unlockHint: '220 金币',
   },
   {
     id: 'captain',
     name: '黄金队长',
     cost: 0,
     unlock: 'rescue',
+    unlockValue: 6,
     startBonus: 4,
     damageBonus: 0.08,
     fireRateBonus: 0,
     coinBonus: 0.25,
     shield: 1,
+    crateBonus: 0,
     blurb: '在关卡中救出的金色人形。',
-    effect: '开局 +4，护盾挡住第一次受伤，金币 +25%',
+    effect: '开局 +4，首次受伤免疫，金币 +25%',
+    unlockHint: '第 6 关救援',
+  },
+  {
+    id: 'medic',
+    name: '战地医护',
+    cost: 0,
+    unlock: 'stars',
+    unlockValue: 12,
+    startBonus: 1,
+    damageBonus: 0,
+    fireRateBonus: 0,
+    coinBonus: 0,
+    shield: 1,
+    crateBonus: 0,
+    blurb: '稳住阵线的白衣英雄。',
+    effect: '开局 +1，首次受伤免疫',
+    unlockHint: '累计 12 星',
+  },
+  {
+    id: 'scout',
+    name: '雪原侦察',
+    cost: 0,
+    unlock: 'endless',
+    unlockValue: 600,
+    startBonus: 3,
+    damageBonus: 0,
+    fireRateBonus: 0.12,
+    coinBonus: 0,
+    shield: 0,
+    crateBonus: 0,
+    blurb: '跑得快，也看得远。',
+    effect: '开局 +3，射速 +12%',
+    unlockHint: '无尽最高 600',
+  },
+  {
+    id: 'sapper',
+    name: '拆箱工兵',
+    cost: 0,
+    unlock: 'rescue',
+    unlockValue: 9,
+    startBonus: 0,
+    damageBonus: 0.06,
+    fireRateBonus: 0,
+    coinBonus: 0.1,
+    shield: 0,
+    crateBonus: 0.45,
+    blurb: '专门对付数字箱。',
+    effect: '拆箱 +45%，伤害 +6%，金币 +10%',
+    unlockHint: '第 9 关救援',
+  },
+  {
+    id: 'ace',
+    name: '王牌射手',
+    cost: 0,
+    unlock: 'stars',
+    unlockValue: 24,
+    startBonus: 2,
+    damageBonus: 0.15,
+    fireRateBonus: 0.08,
+    coinBonus: 0,
+    shield: 0,
+    crateBonus: 0,
+    blurb: '后期关卡的火力核心。',
+    effect: '开局 +2，伤害 +15%，射速 +8%',
+    unlockHint: '累计 24 星',
   },
 ];
+
+export function starTotal(save: SaveData): number {
+  return Object.values(save.stars).reduce((sum, value) => sum + Math.max(0, value), 0);
+}
+
+export function grantMilestoneCharacters(save: SaveData): SaveData {
+  let next = save;
+  const stars = starTotal(save);
+  for (const character of CHARACTERS) {
+    if (character.unlock === 'stars' && stars >= character.unlockValue) next = unlockCharacter(next, character.id);
+    if (character.unlock === 'endless' && save.endlessBest >= character.unlockValue) next = unlockCharacter(next, character.id);
+  }
+  return next;
+}
 
 export function upgradeCost(def: UpgradeDef, currentLevel: number): number {
   return Math.round(def.baseCost * def.growth ** currentLevel);

@@ -1,4 +1,5 @@
-import { CHARACTERS, UPGRADES, upgradeCost } from '../logic/shop.ts';
+import { CHARACTERS, UPGRADES, starTotal, upgradeCost } from '../logic/shop.ts';
+import { portraitUrl } from './portraits.ts';
 import { LEVELS } from '../logic/levels.ts';
 import { armyDps } from '../logic/combat.ts';
 import { weaponLabel } from '../logic/gates.ts';
@@ -29,7 +30,7 @@ export class GameUI {
           <div class="menu-gate left">×3</div>
           <div class="menu-gate right">+50</div>
           <div class="menu-gate mid">+18</div>
-          <div class="menu-army"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="menu-army">${[0, 1, 2, 3, 4, 5, 6].map(() => `<img alt="" src="${portraitUrl('recruit')}">`).join('')}</div>
         </div>
         <div class="menu-hero">
           <div class="logo-mark"><span>门</span></div>
@@ -57,32 +58,36 @@ export class GameUI {
     this.bind(handlers);
   }
 
-  levels(save: SaveData, onPick: (id: number) => void, onBack: () => void): void {
+  levels(save: SaveData, onPick: (id: number) => void, onBack: () => void, unlockLevel = 0): void {
     this.clear();
     const biomes = [
-      { title: '草地', ids: [1, 2, 3] },
-      { title: '沙漠', ids: [4, 5, 6] },
-      { title: '雪地', ids: [7, 8, 9] },
-      { title: '夜战', ids: [10, 11, 12] },
+      { title: '草地', ids: [1, 2, 3], tone: 'grass' },
+      { title: '沙漠', ids: [4, 5, 6], tone: 'desert' },
+      { title: '雪地', ids: [7, 8, 9], tone: 'snow' },
+      { title: '夜战', ids: [10, 11, 12], tone: 'night' },
     ];
     const sections = biomes.map((biome) => {
-      const cards = biome.ids.map((id) => {
+      const cards = biome.ids.map((id, index) => {
         const level = LEVELS.find((item) => item.id === id)!;
         const locked = level.id > save.unlockedLevel;
         const current = level.id === save.unlockedLevel;
         const stars = save.stars[String(level.id)] ?? 0;
-        return `<button class="map-node ${locked ? 'locked' : ''} ${current ? 'current' : ''}" data-level="${level.id}" ${locked ? 'disabled' : ''}>
-          <span class="node-id">${level.id}</span>
+        const side = index % 2 === 0 ? 'left' : 'right';
+        return `<button class="map-node path-${side} ${locked ? 'locked' : ''} ${current ? 'current' : ''} ${unlockLevel === level.id ? 'unlocking' : ''}" data-level="${level.id}" ${locked ? 'disabled' : ''}>
+          <span class="node-id">${locked ? '锁' : level.id}</span>
           <span class="node-copy"><b>${level.name}</b><small>${locked ? '通关上一关后解锁' : current ? '当前关卡' : level.nameEn}</small></span>
           <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
         </button>`;
       }).join('');
-      return `<section class="biome-block"><h3>${biome.title}</h3>${cards}</section>`;
+      const path = biome.ids.length === 3
+        ? 'M 22 16 C 78 28, 78 42, 22 52 C 78 64, 78 78, 22 88'
+        : 'M 22 16 C 78 36, 22 64, 78 88';
+      return `<section class="biome-card ${biome.tone}"><h3>${biome.title}</h3><div class="path-lane"><svg class="path-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" /></svg>${cards}</div></section>`;
     }).join('');
     this.root.innerHTML = `
       <div class="screen solid interactive screen-in">
         <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>关卡地图</h2><span class="pill">金币 ${save.coins}</span></header>
-        <div class="map-list">${sections}</div>
+        <div class="map-list path-map">${sections}</div>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((btn) => {
       btn.addEventListener('click', () => onPick(Number(btn.dataset.level)));
@@ -123,23 +128,32 @@ export class GameUI {
     this.bind({ back: onBack });
   }
 
-  chars(save: SaveData, onSelect: (id: string) => void, onBuy: (id: string) => void, onBack: () => void): void {
+  chars(save: SaveData, onSelect: (id: string) => void, onBuy: (id: string) => void, onBack: () => void): HTMLElement | null {
     this.clear();
+    const selected = CHARACTERS.find((ch) => ch.id === save.selectedCharacter) ?? CHARACTERS[0]!;
     const rows = CHARACTERS.map((ch) => {
       const owned = save.characters.includes(ch.id);
-      const selected = save.selectedCharacter === ch.id;
+      const active = save.selectedCharacter === ch.id;
       const action = owned
-        ? `<button data-sel="${ch.id}" ${selected ? 'disabled' : ''}>${selected ? '使用中' : '选用'}</button>`
+        ? `<button data-sel="${ch.id}" ${active ? 'disabled' : ''}>${active ? '使用中' : '选用'}</button>`
         : ch.unlock === 'shop'
           ? `<button data-buy="${ch.id}" ${save.coins < ch.cost ? 'disabled' : ''}>${ch.cost} 金币</button>`
-          : `<button disabled>关卡救援</button>`;
-      return `<div class="card char-card ${selected ? 'selected' : ''}"><div class="avatar ${ch.id}">${ch.name.slice(0, 1)}</div><div class="card-copy"><b>${ch.name}</b><small>${ch.blurb}</small><small>${ch.effect}</small></div>${action}</div>`;
+          : `<button disabled>${ch.unlockHint}</button>`;
+      return `<div class="card char-card ${active ? 'selected' : ''} ${owned ? '' : 'locked'}"><img class="portrait" alt="" src="${portraitUrl(ch.id)}"><div class="card-copy"><b>${ch.name}</b><small>${ch.effect}</small><div class="stat-bars"><span>兵力</span><i style="width:${Math.min(100, 28 + ch.startBonus * 14)}%"></i><span>伤害</span><i style="width:${Math.min(100, 24 + ch.damageBonus * 280)}%"></i><span>射速</span><i style="width:${Math.min(100, 24 + ch.fireRateBonus * 280)}%"></i></div></div>${action}</div>`;
     }).join('');
     this.root.innerHTML = `
       <div class="screen solid interactive screen-in">
         <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>角色收藏</h2><span class="pill">金币 ${save.coins}</span></header>
+        <div class="char-hero">
+          <div class="char-preview" id="char-preview"></div>
+          <div class="char-hero-copy">
+            <b>${selected.name}</b>
+            <small>${selected.effect}</small>
+            <small>已收集 ${save.characters.length} / ${CHARACTERS.length} · 星级 ${starTotal(save)}</small>
+          </div>
+        </div>
         <div class="char-list">${rows}</div>
-        <p class="screen-foot">选用角色会改变部队外观，并带上对应加成。</p>
+        <p class="screen-foot">英雄走在队伍前面。部队保持蓝色，避免和金色奖励门混在一起。</p>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-sel]').forEach((btn) => {
       btn.addEventListener('click', () => onSelect(btn.dataset.sel ?? 'recruit'));
@@ -148,6 +162,7 @@ export class GameUI {
       btn.addEventListener('click', () => onBuy(btn.dataset.buy ?? ''));
     });
     this.bind({ back: onBack });
+    return this.root.querySelector('#char-preview');
   }
 
   settings(
@@ -238,10 +253,11 @@ export class GameUI {
 
   pause(onResume: () => void, onRestart: () => void, onQuit: () => void): void {
     const sheet = document.createElement('div');
-    sheet.className = 'screen overlay interactive';
+    sheet.className = 'screen solid overlay interactive';
     sheet.id = 'pause-sheet';
     sheet.innerHTML = `
-      <div class="sheet">
+      <div class="sheet meta-sheet">
+        <div class="logo-mark small"><span>门</span></div>
         <h2>暂停</h2>
         <p class="subtitle">战斗已暂停</p>
         <div class="stack">
@@ -318,10 +334,10 @@ export class GameUI {
       ? `<div class="result-stars">${[1, 2, 3].map((n) => `<span class="${n <= (opts.stars ?? 0) ? 'on' : ''}">★</span>`).join('')}</div>`
       : '';
     this.root.innerHTML = `
-      <div class="screen overlay interactive result ${opts.win ? 'win' : 'lose'}">
-        <div class="sheet result-sheet">
+      <div class="screen solid overlay interactive result ${opts.win ? 'win' : 'lose'}">
+        <div class="sheet result-sheet meta-sheet">
           <div class="result-badge">${opts.win ? '胜' : '败'}</div>
-          <div class="result-flourish" aria-hidden="true">${opts.win ? '<i></i><i></i><i></i><i></i>' : '<i></i><i></i><i></i>'}</div>
+          <div class="result-flourish" aria-hidden="true">${(opts.win ? [0, 1, 2, 3] : [0, 1, 2]).map(() => `<img alt="" src="${portraitUrl('recruit')}">`).join('')}</div>
           <div class="result-burst" aria-hidden="true">${opts.win ? '<b></b><b></b><b></b><b></b><b></b>' : ''}</div>
           <h1 class="title">${opts.title}</h1>
           <p class="subtitle">${opts.win ? '战斗胜利' : '部队溃散'}</p>

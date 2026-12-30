@@ -44,6 +44,9 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Roadside bridges sit above gate signs, with rails and a shallow arch that do not cover the numbers
 - Campaign gate rows stay at least 18 apart, and only the next two gate rows stay visible
 - Most shootable gates sit beside an alternative gate
+- The equipped character is one hero leading a blue army; troops do not all turn gold
+- Character collection shows 3D portraits for 8 heroes unlocked by coins, stars, rescues, or endless score
+- Rifle shots stay small and warm gold, with tone mapping disabled so they do not wash out to white
 - The first level 1 run shows a skippable coach for moving, gates, crates, and shootable gates
 - Endless generation must stay seedable: same seed + index => same segment
 - Keep endless multiply gates sparse, cap late expected army size, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts

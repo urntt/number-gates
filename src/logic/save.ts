@@ -1,3 +1,4 @@
+import { grantMilestoneCharacters } from './shop.ts';
 import type { GameSettings, QualityId, SaveData } from './types.ts';
 
 export const SAVE_KEY = 'number-gates-save-v2';
@@ -63,9 +64,9 @@ export function loadSave(
 ): SaveData {
   try {
     const current = storage?.getItem(SAVE_KEY);
-    if (current) return parseSave(current);
+    if (current) return grantMilestoneCharacters(parseSave(current));
     const legacy = storage?.getItem(LEGACY_SAVE_KEY) ?? null;
-    return parseSave(legacy);
+    return grantMilestoneCharacters(parseSave(legacy));
   } catch {
     return defaultSave();
   }

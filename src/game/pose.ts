@@ -63,6 +63,15 @@ export function animatedSoldierMaterial(opts: {
   return mat;
 }
 
+export function bindHeroPose(mesh: THREE.Mesh): void {
+  const count = mesh.geometry.getAttribute('position').count;
+  const gait = new Float32Array(count).fill(1);
+  mesh.geometry.setAttribute('aPhase', new THREE.BufferAttribute(new Float32Array(count), 1));
+  mesh.geometry.setAttribute('aGait', new THREE.BufferAttribute(gait, 1));
+  mesh.geometry.setAttribute('aRecoil', new THREE.BufferAttribute(new Float32Array(count), 1));
+  mesh.geometry.setAttribute('aDeath', new THREE.BufferAttribute(new Float32Array(count), 1));
+}
+
 export function bindPoseAttributes(mesh: THREE.InstancedMesh): void {
   const count = mesh.count;
   mesh.geometry.setAttribute('aPhase', new THREE.InstancedBufferAttribute(new Float32Array(count), 1));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSave, parseSave, recordCampaignWin, recordEndlessRun } from './save.ts';
-import { buyUpgrade, canBuyUpgrade, startingArmy } from './shop.ts';
+import { buyUpgrade, canBuyUpgrade, grantMilestoneCharacters, startingArmy } from './shop.ts';
 import { campaignStars, endlessScore } from './score.ts';
 
 describe('save, shop, and score', () => {
@@ -31,6 +31,18 @@ describe('save, shop, and score', () => {
     expect(next.upgrades.startCount).toBe(1);
     expect(next.coins).toBeLessThan(500);
     expect(startingArmy(next, 1).count).toBe(2);
+  });
+
+  it('unlocks milestone characters from stars and endless score', () => {
+    const starred = grantMilestoneCharacters({
+      ...defaultSave(),
+      stars: { 1: 3, 2: 3, 3: 3, 4: 3 },
+    });
+    expect(starred.characters).toContain('medic');
+    expect(starred.characters).not.toContain('ace');
+    const endless = grantMilestoneCharacters({ ...defaultSave(), endlessBest: 600 });
+    expect(endless.characters).toContain('scout');
+    expect(startingArmy({ ...defaultSave(), selectedCharacter: 'ranger', characters: ['recruit', 'ranger'] }, 4).count).toBe(6);
   });
 
   it('scores endless runs as distance plus kills', () => {

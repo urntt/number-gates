@@ -273,7 +273,7 @@ export class GameScene {
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const jx = (Math.random() - 0.5) * this.shake * 0.22;
     const jy = (Math.random() - 0.5) * this.shake * 0.14;
-    const pull = Math.min(18.5, Math.log2(Math.max(1, armyCount)) * 1.5);
+    const pull = Math.min(12.5, Math.log2(Math.max(1, armyCount)) * 1.25);
     const fov = 50 + Math.min(8, pull * 0.5);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = fov;
@@ -281,9 +281,10 @@ export class GameScene {
     }
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const targetY = 8.8 + pull * 0.4 + beat * 0.7;
-    const targetZ = z - 12.6 - pull * 1.05 - beat * 0.6;
-    const k = 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
+    const targetY = 8.4 + pull * 0.28 + beat * 0.7;
+    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6;
+    const jump = Math.abs(targetZ - this.camZ) > 28 || Math.abs(focusZ - this.lookZ) > 28;
+    const k = jump ? 1 : 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
     this.camX += (targetX - this.camX) * k;
     this.camY += (targetY - this.camY) * k;
     this.camZ += (targetZ - this.camZ) * k;

@@ -1,7 +1,8 @@
 import { getLevel, LEVELS } from '../logic/levels.ts';
 import { loadSave, recordCampaignWin, recordEndlessRun, withSettings, writeSave } from '../logic/save.ts';
 import { campaignCoins, campaignStars, endlessCoins, endlessScore } from '../logic/score.ts';
-import { buyCharacter, buyUpgrade, startingArmy, unlockCharacter } from '../logic/shop.ts';
+import { buyCharacter, buyUpgrade, CHARACTERS, grantMilestoneCharacters, startingArmy, unlockCharacter } from '../logic/shop.ts';
+import { PortraitPreview } from './portraits.ts';
 import type { QualityId, SaveData } from '../logic/types.ts';
 import { GameAudio } from './audio.ts';
 import { InputController } from './input.ts';
@@ -26,6 +27,10 @@ export class Game {
   private frameMs = 16;
   private slowFrames = 0;
   private runtimeQuality: QualityId | null = null;
+  private preview: PortraitPreview | null = null;
+  private previewFrame = 0;
+  private pendingUnlock = 0;
+  private coachHold = 0;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, stage: HTMLElement) {
     this.stage = stage;
@@ -46,6 +51,7 @@ export class Game {
         this.last = performance.now();
       }
     });
+    this.save = grantMilestoneCharacters(this.save);
     this.showMenu();
     this.loop(this.last);
     this.exposeDebug();
@@ -69,6 +75,7 @@ export class Game {
   }
 
   private showMenu(): void {
+    this.stopPreview();
     this.teardownWorld();
     this.paused = false;
     this.mode = 'menu';
@@ -76,7 +83,12 @@ export class Game {
     this.audio.startMusic();
     this.audio.setMood('menu');
     this.ui.menu(this.save, {
-      campaign: () => { this.audio.click(); this.ui.levels(this.save, (id) => this.startCampaign(id), () => this.showMenu()); },
+      campaign: () => {
+        this.audio.click();
+        const unlock = this.pendingUnlock;
+        this.pendingUnlock = 0;
+        this.ui.levels(this.save, (id) => this.startCampaign(id), () => this.showMenu(), unlock);
+      },
       endless: () => { this.audio.click(); this.startEndless(); },
       shop: () => { this.audio.click(); this.showShop(); },
       chars: () => { this.audio.click(); this.showChars(); },
@@ -85,6 +97,7 @@ export class Game {
   }
 
   private showShop(): void {
+    this.stopPreview();
     this.ui.shop(
       this.save,
       (id) => {
@@ -101,7 +114,8 @@ export class Game {
   }
 
   private showChars(): void {
-    this.ui.chars(
+    this.stopPreview();
+    const mount = this.ui.chars(
       this.save,
       (id) => {
         if (this.save.characters.includes(id)) {
@@ -120,9 +134,28 @@ export class Game {
       },
       () => this.showMenu(),
     );
+    if (!mount) return;
+    this.preview = new PortraitPreview();
+    this.preview.setCharacter(this.save.selectedCharacter);
+    mount.appendChild(this.preview.canvas);
+    const started = performance.now();
+    const tick = (now: number) => {
+      if (!this.preview) return;
+      this.preview.tick((now - started) / 1000);
+      this.previewFrame = requestAnimationFrame(tick);
+    };
+    this.previewFrame = requestAnimationFrame(tick);
+  }
+
+  private stopPreview(): void {
+    if (this.previewFrame) cancelAnimationFrame(this.previewFrame);
+    this.previewFrame = 0;
+    this.preview?.dispose();
+    this.preview = null;
   }
 
   private showSettings(): void {
+    this.stopPreview();
     this.ui.settings(
       this.save,
       (key) => {
@@ -288,6 +321,7 @@ export class Game {
 
   private showCoach(): void {
     this.coachStep = 0;
+    this.coachHold = performance.now();
     this.ui.coach('左右滑动，部队会跟着你移动。', () => this.finishCoach());
   }
 
@@ -300,13 +334,16 @@ export class Game {
   private tickCoach(): void {
     if (this.save.tutorialDone || !this.world || this.levelId !== 1 || this.mode !== 'campaign') return;
     const snap = this.world.snapshot();
-    if (this.coachStep === 0 && Math.abs(snap.x) > 0.7) this.coachStep = 1;
-    if (this.coachStep <= 1 && snap.gatesPassed >= 1) this.coachStep = 2;
-    if (this.coachStep <= 2 && snap.crates >= 1) this.coachStep = 3;
-    if (this.coachStep <= 3 && (snap.shootHits >= 1 || snap.gatesPassed >= 3)) {
+    const held = performance.now() - this.coachHold > 1400;
+    const before = this.coachStep;
+    if (held && this.coachStep === 0 && Math.abs(snap.x) > 0.7) this.coachStep = 1;
+    else if (held && this.coachStep === 1 && snap.gatesPassed >= 1) this.coachStep = 2;
+    else if (held && this.coachStep === 2 && snap.crates >= 1) this.coachStep = 3;
+    else if (held && this.coachStep === 3 && snap.shootHits >= 1) {
       this.finishCoach();
       return;
     }
+    if (this.coachStep !== before) this.coachHold = performance.now();
     const lines = [
       '左右滑动，部队会跟着你移动。',
       '穿过绿色加号门或蓝色乘号门。',
@@ -324,11 +361,14 @@ export class Game {
     if (this.mode === 'campaign') {
       if (win) {
         const stars = campaignStars(snap.army.count, snap.peak);
-        const character = this.save.selectedCharacter;
-        const coinBonus = character === 'captain' ? 0.25 : 0;
+        const character = CHARACTERS.find((item) => item.id === this.save.selectedCharacter);
+        const coinBonus = character?.coinBonus ?? 0;
         const coins = campaignCoins(snap.kills, snap.crates, stars, this.levelId, coinBonus);
+        const beforeUnlock = this.save.unlockedLevel;
         this.save = recordCampaignWin(this.save, this.levelId, stars, coins, LEVELS.length);
         for (const id of snap.rescued) this.save = unlockCharacter(this.save, id);
+        this.save = grantMilestoneCharacters(this.save);
+        if (this.save.unlockedLevel > beforeUnlock) this.pendingUnlock = this.save.unlockedLevel;
         this.persist();
         this.audio.win();
         this.ui.result({
@@ -356,7 +396,7 @@ export class Game {
 
     const score = endlessScore(snap.z, snap.kills);
     const coins = endlessCoins(snap.z, snap.kills, snap.miniBosses);
-    this.save = recordEndlessRun(this.save, score, coins);
+    this.save = grantMilestoneCharacters(recordEndlessRun(this.save, score, coins));
     this.persist();
     this.audio.lose();
     this.ui.result({

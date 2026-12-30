@@ -12,7 +12,13 @@ export const CHARACTER_SKINS: Record<string, SoldierSkin> = {
   ranger: { body: '#14b8a6', dark: '#0f766e' },
   gunner: { body: '#8b5cf6', dark: '#5b21b6' },
   captain: { body: '#f5c542', dark: '#b45309' },
+  medic: { body: '#f8fafc', dark: '#e11d48' },
+  scout: { body: '#38bdf8', dark: '#0c4a6e' },
+  sapper: { body: '#fb923c', dark: '#9a3412' },
+  ace: { body: '#fb7185', dark: '#9f1239' },
 };
+
+export const TEAM_SKIN: SoldierSkin = CHARACTER_SKINS.recruit!;
 
 /** 0 body, 1 left leg, 2 right leg, 3 left arm, 4 right arm, 5 weapon. */
 export const PART_BODY = 0;
@@ -142,6 +148,31 @@ export function soldierGeometry(tier: TierId, enemy = false, golden = false, ski
 
   const geo = merge(parts);
   geo.scale(1.18, 1.18, 1.18);
+  return geo;
+}
+
+export function heroGeometry(characterId: string): THREE.BufferGeometry {
+  const skin = CHARACTER_SKINS[characterId] ?? TEAM_SKIN;
+  const golden = characterId === 'captain';
+  const base = soldierGeometry('heavy', false, golden, skin);
+  const extras: THREE.BufferGeometry[] = [base];
+  if (characterId === 'captain') {
+    extras.push(limb(0.08, 0.34, 0.08, '#fff3bf', 0, 1.28, -0.02), ball(0.07, '#fde68a', 0, 1.48, -0.02, 8));
+  } else if (characterId === 'medic') {
+    extras.push(limb(0.22, 0.06, 0.04, '#e11d48', 0, 0.62, 0.2), limb(0.06, 0.22, 0.04, '#e11d48', 0, 0.62, 0.2));
+  } else if (characterId === 'scout') {
+    extras.push(limb(0.42, 0.08, 0.28, '#0c4a6e', 0, 1.08, -0.02));
+  } else if (characterId === 'sapper') {
+    extras.push(limb(0.36, 0.16, 0.18, '#fdba74', 0, 0.58, -0.24));
+  } else if (characterId === 'ace') {
+    extras.push(limb(0.08, 0.42, 0.28, '#9f1239', -0.22, 0.62, -0.16));
+  } else if (characterId === 'gunner') {
+    extras.push(limb(0.12, 0.12, 0.55, '#ddd6fe', 0.34, 0.42, 0.28, PART_GUN));
+  } else if (characterId === 'ranger') {
+    extras.push(limb(0.08, 0.08, 0.62, '#ccfbf1', 0.34, 0.42, 0.3, PART_GUN));
+  }
+  const geo = extras.length === 1 ? base : merge(extras);
+  geo.scale(1.22, 1.22, 1.22);
   return geo;
 }
 

@@ -30,11 +30,11 @@ export class GameAudio {
       compressor.attack.value = 0.004;
       compressor.release.value = 0.18;
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.72;
+      this.master.gain.value = 0.64;
       this.musicBus = this.ctx.createGain();
-      this.musicBus.gain.value = 0.42;
+      this.musicBus.gain.value = 0.5;
       this.sfxBus = this.ctx.createGain();
-      this.sfxBus.gain.value = 0.7;
+      this.sfxBus.gain.value = 0.52;
       this.musicBus.connect(compressor);
       this.sfxBus.connect(compressor);
       compressor.connect(this.master);
@@ -94,13 +94,13 @@ export class GameAudio {
       this.tone(660, 0.035, 'triangle', 0.014, 0.02);
       return;
     }
-    this.tone(480, 0.03, 'triangle', 0.018);
+    this.tone(480, 0.03, 'triangle', 0.012);
   }
 
   hit(): void {
     this.hitFlip = (this.hitFlip + 1) % 3;
     const freq = this.hitFlip === 0 ? 220 : this.hitFlip === 1 ? 260 : 196;
-    this.tone(freq, 0.05, 'triangle', 0.028);
+    this.tone(freq, 0.05, 'triangle', 0.02);
   }
 
   gate(kind = 'add'): void {
