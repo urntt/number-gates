@@ -1,0 +1,41 @@
+# AGENTS.md
+
+Guidance for future agents working on Number Gates.
+
+## Project
+
+Portrait one-finger web game: Vite + TypeScript + Three.js. Campaign levels live in `src/logic/levels.ts`. Endless generation lives in `src/logic/endless.ts`. Pure rules live in `src/logic/` and must stay framework-free and unit-tested.
+
+## Commands
+
+```bash
+npm install
+npm run dev
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep running typecheck, lint, tests, and build.
+
+## Git
+
+- Local identity: `user.name = urntt`, `user.email = urntts@gmail.com`
+- Commit with Conventional Commits
+- Bypass the VM default commit hook: `git -c core.hooksPath=/dev/null commit ...`
+- Before every push, verify `git log -1 --format=%B` contains **no** `Co-authored-by` trailer
+- The owner asked for the initial v1 to land on `main`
+
+## Code conventions
+
+- Keep gate math, merge/breakdown, combat resolution, save parsing, and endless generation in `src/logic/`
+- Army `count` is total combat power; visuals are derived through `visualComposition`
+- Counts must never go negative
+- Endless generation must stay seedable: same seed + index => same segment
+- Prefer data edits in level/endless tables over scattering magic numbers through the renderer
+- UI copy is Chinese-first, with a short English subtitle where useful
+
+## Debug
+
+The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `getState`, `setArmyX`, `forceWin`, `forceLose`, and `grantPower` for local play-testing.

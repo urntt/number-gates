@@ -1,0 +1,11 @@
+export const ROAD_HALF = 4.15;
+export const ARMY_SPEED = 9.2;
+export const STEER_LERP = 10;
+export const BULLET_SPEED = 28;
+export const ENEMY_BULLET_SPEED = 11;
+export const MAX_SOLDIERS = 48;
+export const MAX_ENEMIES = 160;
+export const MAX_BULLETS = 220;
+export const CAMERA_HEIGHT = 7.6;
+export const CAMERA_BACK = 11.2;
+export const GATE_HIT_RADIUS = 1.7;

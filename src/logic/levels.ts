@@ -1,0 +1,382 @@
+import type { GateDef, LevelDef, WorldEvent } from './types.ts';
+
+const add = (value: number, golden = false): GateDef => ({ op: 'add', value, golden });
+const mul = (value: number, golden = false): GateDef => ({ op: 'mul', value, golden });
+const sub = (value: number): GateDef => ({ op: 'sub', value });
+const div = (value: number): GateDef => ({ op: 'div', value });
+const atk = (value: number): GateDef => ({ op: 'atk', value });
+const rate = (value: number): GateDef => ({ op: 'rate', value });
+const weapon = (id: GateDef['weapon']): GateDef => ({ op: 'weapon', value: 0, weapon: id });
+
+function pair(z: number, left: GateDef, right: GateDef): WorldEvent {
+  return {
+    kind: 'gateRow',
+    z,
+    gates: [
+      { x: -2.05, width: 3.5, gate: left },
+      { x: 2.05, width: 3.5, gate: right },
+    ],
+  };
+}
+
+function single(z: number, gate: GateDef, x = 0, width = 4.4): WorldEvent {
+  return { kind: 'gateRow', z, gates: [{ x, width, gate }] };
+}
+
+function shootable(z: number, stages: number[], hitsPerStage = 7): WorldEvent {
+  return single(z, {
+    op: 'add',
+    value: stages[0] ?? 0,
+    shootable: { stages, hitsPerStage },
+  }, 0, 5.2);
+}
+
+export const LEVELS: LevelDef[] = [
+  {
+    id: 1,
+    name: '新兵报到',
+    nameEn: 'First Muster',
+    startCount: 1,
+    events: [
+      single(18, add(4)),
+      { kind: 'crowd', z: 36, x: 0, count: 3 },
+      pair(54, add(8), mul(2)),
+      { kind: 'crate', z: 72, x: 0, hp: 18, reward: { type: 'soldiers', value: 6 } },
+      { kind: 'crowd', z: 90, x: -1.2, count: 6 },
+      pair(108, add(10), atk(0.4)),
+      { kind: 'boss', z: 132, hp: 90, name: '前哨木堡' },
+      { kind: 'finish', z: 140 },
+    ],
+  },
+  {
+    id: 2,
+    name: '加法还是乘法',
+    nameEn: 'Add or Multiply',
+    startCount: 1,
+    events: [
+      single(16, add(9)),
+      { kind: 'crowd', z: 32, x: 0, count: 4 },
+      pair(50, add(50), mul(3)),
+      { kind: 'crowd', z: 70, x: 1.4, count: 12 },
+      pair(88, add(20), mul(2)),
+      { kind: 'ranged', z: 108, x: -1.6, count: 3, damage: 2 },
+      { kind: 'boss', z: 136, hp: 160, name: '石墙哨站' },
+      { kind: 'finish', z: 144 },
+    ],
+  },
+  {
+    id: 3,
+    name: '射击改写命运',
+    nameEn: 'Rewrite the Gate',
+    startCount: 2,
+    events: [
+      pair(18, add(6), add(3)),
+      shootable(40, [-10, 0, 10, 50, 100], 6),
+      { kind: 'crowd', z: 62, x: 0, count: 14 },
+      pair(80, sub(5), add(12)),
+      { kind: 'crate', z: 98, x: 1.8, hp: 36, reward: { type: 'atk', value: 0.5 } },
+      { kind: 'obstacle', z: 112, x: -1.5, width: 2.2, damage: 4 },
+      { kind: 'boss', z: 140, hp: 220, name: '铁皮碉堡' },
+      { kind: 'finish', z: 148 },
+    ],
+  },
+  {
+    id: 4,
+    name: '三岔风险',
+    nameEn: 'Three Roads',
+    startCount: 4,
+    events: [
+      pair(16, add(10), mul(2)),
+      { kind: 'crowd', z: 34, x: 0, count: 10 },
+      {
+        kind: 'fork',
+        z: 52,
+        length: 46,
+        lanes: [
+          {
+            x: -2.7,
+            width: 2.3,
+            events: [single(68, add(50), -2.7, 2.1)],
+          },
+          {
+            x: 0,
+            width: 2.3,
+            events: [
+              { kind: 'crowd', z: 66, x: 0, count: 28 },
+              single(86, mul(10, true), 0, 2.1),
+            ],
+          },
+          {
+            x: 2.7,
+            width: 2.3,
+            events: [
+              {
+                kind: 'crate',
+                z: 70,
+                x: 2.7,
+                hp: 55,
+                reward: { type: 'weapon', weapon: 'spread' },
+              },
+            ],
+          },
+        ],
+      },
+      { kind: 'crowd', z: 112, x: 0, count: 18 },
+      { kind: 'boss', z: 142, hp: 280, name: '峡谷关隘' },
+      { kind: 'finish', z: 150 },
+    ],
+  },
+  {
+    id: 5,
+    name: '弹雨走廊',
+    nameEn: 'Bullet Hall',
+    startCount: 5,
+    events: [
+      pair(16, rate(0.4), add(12)),
+      { kind: 'ranged', z: 36, x: -2, count: 4, damage: 2 },
+      { kind: 'ranged', z: 52, x: 2, count: 4, damage: 2 },
+      { kind: 'obstacle', z: 66, x: 0, width: 2.4, damage: 6 },
+      pair(82, mul(2), div(2)),
+      shootable(100, [-8, 0, 15, 40], 6),
+      { kind: 'crowd', z: 120, x: 0, count: 22 },
+      { kind: 'boss', z: 150, hp: 340, name: '弩炮塔' },
+      { kind: 'finish', z: 158 },
+    ],
+  },
+  {
+    id: 6,
+    name: '金色救援',
+    nameEn: 'Golden Rescue',
+    startCount: 6,
+    events: [
+      pair(16, add(14), mul(2)),
+      { kind: 'rescue', z: 38, x: 2.2, characterId: 'captain', hp: 40 },
+      { kind: 'crowd', z: 56, x: -1, count: 16 },
+      pair(74, add(50), mul(3)),
+      { kind: 'crate', z: 94, x: -2, hp: 48, reward: { type: 'soldiers', value: 20 } },
+      { kind: 'ranged', z: 112, x: 0, count: 5, damage: 3 },
+      { kind: 'boss', z: 142, hp: 400, name: '金库外堡' },
+      { kind: 'finish', z: 150 },
+    ],
+  },
+  {
+    id: 7,
+    name: '武器库',
+    nameEn: 'Armory Run',
+    startCount: 8,
+    events: [
+      pair(16, weapon('pierce'), add(16)),
+      { kind: 'crowd', z: 36, x: 0, count: 20 },
+      {
+        kind: 'crate',
+        z: 54,
+        x: 0,
+        hp: 70,
+        reward: { type: 'weapon', weapon: 'blast' },
+      },
+      pair(74, atk(0.6), rate(0.5)),
+      shootable(92, [-12, -2, 10, 40, 80], 7),
+      { kind: 'obstacle', z: 110, x: 1.8, width: 2.0, damage: 8 },
+      { kind: 'crowd', z: 126, x: -1.4, count: 26 },
+      { kind: 'boss', z: 156, hp: 480, name: '装甲仓库' },
+      { kind: 'finish', z: 164 },
+    ],
+  },
+  {
+    id: 8,
+    name: '后期乘法',
+    nameEn: 'Late Multipliers',
+    startCount: 10,
+    events: [
+      pair(16, add(50), mul(3)),
+      { kind: 'crowd', z: 36, x: 0, count: 24 },
+      pair(54, add(40), mul(2)),
+      {
+        kind: 'fork',
+        z: 72,
+        length: 42,
+        lanes: [
+          { x: -2.7, width: 2.3, events: [pair(88, add(30), mul(2))] },
+          {
+            x: 0,
+            width: 2.3,
+            events: [
+              { kind: 'crowd', z: 86, x: 0, count: 40 },
+              single(102, mul(4, true), 0, 2.1),
+            ],
+          },
+          {
+            x: 2.7,
+            width: 2.3,
+            events: [{ kind: 'crate', z: 90, x: 2.7, hp: 80, reward: { type: 'rate', value: 0.6 } }],
+          },
+        ],
+      },
+      { kind: 'ranged', z: 128, x: 0, count: 6, damage: 3 },
+      { kind: 'boss', z: 158, hp: 560, name: '双塔要塞' },
+      { kind: 'finish', z: 166 },
+    ],
+  },
+  {
+    id: 9,
+    name: '混合战线',
+    nameEn: 'Mixed Front',
+    startCount: 12,
+    events: [
+      shootable(18, [-15, -5, 10, 35, 70], 6),
+      { kind: 'crowd', z: 38, x: -1.5, count: 18 },
+      { kind: 'ranged', z: 54, x: 1.8, count: 5, damage: 3 },
+      pair(72, add(50), mul(3)),
+      { kind: 'obstacle', z: 88, x: -2, width: 2.1, damage: 10 },
+      { kind: 'obstacle', z: 88, x: 2, width: 2.1, damage: 10 },
+      pair(106, weapon('spread'), mul(2)),
+      { kind: 'crate', z: 124, x: 0, hp: 90, reward: { type: 'soldiers', value: 30 } },
+      { kind: 'crowd', z: 142, x: 0, count: 36 },
+      { kind: 'boss', z: 172, hp: 680, name: '夜袭指挥部' },
+      { kind: 'finish', z: 180 },
+    ],
+  },
+  {
+    id: 10,
+    name: '终焉城堡',
+    nameEn: 'Final Keep',
+    startCount: 14,
+    events: [
+      pair(16, add(20), mul(2)),
+      { kind: 'crowd', z: 34, x: 0, count: 22 },
+      pair(52, add(50), mul(3)),
+      shootable(70, [-20, 0, 20, 60, 120], 7),
+      {
+        kind: 'fork',
+        z: 90,
+        length: 44,
+        lanes: [
+          { x: -2.7, width: 2.3, events: [single(108, add(50), -2.7, 2.1)] },
+          {
+            x: 0,
+            width: 2.3,
+            events: [
+              { kind: 'crowd', z: 104, x: 0, count: 55 },
+              single(122, mul(10, true), 0, 2.1),
+            ],
+          },
+          {
+            x: 2.7,
+            width: 2.3,
+            events: [{ kind: 'crate', z: 108, x: 2.7, hp: 100, reward: { type: 'weapon', weapon: 'blast' } }],
+          },
+        ],
+      },
+      { kind: 'ranged', z: 148, x: -1.6, count: 6, damage: 4 },
+      { kind: 'crowd', z: 164, x: 1.2, count: 40 },
+      { kind: 'boss', z: 196, hp: 900, name: '终焉城堡' },
+      { kind: 'finish', z: 206 },
+    ],
+  },
+  {
+    id: 11,
+    name: '余烬走廊',
+    nameEn: 'Ash Corridor',
+    startCount: 16,
+    events: [
+      pair(16, mul(2), add(24)),
+      shootable(36, [-18, -4, 12, 48, 90], 6),
+      { kind: 'ranged', z: 56, x: 0, count: 7, damage: 4 },
+      pair(74, add(60), mul(3)),
+      { kind: 'crate', z: 94, x: -2.1, hp: 110, reward: { type: 'atk', value: 0.8 } },
+      { kind: 'crowd', z: 112, x: 1.4, count: 48 },
+      { kind: 'obstacle', z: 128, x: 0, width: 2.6, damage: 12 },
+      { kind: 'boss', z: 160, hp: 1040, name: '余烬堡' },
+      { kind: 'finish', z: 168 },
+    ],
+  },
+  {
+    id: 12,
+    name: '无尽前夜',
+    nameEn: 'Eve of Endless',
+    startCount: 18,
+    events: [
+      pair(16, add(50), mul(3)),
+      { kind: 'crowd', z: 34, x: 0, count: 30 },
+      {
+        kind: 'fork',
+        z: 52,
+        length: 48,
+        lanes: [
+          { x: -2.7, width: 2.3, events: [single(72, mul(3, true), -2.7, 2.1)] },
+          {
+            x: 0,
+            width: 2.3,
+            events: [
+              { kind: 'ranged', z: 68, x: 0, count: 8, damage: 4 },
+              single(88, add(80), 0, 2.1),
+            ],
+          },
+          {
+            x: 2.7,
+            width: 2.3,
+            events: [{ kind: 'crate', z: 74, x: 2.7, hp: 120, reward: { type: 'weapon', weapon: 'pierce' } }],
+          },
+        ],
+      },
+      shootable(114, [-25, 0, 25, 80, 150], 7),
+      { kind: 'crowd', z: 136, x: 0, count: 60 },
+      { kind: 'boss', z: 170, hp: 1280, name: '无尽前哨' },
+      { kind: 'finish', z: 180 },
+    ],
+  },
+];
+
+export function getLevel(id: number): LevelDef | undefined {
+  return LEVELS.find((level) => level.id === id);
+}
+
+export function levelLength(level: LevelDef): number {
+  let maxZ = 0;
+  const walk = (events: WorldEvent[]) => {
+    for (const event of events) {
+      if (event.kind === 'fork') {
+        maxZ = Math.max(maxZ, event.z + event.length);
+        for (const lane of event.lanes) walk(lane.events);
+      } else {
+        maxZ = Math.max(maxZ, event.z);
+      }
+    }
+  };
+  walk(level.events);
+  return maxZ;
+}
+
+export function parseLevel(raw: unknown): LevelDef {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('Level must be an object');
+  }
+  const data = raw as Partial<LevelDef>;
+  if (!Number.isInteger(data.id) || (data.id ?? 0) < 1) {
+    throw new Error('Level id must be a positive integer');
+  }
+  if (!Array.isArray(data.events) || data.events.length === 0) {
+    throw new Error('Level events must be a non-empty array');
+  }
+  return {
+    id: data.id as number,
+    name: String(data.name ?? `Level ${data.id}`),
+    nameEn: String(data.nameEn ?? `Level ${data.id}`),
+    startCount: Math.max(1, Math.floor(Number(data.startCount) || 1)),
+    events: data.events as WorldEvent[],
+  };
+}
+
+export function collectGateRows(events: WorldEvent[]): Extract<WorldEvent, { kind: 'gateRow' }>[] {
+  const rows: Extract<WorldEvent, { kind: 'gateRow' }>[] = [];
+  const walk = (list: WorldEvent[]) => {
+    for (const event of list) {
+      if (event.kind === 'gateRow') rows.push(event);
+      if (event.kind === 'fork') {
+        for (const lane of event.lanes) walk(lane.events);
+      }
+    }
+  };
+  walk(events);
+  return rows;
+}
