@@ -32,6 +32,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Keep gate math, merge/breakdown, combat resolution, save parsing, and endless generation in `src/logic/`
 - Army `count` is total combat power; visuals are derived through `visualComposition`
 - Counts must never go negative
+- Enemy crowds of 16 or fewer must render exactly that many bodies; larger crowds may cap the bodies, but the badge stays equal to the true count
 - Endless generation must stay seedable: same seed + index => same segment
 - Keep endless multiply gates sparse, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts
 - Prefer data edits in level/endless tables over scattering magic numbers through the renderer

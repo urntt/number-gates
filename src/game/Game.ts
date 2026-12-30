@@ -23,6 +23,9 @@ export class Game {
   private stage: HTMLElement;
   private autoplay = false;
   private pauseLatch = false;
+  private frameMs = 16;
+  private slowFrames = 0;
+  private runtimeQuality: QualityId | null = null;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, stage: HTMLElement) {
     this.stage = stage;
@@ -47,8 +50,9 @@ export class Game {
   private applySettings(): void {
     this.audio.setSfx(this.save.settings.sfx);
     this.audio.setMusic(this.save.settings.music);
-    this.scene.setQuality(this.save.settings.quality);
-    this.world?.setParticleBudget(this.save.settings.quality === 'low' ? 60 : this.save.settings.quality === 'medium' ? 120 : 220);
+    const quality = this.runtimeQuality ?? this.save.settings.quality;
+    this.scene.setQuality(quality);
+    this.world?.setParticleBudget(quality === 'low' ? 60 : quality === 'medium' ? 120 : 220);
   }
 
   private resize(): void {
@@ -230,8 +234,26 @@ export class Game {
       this.scene.follow(0, 8, frameDt, 1);
     }
     this.scene.render();
+    this.noteFrame(frameDt);
     requestAnimationFrame(this.loop);
   };
+
+  private noteFrame(dt: number): void {
+    this.frameMs = this.frameMs * 0.9 + dt * 1000 * 0.1;
+    if (this.frameMs < 27) {
+      this.slowFrames = 0;
+      return;
+    }
+    this.slowFrames += 1;
+    if (this.slowFrames < 40) return;
+    const current = this.runtimeQuality ?? this.save.settings.quality;
+    const next: QualityId | null = current === 'high' ? 'medium' : current === 'medium' ? 'low' : null;
+    this.slowFrames = 0;
+    if (!next) return;
+    this.runtimeQuality = next;
+    this.applySettings();
+    this.resize();
+  }
 
   private playCue(cue: string): void {
     if (cue === 'shoot') this.audio.shoot();

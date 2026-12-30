@@ -55,8 +55,8 @@ function capsule(r: number, len: number, color: string, x: number, y: number, z:
 
 export function soldierGeometry(tier: TierId, enemy = false, golden = false, skin?: SoldierSkin): THREE.BufferGeometry {
   const palette = skin ?? CHARACTER_SKINS.recruit!;
-  const body = golden ? '#f6c945' : enemy ? '#e11d48' : tier === 'basic' ? palette.body : tierColor(tier);
-  const dark = golden ? '#c99212' : enemy ? '#881337' : tier === 'basic' ? palette.dark : tierDark(tier);
+  const body = golden ? '#f6c945' : enemy ? '#e11d48' : palette.body;
+  const dark = golden ? '#c99212' : enemy ? '#881337' : palette.dark;
   const skinTone = golden ? '#ffe7a3' : '#f6d3b0';
   const boot = golden ? '#8a5a12' : enemy ? '#6b1212' : '#1e293b';
   const parts: THREE.BufferGeometry[] = [];
@@ -109,7 +109,7 @@ export function soldierGeometry(tier: TierId, enemy = false, golden = false, ski
       ball(0.04, '#1e293b', 0.055, 0.83, 0.16, 6),
       capsule(0.055, 0.2, body, -0.28 * wide, 0.5, 0.02),
       capsule(0.055, 0.2, body, 0.28 * wide, 0.5, 0.02),
-      limb(0.07, 0.07, 0.34, enemy ? '#fecaca' : '#e2e8f0', 0.3 * wide, 0.42, 0.2),
+      limb(0.08, 0.08, 0.46, enemy ? '#fecaca' : '#f8fafc', 0.32 * wide, 0.4, 0.26),
       limb(0.22, 0.2, 0.12, dark, 0, 0.52, -0.2),
     );
     if (tier === 'heavy' || enemy) {
@@ -120,6 +120,9 @@ export function soldierGeometry(tier: TierId, enemy = false, golden = false, ski
     }
     if (enemy && tier === 'heavy') {
       parts.push(limb(0.04, 0.28, 0.04, '#f0abfc', 0.08, 1.12, -0.02));
+    }
+    if (tier === 'heavy' && !enemy) {
+      parts.push(limb(0.42, 0.05, 0.24, golden ? '#fff3bf' : '#fde68a', 0, 0.62, 0.04));
     }
     if (golden) {
       parts.push(limb(0.4, 0.06, 0.26, '#fff3bf', 0, 0.68, 0.02));
@@ -136,18 +139,4 @@ export function tierScale(tier: TierId): number {
   if (tier === 'mech') return 1.38;
   if (tier === 'heavy') return 1.16;
   return 1;
-}
-
-function tierColor(tier: TierId): string {
-  if (tier === 'heavy') return '#0ea5a4';
-  if (tier === 'mech') return '#94a3b8';
-  if (tier === 'giant') return '#f5c542';
-  return '#3b82f6';
-}
-
-function tierDark(tier: TierId): string {
-  if (tier === 'heavy') return '#0f766e';
-  if (tier === 'mech') return '#334155';
-  if (tier === 'giant') return '#b45309';
-  return '#1d4ed8';
 }

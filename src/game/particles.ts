@@ -22,16 +22,22 @@ export class ParticleSystem {
 
   constructor(max: number) {
     this.max = max;
-    const geo = new THREE.SphereGeometry(0.24, 6, 6);
-    const colors = new Float32Array(geo.getAttribute('position').count * 3).fill(1);
-    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const geo = new THREE.PlaneGeometry(1, 1);
     this.mesh = new THREE.InstancedMesh(
       geo,
-      new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true }),
+      new THREE.MeshBasicMaterial({
+        map: makeSparkTexture(),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexColors: true,
+        side: THREE.DoubleSide,
+      }),
       max,
     );
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
     for (let i = 0; i < max; i += 1) {
       this.pool.push({
         alive: false,
@@ -54,15 +60,15 @@ export class ParticleSystem {
     for (const p of this.pool) {
       if (p.alive) continue;
       p.alive = true;
-      p.x = x;
-      p.y = y;
-      p.z = z;
+      p.x = x + (Math.random() - 0.5) * 0.35;
+      p.y = y + Math.random() * 0.25;
+      p.z = z + (Math.random() - 0.5) * 0.25;
       p.vx = (Math.random() - 0.5) * speed;
-      p.vy = Math.random() * speed * 0.8 + 0.6;
-      p.vz = (Math.random() - 0.5) * speed;
-      p.life = 0.35 + Math.random() * 0.35;
+      p.vy = Math.random() * speed * 0.55 + 0.35;
+      p.vz = (Math.random() - 0.5) * speed * 0.7;
+      p.life = 0.16 + Math.random() * 0.16;
       p.maxLife = p.life;
-      p.scale = 1.35 + Math.random() * 1.7;
+      p.scale = 0.16 + Math.random() * 0.22;
       p.color.set(color);
       spawned += 1;
       if (spawned >= count) break;
@@ -84,10 +90,11 @@ export class ParticleSystem {
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           p.z += p.vz * dt;
-          p.vy -= 4.5 * dt;
+          p.vy -= 3.2 * dt;
           const t = p.life / p.maxLife;
           this.dummy.position.set(p.x, p.y, p.z);
-          this.dummy.scale.setScalar(p.scale * t);
+          this.dummy.scale.setScalar(p.scale * (0.35 + t * 0.65));
+          this.dummy.rotation.set(0, 0, 0);
           this.mesh.setColorAt(i, p.color);
         }
       }
@@ -97,4 +104,20 @@ export class ParticleSystem {
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
+}
+
+function makeSparkTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  const glow = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  glow.addColorStop(0, 'rgba(255,255,255,0.95)');
+  glow.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

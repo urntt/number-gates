@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyPowerDamage, composePower, decomposePower, visualComposition } from './merge.ts';
+import { applyPowerDamage, composePower, decomposePower, enemyDisplayCount, visualComposition } from './merge.ts';
 
 describe('soldier merge and breakdown', () => {
   it('merges 10 basic into 1 heavy and preserves power', () => {
@@ -32,5 +32,14 @@ describe('soldier merge and breakdown', () => {
     expect(merged.some((unit) => unit.tier === 'mech')).toBe(true);
     expect(merged.length).toBeGreaterThanOrEqual(16);
     expect(visualComposition(9999).length).toBeLessThanOrEqual(36);
+  });
+
+  it('renders one enemy body per unit until the display cap', () => {
+    expect(enemyDisplayCount(0)).toBe(0);
+    expect(enemyDisplayCount(1)).toBe(1);
+    expect(enemyDisplayCount(5)).toBe(5);
+    expect(enemyDisplayCount(16)).toBe(16);
+    expect(enemyDisplayCount(17)).toBe(16);
+    expect(enemyDisplayCount(220)).toBe(16);
   });
 });

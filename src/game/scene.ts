@@ -144,10 +144,10 @@ export class GameScene {
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const jx = (Math.random() - 0.5) * this.shake * 0.22;
     const jy = (Math.random() - 0.5) * this.shake * 0.14;
-    const pull = Math.min(7.4, Math.log2(Math.max(1, armyCount)) * 0.82);
-    const targetX = x * 0.32;
-    const targetY = 7.3 + pull * 0.42;
-    const targetZ = z - 11.2 - pull * 1.05;
+    const pull = Math.min(8.6, Math.log2(Math.max(1, armyCount)) * 0.9);
+    const targetX = x * 0.3;
+    const targetY = 7.4 + pull * 0.4;
+    const targetZ = z - 11.6 - pull * 1.2;
     const k = 1 - Math.exp(-dt * 5.2);
     this.camX += (targetX - this.camX) * k;
     this.camY += (targetY - this.camY) * k;

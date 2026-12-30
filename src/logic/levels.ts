@@ -246,7 +246,7 @@ export const LEVELS: LevelDef[] = [
       shootable(18, [-15, -5, 10, 35, 70], 6),
       { kind: 'crowd', z: 38, x: -1.5, count: 18 },
       { kind: 'ranged', z: 54, x: 1.8, count: 5, damage: 3 },
-      pair(72, add(50), mul(3)),
+      pair(72, add(36), mul(3)),
       { kind: 'obstacle', z: 88, x: -2, width: 2.1, damage: 10 },
       { kind: 'obstacle', z: 88, x: 2, width: 2.1, damage: 10 },
       pair(106, weapon('spread'), mul(2)),
@@ -303,7 +303,7 @@ export const LEVELS: LevelDef[] = [
       pair(16, mul(2), add(24)),
       shootable(36, [-18, -4, 12, 48, 90], 6),
       { kind: 'ranged', z: 56, x: 0, count: 7, damage: 4 },
-      pair(74, add(60), mul(3)),
+      pair(74, add(40), mul(3)),
       { kind: 'crate', z: 94, x: -2.1, hp: 110, reward: { type: 'atk', value: 0.8 } },
       { kind: 'crowd', z: 112, x: 1.4, count: 210 },
       { kind: 'obstacle', z: 128, x: 0, width: 2.6, damage: 16 },
@@ -331,7 +331,7 @@ export const LEVELS: LevelDef[] = [
             width: 2.3,
             events: [
               { kind: 'ranged', z: 68, x: 0, count: 8, damage: 4 },
-              single(88, add(80), 0, LANE_GATE_WIDTH),
+              single(88, add(40), 0, LANE_GATE_WIDTH),
             ],
           },
           {

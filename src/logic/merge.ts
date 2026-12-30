@@ -76,6 +76,15 @@ export function visualComposition(power: number, capPerTier?: number): VisualUni
   return units;
 }
 
+/** Enemy badges show the true count. Small crowds render one body per enemy. */
+export const ENEMY_DISPLAY_CAP = 16;
+
+export function enemyDisplayCount(count: number, cap = ENEMY_DISPLAY_CAP): number {
+  const n = Math.max(0, Math.floor(count));
+  if (n <= cap) return n;
+  return cap;
+}
+
 export function tierLabel(tier: TierId): string {
   switch (tier) {
     case 'heavy':

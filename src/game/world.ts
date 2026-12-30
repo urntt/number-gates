@@ -5,7 +5,7 @@ import { applyArmyDamage, bossStrikeDamage, resolveBossHit, shotDamage, volleySi
 import { ENDLESS_LOOKAHEAD, generateEndlessSegment } from '../logic/endless.ts';
 import { applyGate, resolvedGate } from '../logic/gates.ts';
 import { layoutCrowd } from '../logic/formation.ts';
-import { visualComposition } from '../logic/merge.ts';
+import { enemyDisplayCount, visualComposition } from '../logic/merge.ts';
 import { chooseGateIndex } from '../logic/pick.ts';
 import { applySteer, sweptOverlap } from '../logic/steer.ts';
 import type { ArmyStats, GateDef, LevelDef, Reward, TierId, WeaponId, WorldEvent } from '../logic/types.ts';
@@ -23,7 +23,7 @@ import {
   MAX_SOLDIERS,
   ROAD_HALF,
 } from './config.ts';
-import { createLabel, paintBadge, paintGate, type LabelTexture } from './labels.ts';
+import { createLabel, gateFrameColor, paintBadge, paintGate, type LabelTexture } from './labels.ts';
 import { ParticleSystem } from './particles.ts';
 import type { GameScene } from './scene.ts';
 
@@ -67,7 +67,7 @@ interface LiveGate {
   hits: number;
   used: boolean;
   mesh: THREE.Group;
-  panel: THREE.MeshStandardMaterial;
+  panel: THREE.MeshBasicMaterial;
   label: LabelTexture;
 }
 
@@ -365,12 +365,15 @@ export class World {
 
   private gateScore(gate: LiveGate): number {
     const preview = applyGate(this.army, gate.gate, gate.hits);
-    const live = gate.gate.shootable ? gate.gate : gate.gate;
-    if (this.strategy === 'add' && (live.op === 'add' || live.op === 'atk' || live.op === 'rate' || live.op === 'weapon')) {
-      return 1000 + preview.count;
+    const live = resolvedGate(gate.gate, gate.hits);
+    const addLike = live.op === 'add' || live.op === 'atk' || live.op === 'rate' || live.op === 'weapon';
+    if (this.strategy === 'add') return (addLike ? 100000 : 0) + preview.count;
+    if (this.strategy === 'mul') return (live.op === 'mul' ? 100000 : 0) + preview.count;
+    const bossSoon = this.bosses.some((boss) => !boss.dead && boss.z >= this.z && boss.z - this.z < 48);
+    if (bossSoon && (live.op === 'atk' || live.op === 'rate' || live.op === 'weapon')) {
+      return 80000 + preview.damage * 100 + preview.count;
     }
-    if (this.strategy === 'mul' && live.op === 'mul') return 1000 + preview.count;
-    return preview.count * 10 + preview.damage + preview.fireRate;
+    return preview.count * 10 + preview.damage * 140 + preview.fireRate * 30;
   }
 
   private pickLane(fork: LiveFork): { x: number; width: number } | undefined {
@@ -379,10 +382,38 @@ export class World {
     if (cached !== undefined) return fork.lanes[cached];
     let index = 0;
     if (this.strategy === 'random') index = Math.floor(this.nextRand() * fork.lanes.length);
-    else if (this.strategy === 'mul') index = Math.min(1, fork.lanes.length - 1);
+    else if (this.strategy === 'mul') index = this.mulLaneIndex(fork);
+    else if (this.strategy === 'add') index = this.addLaneIndex(fork);
     else if (this.strategy === 'optimal') index = this.bestLaneIndex(fork);
     this.laneChoice.set(fork.z, index);
     return fork.lanes[index];
+  }
+
+  private laneGates(fork: LiveFork, lane: { x: number; width: number }): LiveGate[] {
+    return this.gates.filter((gate) => !gate.used && gate.z >= fork.z && gate.z <= fork.z + fork.length && Math.abs(gate.x - lane.x) < lane.width + 0.2);
+  }
+
+  private addLaneIndex(fork: LiveFork): number {
+    let best = 0;
+    let bestScore = -Infinity;
+    fork.lanes.forEach((lane, index) => {
+      const gates = this.laneGates(fork, lane);
+      const addish = gates.some((gate) => {
+        const live = resolvedGate(gate.gate, gate.hits);
+        return live.op === 'add' || live.op === 'atk' || live.op === 'rate' || live.op === 'weapon';
+      });
+      const score = (addish ? 1000 : 0) - index * 0.01;
+      if (score > bestScore) {
+        bestScore = score;
+        best = index;
+      }
+    });
+    return best;
+  }
+
+  private mulLaneIndex(fork: LiveFork): number {
+    const found = fork.lanes.findIndex((lane) => this.laneGates(fork, lane).some((gate) => resolvedGate(gate.gate, gate.hits).op === 'mul'));
+    return found >= 0 ? found : Math.min(1, fork.lanes.length - 1);
   }
 
   private bestLaneIndex(fork: LiveFork): number {
@@ -518,44 +549,39 @@ export class World {
   private spawnGate(row: number, z: number, x: number, width: number, gate: GateDef): void {
     const label = createLabel();
     paintGate(label, gate, 0);
-    const panel = new THREE.MeshStandardMaterial({
+    const panel = new THREE.MeshBasicMaterial({
       map: label.texture,
       transparent: true,
       depthWrite: false,
-      opacity: 0.78,
-      roughness: 0.28,
-      metalness: 0.04,
-      emissive: '#ffffff',
-      emissiveMap: label.texture,
-      emissiveIntensity: 0.22,
+      opacity: 1,
       side: THREE.DoubleSide,
     });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.7, 0.82), panel);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.64, 0.78), panel);
     const group = new THREE.Group();
-    mesh.position.set(0, 3.72, 0);
+    mesh.position.set(0, 4.42, 0);
     mesh.rotation.y = Math.PI;
     group.add(mesh);
+    const frame = gateFrameColor(gate);
     const frameMat = new THREE.MeshStandardMaterial({
-      color: gate.golden ? '#f5c542' : '#f8fafc',
-      roughness: 0.28,
-      metalness: 0.35,
-      emissive: gate.golden ? '#f59e0b' : '#dbeafe',
-      emissiveIntensity: 0.12,
-      transparent: true,
-      opacity: 0.92,
+      color: frame.color,
+      roughness: 0.32,
+      metalness: 0.28,
+      emissive: frame.glow,
+      emissiveIntensity: 0.42,
     });
     for (const side of [-1, 1]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 4.15, 10), frameMat);
-      post.position.set(side * (width / 2), 2.08, 0);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 4.7, 0.22), frameMat);
+      post.position.set(side * (width / 2), 2.35, 0);
       post.castShadow = true;
-      group.add(post);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.36), frameMat);
+      cap.position.set(side * (width / 2), 4.78, 0);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.38), frameMat);
+      base.position.set(side * (width / 2), 0.08, 0);
+      group.add(post, cap, base);
     }
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, 0.12, 0.12), frameMat);
-    beam.position.set(0, 4.18, 0);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(width + 0.28, 0.16, 0.2), frameMat);
+    beam.position.set(0, 4.92, 0);
     group.add(beam);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(width + 0.1, 0.1, 0.18), frameMat);
-    foot.position.set(0, 0.08, 0);
-    group.add(foot);
     group.position.set(x, 0, z);
     this.root.add(group);
     this.gates.push({ id: nextId++, row, z, x, width, gate, hits: 0, used: false, mesh: group, panel, label });
@@ -652,8 +678,9 @@ export class World {
 
   private spawnBoss(z: number, hp: number, name: string): void {
     const group = new THREE.Group();
-    const stone = new THREE.MeshStandardMaterial({ color: '#c2410c', roughness: 0.48 });
-    const darkStone = new THREE.MeshStandardMaterial({ color: '#9a3412', roughness: 0.5 });
+    const stone = new THREE.MeshStandardMaterial({ color: '#b4533a', roughness: 0.62 });
+    const darkStone = new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.7 });
+    const paleStone = new THREE.MeshStandardMaterial({ color: '#d6a07a', roughness: 0.58 });
     const keep = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.3, 2.8), stone);
     const base = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.42, 3.2), darkStone);
     base.position.y = 0.21;
@@ -690,9 +717,17 @@ export class World {
     const trim = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.16, 2.95), darkStone);
     trim.position.y = 3.12;
     for (let i = -2; i <= 2; i += 1) {
-      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), stone);
+      const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.38), i % 2 === 0 ? paleStone : stone);
       merlon.position.set(i * 0.72, 3.25, 1.1);
       group.add(merlon);
+    }
+    for (let row = 0; row < 3; row += 1) {
+      for (let col = -2; col <= 2; col += 1) {
+        if ((row + col) % 2 === 0) continue;
+        const brick = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.28, 0.08), paleStone);
+        brick.position.set(col * 0.78, 0.7 + row * 0.7, 1.42);
+        group.add(brick);
+      }
     }
     const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6), new THREE.MeshStandardMaterial({ color: '#e2e8f0' }));
     flagPole.position.set(0, 4.85, 0);
@@ -736,7 +771,7 @@ export class World {
     const shots = volleySize(this.army.count) * weaponShotCount(this.army.weapon);
     const dmg = shotDamage(this.army);
     this.sfx.push('shoot');
-    this.particles.burst(this.x, 0.85, this.z + 0.7, '#ffe08a', Math.min(14, Math.max(6, this.particleBudget / 12)), 2.2);
+    this.particles.burst(this.x, 0.95, this.z + 0.85, '#fde68a', Math.min(8, Math.max(3, this.particleBudget / 28)), 2.4);
     for (let i = 0; i < shots; i += 1) {
       if (this.bullets.filter((b) => !b.enemy).length >= MAX_BULLETS) break;
       const spread = this.army.weapon === 'spread' ? (i - (shots - 1) / 2) * 0.28 : (i - (shots - 1) / 2) * 0.08;
@@ -944,14 +979,8 @@ export class World {
     for (const gate of this.gates) {
       if (gate.used) continue;
       const dist = gate.z - this.z;
-      const fade = dist < 3.2 ? Math.max(0.16, dist / 3.2) : 1;
-      gate.panel.opacity = 0.78 * fade;
-      gate.mesh.traverse((child) => {
-        if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial && child.material !== gate.panel) {
-          child.material.opacity = Math.max(0.18, fade);
-        }
-      });
-      gate.mesh.visible = dist > 0.15;
+      gate.panel.opacity = 1;
+      gate.mesh.visible = dist > 0.2;
     }
   }
 
@@ -1026,8 +1055,9 @@ export class World {
       if (tick.armyLost > 0 || tick.enemiesLost > 0) {
         this.clashPulse = 1;
         if (tick.armyLost > 0) this.float(this.x, 2.1, this.z + 0.8, `-${tick.armyLost}`, '#ff8a8a');
-        this.particles.burst((this.x + foe.x) / 2, 0.9, this.z + 1.05, '#fda4af', 10, 2.6);
-        this.particles.burst(foe.x, 0.7, foe.z, '#fecdd3', 6, 2.2);
+        const burst = Math.min(26, 6 + Math.round(Math.sqrt(this.army.count + foe.count) * 1.6));
+        this.particles.burst((this.x + foe.x) / 2, 0.85, this.z + 1.05, '#fb7185', burst, 2.8);
+        this.particles.burst(foe.x, 0.7, foe.z, '#fecdd3', Math.max(4, Math.round(burst * 0.6)), 2.4);
         this.view.addShake(0.1);
       }
       if (foe.count <= 0) {
@@ -1165,7 +1195,7 @@ export class World {
     let ranged = 0;
     for (const foe of this.foes) {
       if (foe.count <= 0) continue;
-      const shown = Math.min(24, Math.max(5, Math.ceil(Math.sqrt(foe.count) * 2.5)));
+      const shown = enemyDisplayCount(foe.count);
       const scale = foe.clashing ? 1.38 : foe.ranged ? 1.28 : 1.32;
       const tier: TierId = foe.ranged ? 'heavy' : 'basic';
       const slots = layoutCrowd(

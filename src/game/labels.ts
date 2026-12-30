@@ -94,18 +94,26 @@ export function paintLabel(
 
 export function gatePalette(gate: GateDef, hits = 0): { bg: string; fg: string; accent: string } {
   if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) {
-    return { bg: 'rgba(245, 190, 55, 0.78)', fg: '#3a2500', accent: '#fff6d0' };
+    return { bg: 'rgba(245, 190, 55, 0.94)', fg: '#3a2500', accent: '#fff6d0' };
   }
   if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') {
-    return { bg: 'rgba(109, 62, 216, 0.76)', fg: '#ffffff', accent: '#efe7ff' };
+    return { bg: 'rgba(109, 62, 216, 0.94)', fg: '#ffffff', accent: '#efe7ff' };
   }
   if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') {
-    return { bg: 'rgba(220, 48, 68, 0.76)', fg: '#ffffff', accent: '#ffd6dc' };
+    return { bg: 'rgba(220, 48, 68, 0.94)', fg: '#ffffff', accent: '#ffd6dc' };
   }
   if (gate.op === 'mul') {
-    return { bg: 'rgba(37, 99, 235, 0.76)', fg: '#ffffff', accent: '#dbeafe' };
+    return { bg: 'rgba(37, 99, 235, 0.94)', fg: '#ffffff', accent: '#dbeafe' };
   }
-  return { bg: 'rgba(16, 150, 86, 0.76)', fg: '#ffffff', accent: '#d9ffe9' };
+  return { bg: 'rgba(16, 150, 86, 0.94)', fg: '#ffffff', accent: '#d9ffe9' };
+}
+
+export function gateFrameColor(gate: GateDef, hits = 0): { color: string; glow: string } {
+  if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) return { color: '#f5c542', glow: '#f59e0b' };
+  if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') return { color: '#c4b5fd', glow: '#7c3aed' };
+  if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') return { color: '#fb7185', glow: '#e11d48' };
+  if (gate.op === 'mul') return { color: '#93c5fd', glow: '#2563eb' };
+  return { color: '#86efac', glow: '#16a34a' };
 }
 
 export function paintGate(label: LabelTexture, gate: GateDef, hits: number): void {
