@@ -207,12 +207,11 @@ export class GameUI {
       <div class="hud">
         <div class="hud-top">
           <div class="chip"><span>兵力</span><b id="hud-count">1</b></div>
-          <div class="chip"><span>伤害</span><b id="hud-dmg">1.0</b></div>
+          <div class="chip"><span id="hud-dmg-label">伤害 1.0</span><b id="hud-power-label">火力 32</b></div>
           <div class="chip"><span>射速</span><b id="hud-rate">3.2</b></div>
           <div class="chip"><span>武器</span><b id="hud-wep">步枪</b></div>
           <button class="hud-btn" data-act="pause" aria-label="暂停">❚❚</button>
         </div>
-        <div class="hud-power" id="hud-power">火力 32</div>
         <div class="boss-wrap hidden" id="boss-wrap">
           <div class="boss-name" id="boss-name">城堡</div>
           <div class="progress boss"><span id="boss-bar"></span></div>
@@ -253,10 +252,10 @@ export class GameUI {
 
   updateHud(snap: WorldSnapshot): void {
     setText('hud-count', formatCount(snap.army.count));
-    setText('hud-dmg', snap.army.damage.toFixed(1));
+    setText('hud-dmg-label', `伤害 ${snap.army.damage.toFixed(1)}`);
     setText('hud-rate', snap.army.fireRate.toFixed(1));
     setText('hud-wep', weaponLabel(snap.army.weapon));
-    setText('hud-power', `火力 ${formatPower(armyDps(snap.army))}`);
+    setText('hud-power-label', `火力 ${formatPower(armyDps(snap.army))}`);
     fitHudText();
     const bar = document.getElementById('hud-bar');
     if (bar) {
@@ -377,13 +376,23 @@ function formatPower(dps: number): string {
 }
 
 function fitHudText(): void {
-  for (const id of ['hud-count', 'hud-dmg', 'hud-rate', 'hud-wep', 'hud-power']) {
+  for (const id of ['hud-count', 'hud-rate', 'hud-wep']) {
     const el = document.getElementById(id);
     if (!el) continue;
     el.style.fontSize = '';
     let size = Number.parseFloat(getComputedStyle(el).fontSize) || 16;
-    while (el.scrollWidth > el.clientWidth + 1 && size > 10) {
+    while (el.scrollWidth > el.clientWidth && size > 10) {
       size -= 1;
+      el.style.fontSize = `${size}px`;
+    }
+  }
+  for (const id of ['hud-dmg-label', 'hud-power-label']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.style.fontSize = '';
+    let size = Number.parseFloat(getComputedStyle(el).fontSize) || 11;
+    while (el.scrollWidth > el.clientWidth && size > 10) {
+      size -= 0.5;
       el.style.fontSize = `${size}px`;
     }
   }

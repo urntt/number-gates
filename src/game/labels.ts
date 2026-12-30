@@ -37,7 +37,7 @@ export function paintBadge(
   roundRect(ctx, 28, 64, w - 56, h - 128, 56);
   ctx.stroke();
   ctx.fillStyle = opts.fg;
-  ctx.font = `bold ${text.length > 3 ? 92 : 120}px sans-serif`;
+  ctx.font = `bold ${text.length > 3 ? 92 : 120}px "Noto Sans SC", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 8;
@@ -71,7 +71,7 @@ export function paintLabel(
   ctx.fill();
   ctx.fillStyle = opts.fg;
   const size = text.length > 5 ? 118 : text.length > 3 ? 156 : 196;
-  ctx.font = `bold ${size}px sans-serif`;
+  ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 16;
@@ -79,7 +79,7 @@ export function paintLabel(
   ctx.strokeText(text, w / 2, opts.sub ? h * 0.42 : h * 0.5);
   ctx.fillText(text, w / 2, opts.sub ? h * 0.42 : h * 0.5);
   if (opts.sub) {
-    ctx.font = 'bold 48px sans-serif';
+    ctx.font = 'bold 48px "Noto Sans SC", sans-serif';
     ctx.lineWidth = 8;
     ctx.strokeText(opts.sub, w / 2, h * 0.68);
     ctx.fillText(opts.sub, w / 2, h * 0.68);

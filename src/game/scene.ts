@@ -153,8 +153,16 @@ export class GameScene {
       12,
     );
     this.pools = new THREE.InstancedMesh(
-      new THREE.CircleGeometry(1.7, 16),
-      new THREE.MeshBasicMaterial({ color: '#ffe7b0', transparent: true, opacity: 0, depthWrite: false }),
+      new THREE.CircleGeometry(1.15, 20),
+      new THREE.MeshBasicMaterial({
+        map: makePoolTexture(),
+        color: '#ffd089',
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false,
+      }),
       12,
     );
     this.fences = new THREE.InstancedMesh(
@@ -210,14 +218,17 @@ export class GameScene {
     this.bushes.geometry = theme === 'snow' ? makeSnowBushGeometry() : makeBushGeometry();
     (this.hills.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#c4a46a' : theme === 'snow' ? '#e8eef5' : theme === 'night' ? '#1e1b2e' : '#6f8f78');
     (this.mountains.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#d6b27a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#12101c' : '#7f93a8');
-    (this.sky.material as THREE.MeshBasicMaterial).color.set(theme === 'desert' ? '#ffd7a1' : theme === 'snow' ? '#e8f2fb' : theme === 'night' ? '#1a2238' : '#ffffff');
+    (this.sky.material as THREE.MeshBasicMaterial).color.set(theme === 'desert' ? '#ffd7a1' : theme === 'snow' ? '#e8f2fb' : theme === 'night' ? '#141a2c' : '#ffffff');
+    const cloudMat = this.clouds.material as THREE.MeshBasicMaterial;
+    cloudMat.color.set(theme === 'desert' ? '#ffe4bc' : theme === 'snow' ? '#f4f8ff' : theme === 'night' ? '#4b5568' : '#fffaf0');
+    cloudMat.opacity = theme === 'night' ? 0.42 : 0.72;
     (this.props.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#a16207' : theme === 'snow' ? '#94a3b8' : theme === 'night' ? '#44403c' : '#78716c');
     (this.fences.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#a16207' : theme === 'snow' ? '#cbd5e1' : theme === 'night' ? '#57534e' : '#d6d3d1');
     (this.barrels.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#7f1d1d' : theme === 'desert' ? '#92400e' : '#b45309');
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.set(theme === 'night' ? '#0b1020' : theme === 'desert' ? '#f3d7a1' : theme === 'snow' ? '#e2eef8' : '#c5ddf2');
-      this.scene.fog.near = theme === 'night' ? 22 : 36;
-      this.scene.fog.far = theme === 'night' ? 110 : 150;
+      this.scene.fog.near = theme === 'night' ? 28 : 36;
+      this.scene.fog.far = theme === 'night' ? 132 : 150;
     }
     if (this.night) {
       this.hemi.color.set('#9db4ff');
@@ -228,8 +239,8 @@ export class GameScene {
       this.fill.intensity = 0.08;
       this.renderer.toneMappingExposure = 0.92;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4;
-      (this.pools.material as THREE.MeshBasicMaterial).opacity = 0.34;
-      (this.signs.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.7;
+      (this.pools.material as THREE.MeshBasicMaterial).opacity = 0.85;
+      (this.signs.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.1;
     } else {
       this.hemi.color.set('#fff7e8');
       this.hemi.groundColor.set(theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : '#6aa35a');
@@ -449,8 +460,8 @@ export class GameScene {
       this.dummy.updateMatrix();
       this.lamps.setMatrixAt(i, this.dummy.matrix);
       this.dummy.rotation.set(-Math.PI / 2, 0, 0);
-      this.dummy.position.set(side * 3.4, 0.05, zz);
-      this.dummy.scale.setScalar(this.night ? 1 : 0);
+      this.dummy.position.set(side * 4.15, 0.04, zz);
+      this.dummy.scale.setScalar(this.night ? 0.62 : 0);
       this.dummy.updateMatrix();
       this.pools.setMatrixAt(i, this.dummy.matrix);
     }
@@ -474,7 +485,7 @@ export class GameScene {
 
     this.bridges.children.forEach((bridge, i) => {
       const span = 78;
-      const zz = z + 36 + i * span - ((z * 0.15) % span);
+      const zz = z + 64 + i * span - ((z * 0.15) % span);
       bridge.position.set(0, 0, zz);
       bridge.visible = true;
     });
@@ -583,23 +594,49 @@ function makeLampGeometry(): THREE.BufferGeometry {
   return mergeParts([pole, arm, bulb]);
 }
 
+function makePoolTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  const glow = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  glow.addColorStop(0, 'rgba(255, 226, 160, 0.95)');
+  glow.addColorStop(0.32, 'rgba(255, 176, 72, 0.42)');
+  glow.addColorStop(1, 'rgba(255, 140, 40, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeBridge(): THREE.Group {
   const group = new THREE.Group();
   const stone = new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.78 });
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.38, 2.4), stone);
-  deck.position.y = 4.15;
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.16, 0.16), stone);
-  rail.position.set(0, 4.5, 1.05);
+  const deckY = 9.15;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.28, 1.8), stone);
+  deck.position.y = deckY;
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.12, 0.12), stone);
+  rail.position.set(0, deckY + 0.34, 0.82);
   const railB = rail.clone();
-  railB.position.z = -1.05;
+  railB.position.z = -0.82;
+  const arch = new THREE.Mesh(
+    new THREE.TorusGeometry(5.2, 0.13, 8, 28, Math.PI),
+    new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.7 }),
+  );
+  arch.scale.set(1, 0.28, 1);
+  arch.position.set(0, deckY + 0.18, 0);
   for (const side of [-1, 1]) {
-    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.7, 4.1, 1.1), stone);
-    pier.position.set(side * 5.1, 2.05, 0);
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.48, deckY, 0.7), stone);
+    pier.position.set(side * 5.35, deckY / 2, 0);
     group.add(pier);
+    for (const z of [-0.98, 0.98]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.1), stone);
+      post.position.set(side * 5.2, deckY + 0.28, z);
+      group.add(post);
+    }
   }
-  const lip = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.22, 2.6), new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.7 }));
-  lip.position.y = 3.9;
-  group.add(deck, rail, railB, lip);
+  group.add(deck, rail, railB, arch);
   return group;
 }
 

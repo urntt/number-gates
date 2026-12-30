@@ -38,8 +38,10 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - The army formation must stay inside the road and above the bottom HUD in the portrait camera
 - A good late-campaign run should finish with damage around 5 to 7 times the starting value, and the HUD should show both damage and DPS
 - Gate signs must stay large and readable at least two gates ahead
-- Night levels use darker ambient light, moonlight, and street-lamp pools while keeping the army and gate numbers readable
-- HUD chips stay single-line at 360×640 and 430×932, including 15000 troops and two-digit damage
+- Night levels use darker ambient light, moonlight, and small warm street-lamp pools while keeping the army and gate numbers readable
+- HUD chips stay opaque and single-line at 360×640 and 430×932, including 15000 troops and two-digit damage
+- UI text uses the bundled Noto Sans SC subset so small Chinese labels keep their correct glyphs
+- Roadside bridges sit above gate signs, with rails and a shallow arch that do not cover the numbers
 - Endless generation must stay seedable: same seed + index => same segment
 - Keep endless multiply gates sparse, cap late expected army size, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts
 - Prefer data edits in level/endless tables over scattering magic numbers through the renderer

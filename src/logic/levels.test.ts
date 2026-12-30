@@ -55,8 +55,10 @@ describe('campaign levels', () => {
     expect(hp(10)).toBeGreaterThan(18000);
   });
 
-  it('gives level 2 a later attack gate after the add-or-multiply choice', () => {
+  it('gives level 2 an early attack choice and a later attack gate', () => {
     const rows = collectGateRows(getLevel(2)!.events);
+    const early = rows.find((row) => row.z < 50 && row.gates.some((gate) => gate.gate.op === 'atk') && row.gates.some((gate) => gate.gate.op === 'add'));
+    expect(early).toBeTruthy();
     const later = rows.filter((row) => row.z > 100 && row.gates.some((gate) => gate.gate.op === 'atk'));
     expect(later.length).toBeGreaterThan(0);
   });

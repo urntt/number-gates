@@ -226,6 +226,7 @@ export class World {
   private deaths: DyingUnit[] = [];
   private poseMats: THREE.Material[] = [];
   private particles: ParticleSystem;
+  private smoke: ParticleSystem;
   private dummy = new THREE.Object3D();
   private root = new THREE.Group();
   private view: GameScene;
@@ -256,21 +257,22 @@ export class World {
     this.enemyRanged = this.makeCrowdMesh(soldierGeometry('heavy', true), rangedMat, 80);
     this.enemyElite = this.makeCrowdMesh(soldierGeometry('heavy', true), enemyMat, 24);
     this.dying = this.makeCrowdMesh(soldierGeometry('basic', true), enemyMat, 36);
-    const tracer = new THREE.CylinderGeometry(0.16, 0.05, 1.35, 6);
+    const tracer = new THREE.CylinderGeometry(0.045, 0.016, 0.62, 6);
     tracer.rotateX(Math.PI / 2);
-    this.shotMat = new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.95, depthWrite: false });
+    this.shotMat = new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     this.playerShots = new THREE.InstancedMesh(tracer, this.shotMat, MAX_BULLETS);
-    const core = new THREE.SphereGeometry(0.22, 8, 6);
-    this.coreMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 1, depthWrite: false });
+    const core = new THREE.CapsuleGeometry(0.08, 0.22, 4, 8);
+    core.rotateX(Math.PI / 2);
+    this.coreMat = new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 1, depthWrite: false, fog: false });
     this.playerCores = new THREE.InstancedMesh(core, this.coreMat, MAX_BULLETS);
     this.beam = new THREE.Mesh(
       new THREE.BoxGeometry(0.55, 0.18, 1),
-      new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.92, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.92, depthWrite: false, fog: false }),
     );
     this.beam.visible = false;
     this.beamCore = new THREE.Mesh(
       new THREE.BoxGeometry(0.1, 0.1, 1),
-      new THREE.MeshBasicMaterial({ color: '#f0fdff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: '#f0fdff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     );
     this.beamCore.visible = false;
     this.playerShots.renderOrder = 3;
@@ -293,6 +295,7 @@ export class World {
     this.blobs.frustumCulled = false;
     this.blobs.rotation.x = 0;
     this.particles = new ParticleSystem(MAX_PARTICLES);
+    this.smoke = new ParticleSystem(90, true);
     this.root.add(
       this.soldierMeshes.basic,
       this.soldierMeshes.heavy,
@@ -309,6 +312,7 @@ export class World {
       this.enemyShots,
       this.blobs,
       this.particles.mesh,
+      this.smoke.mesh,
     );
 
     if (mode === 'campaign' && campaign) {
@@ -531,6 +535,7 @@ export class World {
     this.checkObstacles();
     this.checkCrowdClash(dt);
     this.particles.update(dt);
+    this.smoke.update(dt);
 
     if (this.mode === 'endless') this.ensureEndless();
     if (this.army.count <= 0) {
@@ -622,6 +627,7 @@ export class World {
       depthWrite: false,
       opacity: 1,
       side: THREE.DoubleSide,
+      fog: false,
     });
     const signW = gate.shootable ? Math.min(3.5, Math.max(2.2, width * 0.78)) : Math.min(3.7, Math.max(2.15, width * 0.86));
     const signH = gate.shootable ? 1.85 : 1.62;
@@ -636,7 +642,8 @@ export class World {
       roughness: 0.32,
       metalness: 0.28,
       emissive: frame.glow,
-      emissiveIntensity: this.view.night ? 1.15 : 0.55,
+      emissiveIntensity: this.view.night ? 1.7 : 0.55,
+      fog: false,
     });
     for (const side of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 7.15, 0.22), frameMat);
@@ -661,7 +668,7 @@ export class World {
     const standZ = nearGate ? Math.max(z, nearGate.z + 4.6) : z;
     const tag = createLabel(256, 256);
     paintBadge(tag, String(count), { bg: ranged ? '#5b21b6' : '#9f1239', fg: '#ffffff', accent: '#ffe4e6' });
-    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false }));
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
     label.scale.set(1.05, 1.05, 1);
     label.position.set(x, 2.28, standZ);
     label.renderOrder = 3;
@@ -701,7 +708,7 @@ export class World {
     lid.position.y = 1.28;
     const tag = createLabel(256, 256);
     paintBadge(tag, String(hp), { bg: '#7c2d12', fg: '#fff7ed', accent: '#fde68a' });
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
     sprite.scale.set(1.05, 1.05, 1);
     sprite.position.set(0, 2.15, 0);
     sprite.renderOrder = 3;
@@ -739,7 +746,7 @@ export class World {
     mesh.castShadow = true;
     const tag = createLabel(256, 256);
     paintBadge(tag, String(hp), { bg: '#854d0e', fg: '#fffbeb', accent: '#fde68a' });
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, fog: false }));
     sprite.scale.set(1.15, 1.15, 1);
     sprite.position.set(0, 1.5, 0);
     mesh.add(sprite);
@@ -751,9 +758,10 @@ export class World {
     const style = bossStyle(name);
     const group = new THREE.Group();
     const palette = BOSS_STONE[style % BOSS_STONE.length]!;
-    const stone = new THREE.MeshStandardMaterial({ color: palette.stone, roughness: 0.58, emissive: palette.stone, emissiveIntensity: 0.1 });
-    const darkStone = new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, emissive: palette.pale, emissiveIntensity: 0.08 });
-    const paleStone = new THREE.MeshStandardMaterial({ color: palette.pale, roughness: 0.48, emissive: palette.pale, emissiveIntensity: 0.08 });
+    const night = this.view.night;
+    const stone = new THREE.MeshStandardMaterial({ color: palette.stone, roughness: 0.58, emissive: palette.stone, emissiveIntensity: night ? 0.48 : 0.1, fog: !night });
+    const darkStone = new THREE.MeshStandardMaterial({ color: palette.dark, roughness: 0.55, emissive: palette.pale, emissiveIntensity: night ? 0.36 : 0.08, fog: !night });
+    const paleStone = new THREE.MeshStandardMaterial({ color: palette.pale, roughness: 0.48, emissive: palette.pale, emissiveIntensity: night ? 0.62 : 0.08, fog: !night });
     const wall = new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.7, 1.7), stone);
     wall.position.set(0, 1.35, 0.15);
     wall.castShadow = true;
@@ -777,7 +785,7 @@ export class World {
     archFill.rotation.y = Math.PI;
     const arch = new THREE.Mesh(
       new THREE.TorusGeometry(1.08, 0.16, 8, 20, Math.PI),
-      new THREE.MeshBasicMaterial({ color: '#fde68a' }),
+      new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false }),
     );
     arch.position.set(0, 1.92, -1.86);
     arch.rotation.y = Math.PI;
@@ -789,24 +797,28 @@ export class World {
     smoke.visible = false;
     smoke.position.set(0.4, 3.4, -0.4);
     group.add(smoke);
-    const crackMat = new THREE.MeshBasicMaterial({ color: '#1c1917' });
-    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.15, 0.12), crackMat);
-    crackA.position.set(-1.55, 1.45, -1.72);
-    crackA.rotation.z = 0.42;
+    const crackMat = new THREE.MeshBasicMaterial({ color: '#fb923c', fog: false });
+    const crackEdge = new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false });
+    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.85, 0.16), crackMat);
+    crackA.position.set(-1.45, 2.35, -1.9);
+    crackA.rotation.z = 0.38;
     crackA.name = 'crack-a';
     crackA.visible = false;
+    const crackAGlow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.7, 0.1), crackEdge);
+    crackAGlow.position.set(0, 0, -0.05);
+    crackA.add(crackAGlow);
     const crackB = crackA.clone();
-    crackB.position.set(1.7, 1.2, -1.72);
-    crackB.rotation.z = -0.38;
+    crackB.position.set(1.5, 2.28, -1.9);
+    crackB.rotation.z = -0.34;
     crackB.name = 'crack-b';
     crackB.visible = false;
-    const hole = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.15, 0.22), new THREE.MeshBasicMaterial({ color: '#0c0a09' }));
-    hole.position.set(-1.7, 1.7, -1.7);
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.25, 0.24), new THREE.MeshBasicMaterial({ color: '#1c1008', fog: false }));
+    hole.position.set(-1.7, 1.7, -1.78);
     hole.name = 'hole';
     hole.visible = false;
     const fire = new THREE.Mesh(
       new THREE.SphereGeometry(0.42, 8, 6),
-      new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.85 }),
+      new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.92, fog: false }),
     );
     fire.name = 'fire';
     fire.visible = false;
@@ -818,7 +830,7 @@ export class World {
     towerL.castShadow = true;
     const towerR = towerL.clone();
     towerR.position.x = 3.05;
-    const capMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.34, emissive: palette.banner, emissiveIntensity: 0.2 });
+    const capMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.34, emissive: palette.banner, emissiveIntensity: night ? 0.85 : 0.2 });
     const capL = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.25, 8), capMat);
     capL.position.set(-3.05, towerH + 0.62, 0.35);
     const capR = capL.clone();
@@ -830,7 +842,7 @@ export class World {
       cannon.name = 'cannon';
       group.add(cannon);
     }
-    const bannerMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.42, emissive: palette.banner, emissiveIntensity: 0.28 });
+    const bannerMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.42, emissive: palette.banner, emissiveIntensity: night ? 1.05 : 0.28 });
     const poleMat = new THREE.MeshStandardMaterial({ color: '#e7e5e4' });
     for (const side of [-1, 1]) {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.7, 6), poleMat);
@@ -865,7 +877,7 @@ export class World {
     group.scale.setScalar(1.28);
     const tag = createLabel(512, 256);
     paintBadge(tag, name, { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false }));
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
     sprite.scale.set(2.2, 0.7, 1);
     sprite.position.set(0, 5.55, 0);
     sprite.renderOrder = 2;
@@ -894,13 +906,21 @@ export class World {
     this.sfx.push('shoot');
     this.recoil = 1;
     this.particles.burst(this.x, 0.95, this.z + 0.85, '#fde68a', Math.min(8, Math.max(3, this.particleBudget / 28)), 2.4);
+    let shotCap = this.z + 16;
+    for (const foe of this.foes) {
+      if (foe.count > 0 && foe.z > this.z + 0.9) shotCap = Math.min(shotCap, foe.z - 0.35);
+    }
+    for (const boss of this.bosses) {
+      if (!boss.dead && boss.z > this.z + 0.9) shotCap = Math.min(shotCap, boss.z - 0.45);
+    }
     for (let i = 0; i < shots; i += 1) {
       if (this.bullets.filter((b) => !b.enemy).length >= MAX_BULLETS) break;
       const spread = this.army.weapon === 'spread' || this.army.weapon === 'mg' ? (i - (shots - 1) / 2) * 0.22 : (i - (shots - 1) / 2) * 0.08;
+      const shotZ = Math.max(this.z + 0.7, Math.min(this.z + 0.85 + i * 0.58, shotCap));
       this.bullets.push({
         x: this.x + spread,
-        z: this.z + 0.8,
-        prevZ: this.z + 0.8,
+        z: shotZ,
+        prevZ: shotZ,
         vx: this.army.weapon === 'spread' ? spread * 1.4 : 0,
         damage: dmg,
         enemy: false,
@@ -916,6 +936,9 @@ export class World {
       bullet.prevZ = bullet.z;
       bullet.z += (bullet.enemy ? -ENEMY_BULLET_SPEED : BULLET_SPEED) * dt;
       bullet.x += bullet.vx * dt;
+      if (bullet.blast && !bullet.enemy) {
+        this.smoke.puff(bullet.x, 1.15, bullet.z - 0.55, '#f5f5f4', 2, 1.1);
+      }
     }
 
     for (const bullet of this.bullets) {
@@ -1005,8 +1028,9 @@ export class World {
           this.particles.burst(foe.x, 0.8, foe.z, '#fecdd3', 12, 2.4);
         }
         if (bullet.blast) {
-          this.particles.burst(bullet.x, 1.1, foe.z, '#fb923c', 14, 3.2);
-          this.particles.burst(bullet.x, 1.4, foe.z, '#fff7ed', 6, 2.2);
+          this.particles.burst(bullet.x, 1.1, foe.z, '#fb923c', 18, 3.6);
+          this.particles.burst(bullet.x, 1.4, foe.z, '#fff7ed', 8, 2.4);
+          this.smoke.puff(bullet.x, 1.2, foe.z, '#a8a29e', 6, 1.4);
           this.sfx.push('explode');
           this.view.addShake(0.08);
           for (const other of this.foes) {
@@ -1032,8 +1056,11 @@ export class World {
         bullet.hitIds.add(boss.mesh.id);
         bullet.pierce -= 1;
         paintBadge(boss.tag, boss.name, { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
-        this.particles.burst(bullet.x, 1.6, boss.z, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 12 : 4, bullet.blast ? 2.8 : 1.6);
-        if (bullet.blast) this.sfx.push('explode');
+        this.particles.burst(bullet.x, 1.6, boss.z, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 16 : 4, bullet.blast ? 3.2 : 1.6);
+        if (bullet.blast) {
+          this.smoke.puff(bullet.x, 1.5, boss.z, '#a8a29e', 5, 1.3);
+          this.sfx.push('explode');
+        }
         if (boss.hp <= 0) {
           boss.dead = true;
           boss.collapse = 1.7;
@@ -1502,17 +1529,16 @@ export class World {
       if (pi >= MAX_BULLETS) continue;
       if (this.army.weapon === 'pierce') continue;
       const rocket = this.army.weapon === 'blast';
-      const fat = rocket ? 2.1 : this.army.weapon === 'mg' ? 1.05 : this.army.weapon === 'spread' ? 1.15 : 1.2;
-      const trail = rocket ? 1.35 : 1;
+      const fat = rocket ? 2.2 : this.army.weapon === 'mg' ? 1.2 : this.army.weapon === 'spread' ? 1.25 : 1.15;
+      const trail = rocket ? 1.45 : this.army.weapon === 'mg' ? 0.9 : 0.85;
       this.dummy.scale.set(fat, fat, trail);
-      this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z - 0.42 - (pi % 4) * 0.28);
+      this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z - 0.28);
       this.dummy.updateMatrix();
       this.playerShots.setMatrixAt(pi, this.dummy.matrix);
-      this.dummy.scale.setScalar(rocket ? 1.35 : 1.15);
-      this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z - (pi % 4) * 0.28);
+      this.dummy.scale.setScalar(rocket ? 1.7 : this.army.weapon === 'mg' ? 1.05 : 1);
+      this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z);
       this.dummy.updateMatrix();
       this.playerCores.setMatrixAt(pi, this.dummy.matrix);
-      if (rocket && Math.random() < 0.45) this.particles.burst(bullet.x, 0.9, bullet.z - 0.4, '#a8a29e', 1, 0.6);
       pi += 1;
     }
     this.hideRest(this.playerShots, pi);
