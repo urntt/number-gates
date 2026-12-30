@@ -49,9 +49,9 @@ describe('crowd formation', () => {
 
 describe('army formation', () => {
   it('puts heavies in front, giants at the back, and keeps bodies apart', () => {
-    const units = visualComposition(1234);
+    const units = visualComposition(1200);
     const members = units.map((unit) => ({ tier: unit.tier, scale: SCALE[unit.tier] }));
-    const slots = layoutArmy(members, 0, 10, { maxWidth: 5.2, depthDir: -1 });
+    const slots = layoutArmy(members, 0, 10, { maxWidth: 5.8, depthDir: -1 });
     expect(slots).toHaveLength(members.length);
     expect(slotsClearOfBodies(members, slots)).toBe(true);
 
@@ -61,7 +61,7 @@ describe('army formation', () => {
     expect(heavyZ.length).toBeGreaterThan(0);
     expect(giantZ.length).toBeGreaterThan(0);
     expect(Math.min(...heavyZ)).toBeGreaterThan(Math.max(...giantZ));
-    expect(Math.max(...mechX)).toBeLessThan(2.8);
-    for (const slot of slots) expect(Math.abs(slot.x)).toBeLessThan(3.2);
+    expect(Math.max(...mechX)).toBeLessThan(3.1);
+    for (const slot of slots) expect(Math.abs(slot.x)).toBeLessThan(3.4);
   });
 });

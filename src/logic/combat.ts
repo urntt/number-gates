@@ -29,6 +29,8 @@ export function weaponShotCount(weapon: WeaponId): number {
   switch (weapon) {
     case 'spread':
       return 3;
+    case 'mg':
+      return 2;
     case 'pierce':
       return 1;
     case 'blast':
@@ -38,14 +40,31 @@ export function weaponShotCount(weapon: WeaponId): number {
   }
 }
 
+export function weaponFireMultiplier(weapon: WeaponId): number {
+  switch (weapon) {
+    case 'spread':
+      return 1.05;
+    case 'mg':
+      return 1.55;
+    case 'pierce':
+      return 1.1;
+    case 'blast':
+      return 0.9;
+    default:
+      return 1;
+  }
+}
+
 export function weaponDamageMultiplier(weapon: WeaponId): number {
   switch (weapon) {
     case 'spread':
-      return 0.72;
+      return 1.05;
+    case 'mg':
+      return 1.2;
     case 'pierce':
-      return 1.15;
-    case 'blast':
       return 1.45;
+    case 'blast':
+      return 1.8;
     default:
       return 1;
   }
@@ -64,7 +83,7 @@ export function shotDamage(stats: ArmyStats): number {
 }
 
 export function armyDps(stats: ArmyStats): number {
-  return Math.max(0, stats.damage) * clampCount(stats.count) * Math.max(0, stats.fireRate) * weaponDamageMultiplier(stats.weapon);
+  return Math.max(0, stats.damage) * clampCount(stats.count) * Math.max(0, stats.fireRate) * weaponDamageMultiplier(stats.weapon) * weaponFireMultiplier(stats.weapon);
 }
 
 export function crateHitsToBreak(hp: number, stats: ArmyStats): number {

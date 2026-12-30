@@ -153,6 +153,7 @@ export class Game {
     this.levelId = id;
     this.mode = 'campaign';
     const start = startingArmy(this.save, level.startCount);
+    this.scene.setTheme(id);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'campaign', level, 1, this.save.selectedCharacter));
   }
 
@@ -160,6 +161,7 @@ export class Game {
     this.audio.unlock();
     this.mode = 'endless';
     const start = startingArmy(this.save, 8);
+    this.scene.setTheme(1);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, seed, this.save.selectedCharacter));
   }
 
@@ -256,7 +258,7 @@ export class Game {
   }
 
   private playCue(cue: string): void {
-    if (cue === 'shoot') this.audio.shoot();
+    if (cue === 'shoot') this.audio.shoot(this.world?.army.weapon ?? 'rifle');
     if (cue === 'hit') this.audio.hit();
     if (cue === 'gate') this.audio.gate();
     if (cue === 'coin') this.audio.coin();

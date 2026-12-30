@@ -51,7 +51,27 @@ export class GameAudio {
     this.tone(640, 0.05, 'triangle', 0.04);
   }
 
-  shoot(): void {
+  shoot(weapon = 'rifle'): void {
+    if (weapon === 'mg') {
+      this.tone(920, 0.02, 'square', 0.016);
+      this.tone(240, 0.03, 'sawtooth', 0.012);
+      return;
+    }
+    if (weapon === 'pierce') {
+      this.tone(1280, 0.05, 'sine', 0.02);
+      this.tone(640, 0.04, 'triangle', 0.012);
+      return;
+    }
+    if (weapon === 'blast') {
+      this.tone(140, 0.08, 'sawtooth', 0.03);
+      this.tone(70, 0.1, 'square', 0.02);
+      return;
+    }
+    if (weapon === 'spread') {
+      this.tone(680, 0.03, 'square', 0.018);
+      this.tone(860, 0.03, 'square', 0.014, 0.02);
+      return;
+    }
     this.tone(760, 0.03, 'square', 0.02);
     this.tone(180, 0.04, 'triangle', 0.018);
   }

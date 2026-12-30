@@ -26,21 +26,20 @@ describe('soldier merge and breakdown', () => {
     expect(visualComposition(1)[0]?.tier).toBe('basic');
   });
 
-  it('draws only the units produced by the merge rule, within the display cap', () => {
-    const tiers = (power: number) => {
-      const units = visualComposition(power);
-      return {
-        giant: units.filter((unit) => unit.tier === 'giant').length,
-        mech: units.filter((unit) => unit.tier === 'mech').length,
-        heavy: units.filter((unit) => unit.tier === 'heavy').length,
-        basic: units.filter((unit) => unit.tier === 'basic').length,
-      };
-    };
-    expect(tiers(9)).toEqual({ giant: 0, mech: 0, heavy: 0, basic: 9 });
-    expect(tiers(10)).toEqual({ giant: 0, mech: 0, heavy: 1, basic: 0 });
-    expect(tiers(154)).toEqual({ giant: 0, mech: 1, heavy: 5, basic: 4 });
-    expect(tiers(1200)).toEqual({ giant: 1, mech: 2, heavy: 0, basic: 0 });
-    expect(tiers(15000)).toEqual({ giant: 4, mech: 0, heavy: 0, basic: 0 });
+  it('keeps a growing swarm and only merges once the body budget is full', () => {
+    const size = (power: number) => visualComposition(power).length;
+    expect(size(10)).toBe(10);
+    expect(size(50)).toBeGreaterThan(size(10));
+    expect(size(200)).toBeGreaterThan(size(50));
+    expect(size(1200)).toBeGreaterThan(size(200));
+    expect(size(15000)).toBeGreaterThan(size(1200));
+    expect(size(15000)).toBeLessThanOrEqual(60);
+    expect(visualComposition(10).every((unit) => unit.tier === 'basic')).toBe(true);
+    expect(visualComposition(50).some((unit) => unit.tier === 'heavy')).toBe(true);
+    expect(visualComposition(200).some((unit) => unit.tier === 'mech')).toBe(true);
+    expect(visualComposition(1200).some((unit) => unit.tier === 'giant')).toBe(true);
+    expect(visualComposition(1200).filter((unit) => unit.tier === 'basic').length).toBeGreaterThan(20);
+    expect(visualComposition(15000).some((unit) => unit.tier === 'giant')).toBe(true);
   });
 
   it('renders one enemy body per unit until the display cap', () => {

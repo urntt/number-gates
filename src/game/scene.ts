@@ -23,6 +23,7 @@ export class GameScene {
   private clouds: THREE.InstancedMesh;
   private dummy = new THREE.Object3D();
   private profile: QualityProfile = QUALITY.high;
+  private props: THREE.InstancedMesh;
   private camX = 0;
   private camY = 7.8;
   private camZ = -12;
@@ -119,12 +120,42 @@ export class GameScene {
       new THREE.MeshBasicMaterial({ color: '#fffaf0', transparent: true, opacity: 0.72, depthWrite: false, fog: false }),
       18,
     );
-    for (const mesh of [this.trees, this.bushes, this.rocks, this.hills, this.mountains, this.keeps, this.clouds]) {
+    this.props = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.28, 1.1, 0.28),
+      new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.7 }),
+      24,
+    );
+    for (const mesh of [this.trees, this.bushes, this.rocks, this.hills, this.mountains, this.keeps, this.clouds, this.props]) {
       mesh.frustumCulled = false;
       this.scene.add(mesh);
     }
     this.trees.castShadow = true;
     this.bushes.castShadow = true;
+    this.trees.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(56 * 3).fill(1), 3);
+    this.bushes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(40 * 3).fill(1), 3);
+  }
+
+  setTheme(levelId: number): void {
+    const theme = levelId <= 3 ? 'grass' : levelId <= 6 ? 'desert' : levelId <= 9 ? 'snow' : 'night';
+    const ground = theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : theme === 'night' ? '#3f2a28' : '#5f9a52';
+    const shoulder = theme === 'desert' ? '#e7c98a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#7c2d12' : '#c3c48a';
+    const sky = theme === 'desert' ? '#f0c27a' : theme === 'snow' ? '#d6e6f5' : theme === 'night' ? '#1e1b2e' : '#8ec8f5';
+    (this.ground.material as THREE.MeshStandardMaterial).color.set(ground);
+    (this.shoulderL.material as THREE.MeshStandardMaterial).color.set(shoulder);
+    this.scene.background = new THREE.Color(sky);
+    const foliage = theme === 'desert' ? '#e7c27a' : theme === 'snow' ? '#f8fbff' : theme === 'night' ? '#7f1d1d' : '#ffffff';
+    this.trees.visible = theme !== 'desert';
+    this.bushes.visible = theme !== 'desert';
+    const tint = new THREE.Color(foliage);
+    for (let i = 0; i < 56; i += 1) this.trees.setColorAt(i, tint);
+    for (let i = 0; i < 40; i += 1) this.bushes.setColorAt(i, tint);
+    if (this.trees.instanceColor) this.trees.instanceColor.needsUpdate = true;
+    if (this.bushes.instanceColor) this.bushes.instanceColor.needsUpdate = true;
+    (this.hills.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#c4a46a' : theme === 'snow' ? '#e8eef5' : theme === 'night' ? '#3f2a32' : '#6f8f78');
+    (this.mountains.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#d6b27a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#2a2238' : '#7f93a8');
+    (this.sky.material as THREE.MeshBasicMaterial).color.set(theme === 'desert' ? '#ffd7a1' : theme === 'snow' ? '#e8f2fb' : theme === 'night' ? '#6d5a78' : '#ffffff');
+    (this.props.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#a16207' : theme === 'snow' ? '#94a3b8' : theme === 'night' ? '#7c2d12' : '#78716c');
+    if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.set(theme === 'night' ? '#2a2238' : theme === 'desert' ? '#f3d7a1' : theme === 'snow' ? '#e2eef8' : '#c5ddf2');
   }
 
   setQuality(quality: QualityId): void {
@@ -144,23 +175,23 @@ export class GameScene {
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const jx = (Math.random() - 0.5) * this.shake * 0.22;
     const jy = (Math.random() - 0.5) * this.shake * 0.14;
-    const pull = Math.min(12.2, Math.log2(Math.max(1, armyCount)) * 1.15);
-    const fov = 50 + Math.min(8, pull * 0.55);
+    const pull = Math.min(16.5, Math.log2(Math.max(1, armyCount)) * 1.35);
+    const fov = 50 + Math.min(8, pull * 0.5);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const targetY = 8.1 + pull * 0.35 + beat * 2.2;
-    const targetZ = z - 12.4 - pull * 1.05 - beat * 2.0;
+    const targetY = 8.8 + pull * 0.4 + beat * 0.7;
+    const targetZ = z - 12.6 - pull * 1.05 - beat * 0.6;
     const k = 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
     this.camX += (targetX - this.camX) * k;
     this.camY += (targetY - this.camY) * k;
     this.camZ += (targetZ - this.camZ) * k;
     this.lookZ += (focusZ - this.lookZ) * k;
     this.camera.position.set(this.camX + jx, this.camY + jy, this.camZ);
-    this.camera.lookAt(x * 0.45, 1.35 + beat * 1.2, this.lookZ);
+    this.camera.lookAt(x * 0.45, 1.25 + beat * 0.9, this.lookZ);
 
     this.sky.position.set(0, 0, z + 20);
     this.ground.position.z = z + 140;
@@ -269,6 +300,17 @@ export class GameScene {
       this.clouds.setMatrixAt(i, this.dummy.matrix);
     }
     this.clouds.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < 24; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const kind = i % 4;
+      this.dummy.position.set(side * (5.6 + (i % 3) * 0.25), kind === 3 ? 1.3 : 0.45, z - 8 + ((i * 7.1) % 90));
+      this.dummy.scale.set(kind === 1 ? 0.7 : 1, kind === 3 ? 2.2 : kind === 2 ? 0.8 : 1, kind === 0 ? 2.4 : 1);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.updateMatrix();
+      this.props.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.props.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -314,6 +356,8 @@ function makeRoadTexture(): THREE.CanvasTexture {
   ctx.fillRect(236, 0, 12, 512);
   ctx.fillStyle = '#f6d36b';
   for (let y = 0; y < 512; y += 64) ctx.fillRect(120, y, 16, 36);
+  ctx.fillStyle = 'rgba(40, 36, 32, 0.18)';
+  for (let i = 0; i < 18; i += 1) ctx.fillRect(30 + (i * 17) % 180, (i * 29) % 512, 22, 3);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;

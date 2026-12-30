@@ -39,34 +39,55 @@ export function applyPowerDamage(power: number, damage: number): number {
   return clampPower(clampPower(power) - Math.max(0, damage));
 }
 
-/**
- * Visual instances are capped per tier so the screen never floods.
- * Leftover power stays in the HUD number; displayed units still represent mixed tiers.
- */
+/** Visible bodies stay inside this budget. Power itself is never capped. */
+export const SWARM_BUDGET = 56;
+
 export const VISUAL_CAP: Record<TierId, number> = {
-  basic: 16,
-  heavy: 12,
-  mech: 8,
-  giant: 4,
+  basic: 56,
+  heavy: 10,
+  mech: 6,
+  giant: 3,
 };
 
+/** How many bodies to draw for a given power. Larger armies look larger, up to the swarm budget. */
+export function swarmSize(power: number): number {
+  const p = clampPower(power);
+  if (p <= 0) return 0;
+  if (p <= 12) return p;
+  if (p <= 50) return Math.round(12 + (p - 12) * 0.55);
+  if (p <= 200) return Math.round(33 + (p - 50) * 0.08);
+  if (p <= 1200) return Math.round(45 + (p - 200) * 0.008);
+  return Math.min(SWARM_BUDGET, Math.round(53 + Math.log2(p / 1200) * 1.2));
+}
+
 export function visualComposition(power: number, capPerTier?: number): VisualUnit[] {
-  const parts = decomposePower(power);
-  const units: VisualUnit[] = [];
-  const push = (tier: TierId, count: number) => {
-    const cap = capPerTier ?? VISUAL_CAP[tier];
-    const shown = Math.min(cap, count);
-    for (let i = 0; i < shown; i += 1) {
-      units.push({ tier, power: TIER_POWER[tier] });
-    }
-  };
-  push('giant', parts.giant);
-  push('mech', parts.mech);
-  push('heavy', parts.heavy);
-  push('basic', parts.basic);
-  if (units.length === 0 && clampPower(power) > 0) {
-    units.push({ tier: 'basic', power: 1 });
+  const p = clampPower(power);
+  if (p <= 0) return [];
+  if (capPerTier !== undefined) {
+    const parts = decomposePower(p);
+    const units: VisualUnit[] = [];
+    const push = (tier: TierId, count: number) => {
+      for (let i = 0; i < Math.min(capPerTier, count); i += 1) units.push({ tier, power: TIER_POWER[tier] });
+    };
+    push('giant', parts.giant);
+    push('mech', parts.mech);
+    push('heavy', parts.heavy);
+    push('basic', parts.basic);
+    if (units.length === 0) units.push({ tier: 'basic', power: 1 });
+    return units;
   }
+
+  const bodies = swarmSize(p);
+  const giants = p >= 1000 ? Math.min(VISUAL_CAP.giant, Math.max(1, Math.floor(p / 4000))) : 0;
+  const mechs = p >= 200 ? Math.min(VISUAL_CAP.mech, Math.max(1, Math.floor(p / 400))) : 0;
+  const heavies = p >= 30 ? Math.min(VISUAL_CAP.heavy, Math.max(1, Math.floor(p / 80))) : 0;
+  const elites = giants + mechs + heavies;
+  const basics = Math.max(p < 30 ? bodies : 8, bodies - elites);
+  const units: VisualUnit[] = [];
+  for (let i = 0; i < giants; i += 1) units.push({ tier: 'giant', power: TIER_POWER.giant });
+  for (let i = 0; i < mechs; i += 1) units.push({ tier: 'mech', power: TIER_POWER.mech });
+  for (let i = 0; i < heavies; i += 1) units.push({ tier: 'heavy', power: TIER_POWER.heavy });
+  for (let i = 0; i < basics; i += 1) units.push({ tier: 'basic', power: 1 });
   return units;
 }
 

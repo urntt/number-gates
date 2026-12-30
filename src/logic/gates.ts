@@ -1,6 +1,6 @@
 import type { ArmyStats, GateDef, GateOp, WeaponId } from './types.ts';
 
-export const WEAPON_ORDER: WeaponId[] = ['rifle', 'spread', 'pierce', 'blast'];
+export const WEAPON_ORDER: WeaponId[] = ['rifle', 'spread', 'mg', 'pierce', 'blast'];
 
 export function clampCount(count: number): number {
   if (!Number.isFinite(count)) return 0;
@@ -116,11 +116,13 @@ export function formatGateLabel(gate: GateDef, hits = 0): string {
 export function weaponLabel(weapon: WeaponId): string {
   switch (weapon) {
     case 'spread':
-      return '散射';
+      return '双持';
+    case 'mg':
+      return '机枪';
     case 'pierce':
-      return '穿透';
+      return '激光';
     case 'blast':
-      return '爆破';
+      return '火箭';
     default:
       return '步枪';
   }

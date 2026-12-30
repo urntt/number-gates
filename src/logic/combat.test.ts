@@ -28,6 +28,7 @@ describe('combat resolution', () => {
     expect(rifle).toBeGreaterThan(0);
     expect(blast).toBeGreaterThan(rifle);
     expect(armyDps({ count: 20, damage: 2, fireRate: 4, weapon: 'rifle' })).toBe(160);
+    expect(armyDps({ count: 20, damage: 2, fireRate: 4, weapon: 'blast' })).toBeGreaterThan(armyDps({ count: 20, damage: 2, fireRate: 4, weapon: 'rifle' }) * 1.5);
     expect(shotDamage({ count: 0, damage: 2, fireRate: 4, weapon: 'rifle' })).toBe(0);
   });
 });

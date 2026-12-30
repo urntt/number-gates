@@ -5,7 +5,7 @@ import type { EndlessSegment, GateDef, WeaponId, WorldEvent } from './types.ts';
 export const ENDLESS_SEGMENT_LENGTH = 32;
 export const ENDLESS_LOOKAHEAD = 8;
 
-const WEAPONS: WeaponId[] = ['spread', 'pierce', 'blast'];
+const WEAPONS: WeaponId[] = ['spread', 'mg', 'pierce', 'blast'];
 
 export function endlessDifficulty(index: number): number {
   const i = Math.max(0, Math.floor(index));

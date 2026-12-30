@@ -253,7 +253,7 @@ export class GameUI {
     setText('hud-count', formatCount(snap.army.count));
     setText('hud-dmg', snap.army.damage.toFixed(1));
     setText('hud-rate', snap.army.fireRate.toFixed(1));
-    setText('hud-wep', weaponLabel(snap.army.weapon));
+    setText('hud-wep', `${weaponIcon(snap.army.weapon)} ${weaponLabel(snap.army.weapon)}`);
     const bar = document.getElementById('hud-bar');
     if (bar) {
       const pct = snap.mode === 'campaign' ? snap.progress * 100 : Math.min(100, (snap.z % 200) / 2);
@@ -349,6 +349,14 @@ export class GameUI {
       el.addEventListener('click', () => map[el.dataset.act ?? '']?.());
     });
   }
+}
+
+function weaponIcon(weapon: string): string {
+  if (weapon === 'spread') return 'Ⅱ';
+  if (weapon === 'mg') return '⋙';
+  if (weapon === 'pierce') return '➤';
+  if (weapon === 'blast') return '✹';
+  return '▸';
 }
 
 function toggleRow(label: string, hint: string, on: boolean, key: string): string {

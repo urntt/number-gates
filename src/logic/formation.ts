@@ -88,14 +88,14 @@ export function layoutArmy(
   const dir = opts.depthDir ?? -1;
   const groups: Record<TierId, number[]> = { basic: [], heavy: [], mech: [], giant: [] };
   members.forEach((member, index) => groups[member.tier].push(index));
-  const width = Math.min(opts.maxWidth, 5.4);
+  const width = Math.min(opts.maxWidth, 5.8);
 
   let depth = 0;
   depth = placeBand(members, slots, groups.heavy, originX, originZ, dir, depth, width, 0);
   depth = placeBand(members, slots, groups.basic, originX, originZ, dir, depth, width, 0);
   depth = placeBand(members, slots, groups.mech, originX, originZ, dir, depth, width, 0);
   if (groups.giant.length > 0) {
-    depth += 0.35;
+    depth += 0.7;
     placeBand(members, slots, groups.giant, originX, originZ, dir, depth, width, 0);
   }
   separateSlots(members, slots);

@@ -1,4 +1,4 @@
-export type WeaponId = 'rifle' | 'spread' | 'pierce' | 'blast';
+export type WeaponId = 'rifle' | 'spread' | 'mg' | 'pierce' | 'blast';
 
 export type GateOp = 'add' | 'mul' | 'sub' | 'div' | 'atk' | 'rate' | 'weapon';
 
