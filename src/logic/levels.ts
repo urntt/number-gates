@@ -13,14 +13,33 @@ function pair(z: number, left: GateDef, right: GateDef): WorldEvent {
     kind: 'gateRow',
     z,
     gates: [
-      { x: -2.05, width: 3.5, gate: left },
-      { x: 2.05, width: 3.5, gate: right },
+      { x: -2.075, width: 4.15, gate: left },
+      { x: 2.075, width: 4.15, gate: right },
     ],
   };
 }
 
-function single(z: number, gate: GateDef, x = 0, width = 4.4): WorldEvent {
+/** Full road half-width used by steering. Single gates must cover this span. */
+export const ROAD_HALF = 4.15;
+export const ROAD_GATE_WIDTH = 8.6;
+export const LANE_GATE_WIDTH = 2.34;
+
+function single(z: number, gate: GateDef, x = 0, width = ROAD_GATE_WIDTH): WorldEvent {
   return { kind: 'gateRow', z, gates: [{ x, width, gate }] };
+}
+
+/** Two gates that tile one fork lane instead of spilling onto the main road. */
+function lanePair(z: number, laneX: number, left: GateDef, right: GateDef, laneWidth = 2.3): WorldEvent {
+  const half = laneWidth / 2;
+  const gateW = half + 0.06;
+  return {
+    kind: 'gateRow',
+    z,
+    gates: [
+      { x: laneX - half / 2, width: gateW, gate: left },
+      { x: laneX + half / 2, width: gateW, gate: right },
+    ],
+  };
 }
 
 function shootable(z: number, stages: number[], hitsPerStage = 7): WorldEvent {
@@ -28,7 +47,7 @@ function shootable(z: number, stages: number[], hitsPerStage = 7): WorldEvent {
     op: 'add',
     value: stages[0] ?? 0,
     shootable: { stages, hitsPerStage },
-  }, 0, 5.2);
+  }, 0, ROAD_GATE_WIDTH);
 }
 
 export const LEVELS: LevelDef[] = [
@@ -39,12 +58,12 @@ export const LEVELS: LevelDef[] = [
     startCount: 1,
     events: [
       single(18, add(4)),
-      { kind: 'crowd', z: 36, x: 0, count: 3 },
+      { kind: 'crowd', z: 36, x: 0, count: 8 },
       pair(54, add(8), mul(2)),
       { kind: 'crate', z: 72, x: 0, hp: 18, reward: { type: 'soldiers', value: 6 } },
-      { kind: 'crowd', z: 90, x: -1.2, count: 6 },
+      { kind: 'crowd', z: 90, x: -1.2, count: 12 },
       pair(108, add(10), atk(0.4)),
-      { kind: 'boss', z: 132, hp: 90, name: '前哨木堡' },
+      { kind: 'boss', z: 132, hp: 280, name: '前哨木堡' },
       { kind: 'finish', z: 140 },
     ],
   },
@@ -55,12 +74,12 @@ export const LEVELS: LevelDef[] = [
     startCount: 1,
     events: [
       single(16, add(9)),
-      { kind: 'crowd', z: 32, x: 0, count: 4 },
+      { kind: 'crowd', z: 32, x: 0, count: 9 },
       pair(50, add(50), mul(3)),
-      { kind: 'crowd', z: 70, x: 1.4, count: 12 },
+      { kind: 'crowd', z: 70, x: 1.4, count: 16 },
       pair(88, add(20), mul(2)),
       { kind: 'ranged', z: 108, x: -1.6, count: 3, damage: 2 },
-      { kind: 'boss', z: 136, hp: 160, name: '石墙哨站' },
+      { kind: 'boss', z: 136, hp: 520, name: '石墙哨站' },
       { kind: 'finish', z: 144 },
     ],
   },
@@ -76,7 +95,7 @@ export const LEVELS: LevelDef[] = [
       pair(80, sub(5), add(12)),
       { kind: 'crate', z: 98, x: 1.8, hp: 36, reward: { type: 'atk', value: 0.5 } },
       { kind: 'obstacle', z: 112, x: -1.5, width: 2.2, damage: 4 },
-      { kind: 'boss', z: 140, hp: 220, name: '铁皮碉堡' },
+      { kind: 'boss', z: 140, hp: 760, name: '铁皮碉堡' },
       { kind: 'finish', z: 148 },
     ],
   },
@@ -96,14 +115,14 @@ export const LEVELS: LevelDef[] = [
           {
             x: -2.7,
             width: 2.3,
-            events: [single(68, add(50), -2.7, 2.1)],
+            events: [single(68, add(50), -2.7, LANE_GATE_WIDTH)],
           },
           {
             x: 0,
             width: 2.3,
             events: [
               { kind: 'crowd', z: 66, x: 0, count: 28 },
-              single(86, mul(10, true), 0, 2.1),
+              single(86, mul(4, true), 0, LANE_GATE_WIDTH),
             ],
           },
           {
@@ -122,7 +141,7 @@ export const LEVELS: LevelDef[] = [
         ],
       },
       { kind: 'crowd', z: 112, x: 0, count: 18 },
-      { kind: 'boss', z: 142, hp: 280, name: '峡谷关隘' },
+      { kind: 'boss', z: 142, hp: 1100, name: '峡谷关隘' },
       { kind: 'finish', z: 150 },
     ],
   },
@@ -139,7 +158,7 @@ export const LEVELS: LevelDef[] = [
       pair(82, mul(2), div(2)),
       shootable(100, [-8, 0, 15, 40], 6),
       { kind: 'crowd', z: 120, x: 0, count: 22 },
-      { kind: 'boss', z: 150, hp: 340, name: '弩炮塔' },
+      { kind: 'boss', z: 150, hp: 1400, name: '弩炮塔' },
       { kind: 'finish', z: 158 },
     ],
   },
@@ -155,7 +174,7 @@ export const LEVELS: LevelDef[] = [
       pair(74, add(50), mul(3)),
       { kind: 'crate', z: 94, x: -2, hp: 48, reward: { type: 'soldiers', value: 20 } },
       { kind: 'ranged', z: 112, x: 0, count: 5, damage: 3 },
-      { kind: 'boss', z: 142, hp: 400, name: '金库外堡' },
+      { kind: 'boss', z: 142, hp: 1700, name: '金库外堡' },
       { kind: 'finish', z: 150 },
     ],
   },
@@ -177,8 +196,8 @@ export const LEVELS: LevelDef[] = [
       pair(74, atk(0.6), rate(0.5)),
       shootable(92, [-12, -2, 10, 40, 80], 7),
       { kind: 'obstacle', z: 110, x: 1.8, width: 2.0, damage: 8 },
-      { kind: 'crowd', z: 126, x: -1.4, count: 26 },
-      { kind: 'boss', z: 156, hp: 480, name: '装甲仓库' },
+      { kind: 'crowd', z: 126, x: -1.4, count: 34 },
+      { kind: 'boss', z: 156, hp: 4200, name: '装甲仓库' },
       { kind: 'finish', z: 164 },
     ],
   },
@@ -196,13 +215,13 @@ export const LEVELS: LevelDef[] = [
         z: 72,
         length: 42,
         lanes: [
-          { x: -2.7, width: 2.3, events: [pair(88, add(30), mul(2))] },
+          { x: -2.7, width: 2.3, events: [lanePair(88, -2.7, add(30), mul(2))] },
           {
             x: 0,
             width: 2.3,
             events: [
-              { kind: 'crowd', z: 86, x: 0, count: 40 },
-              single(102, mul(4, true), 0, 2.1),
+              { kind: 'crowd', z: 86, x: 0, count: 52 },
+              single(102, mul(4, true), 0, LANE_GATE_WIDTH),
             ],
           },
           {
@@ -213,7 +232,7 @@ export const LEVELS: LevelDef[] = [
         ],
       },
       { kind: 'ranged', z: 128, x: 0, count: 6, damage: 3 },
-      { kind: 'boss', z: 158, hp: 560, name: '双塔要塞' },
+      { kind: 'boss', z: 158, hp: 5600, name: '双塔要塞' },
       { kind: 'finish', z: 166 },
     ],
   },
@@ -231,8 +250,8 @@ export const LEVELS: LevelDef[] = [
       { kind: 'obstacle', z: 88, x: 2, width: 2.1, damage: 10 },
       pair(106, weapon('spread'), mul(2)),
       { kind: 'crate', z: 124, x: 0, hp: 90, reward: { type: 'soldiers', value: 30 } },
-      { kind: 'crowd', z: 142, x: 0, count: 36 },
-      { kind: 'boss', z: 172, hp: 680, name: '夜袭指挥部' },
+      { kind: 'crowd', z: 142, x: 0, count: 48 },
+      { kind: 'boss', z: 172, hp: 7200, name: '夜袭指挥部' },
       { kind: 'finish', z: 180 },
     ],
   },
@@ -251,13 +270,13 @@ export const LEVELS: LevelDef[] = [
         z: 90,
         length: 44,
         lanes: [
-          { x: -2.7, width: 2.3, events: [single(108, add(50), -2.7, 2.1)] },
+          { x: -2.7, width: 2.3, events: [single(108, add(50), -2.7, LANE_GATE_WIDTH)] },
           {
             x: 0,
             width: 2.3,
             events: [
-              { kind: 'crowd', z: 104, x: 0, count: 55 },
-              single(122, mul(10, true), 0, 2.1),
+              { kind: 'crowd', z: 104, x: 0, count: 72 },
+              single(122, mul(4, true), 0, LANE_GATE_WIDTH),
             ],
           },
           {
@@ -268,8 +287,8 @@ export const LEVELS: LevelDef[] = [
         ],
       },
       { kind: 'ranged', z: 148, x: -1.6, count: 6, damage: 4 },
-      { kind: 'crowd', z: 164, x: 1.2, count: 40 },
-      { kind: 'boss', z: 196, hp: 900, name: '终焉城堡' },
+      { kind: 'crowd', z: 164, x: 1.2, count: 96 },
+      { kind: 'boss', z: 196, hp: 9800, name: '终焉城堡' },
       { kind: 'finish', z: 206 },
     ],
   },
@@ -284,9 +303,9 @@ export const LEVELS: LevelDef[] = [
       { kind: 'ranged', z: 56, x: 0, count: 7, damage: 4 },
       pair(74, add(60), mul(3)),
       { kind: 'crate', z: 94, x: -2.1, hp: 110, reward: { type: 'atk', value: 0.8 } },
-      { kind: 'crowd', z: 112, x: 1.4, count: 48 },
+      { kind: 'crowd', z: 112, x: 1.4, count: 64 },
       { kind: 'obstacle', z: 128, x: 0, width: 2.6, damage: 12 },
-      { kind: 'boss', z: 160, hp: 1040, name: '余烬堡' },
+      { kind: 'boss', z: 160, hp: 12000, name: '余烬堡' },
       { kind: 'finish', z: 168 },
     ],
   },
@@ -297,19 +316,19 @@ export const LEVELS: LevelDef[] = [
     startCount: 18,
     events: [
       pair(16, add(50), mul(3)),
-      { kind: 'crowd', z: 34, x: 0, count: 30 },
+      { kind: 'crowd', z: 34, x: 0, count: 38 },
       {
         kind: 'fork',
         z: 52,
         length: 48,
         lanes: [
-          { x: -2.7, width: 2.3, events: [single(72, mul(3, true), -2.7, 2.1)] },
+          { x: -2.7, width: 2.3, events: [single(72, mul(3, true), -2.7, LANE_GATE_WIDTH)] },
           {
             x: 0,
             width: 2.3,
             events: [
               { kind: 'ranged', z: 68, x: 0, count: 8, damage: 4 },
-              single(88, add(80), 0, 2.1),
+              single(88, add(80), 0, LANE_GATE_WIDTH),
             ],
           },
           {
@@ -320,8 +339,8 @@ export const LEVELS: LevelDef[] = [
         ],
       },
       shootable(114, [-25, 0, 25, 80, 150], 7),
-      { kind: 'crowd', z: 136, x: 0, count: 60 },
-      { kind: 'boss', z: 170, hp: 1280, name: '无尽前哨' },
+      { kind: 'crowd', z: 136, x: 0, count: 80 },
+      { kind: 'boss', z: 170, hp: 15000, name: '无尽前哨' },
       { kind: 'finish', z: 180 },
     ],
   },

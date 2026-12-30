@@ -8,6 +8,8 @@ describe('save, shop, and score', () => {
     expect(parseSave(null).unlockedLevel).toBe(1);
     expect(parseSave('{nope').coins).toBe(0);
     expect(parseSave(JSON.stringify({ coins: 12, endlessBest: 90 })).endlessBest).toBe(90);
+    expect(parseSave(JSON.stringify({ muted: true })).settings.sfx).toBe(false);
+    expect(parseSave(JSON.stringify({ settings: { quality: 'low', music: false } })).settings.quality).toBe('low');
   });
 
   it('records campaign unlocks and endless best scores', () => {

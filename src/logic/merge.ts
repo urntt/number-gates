@@ -43,11 +43,19 @@ export function applyPowerDamage(power: number, damage: number): number {
  * Visual instances are capped per tier so the screen never floods.
  * Leftover power stays in the HUD number; displayed units still represent mixed tiers.
  */
-export function visualComposition(power: number, capPerTier = 8): VisualUnit[] {
+export const VISUAL_CAP: Record<TierId, number> = {
+  basic: 28,
+  heavy: 14,
+  mech: 8,
+  giant: 4,
+};
+
+export function visualComposition(power: number, capPerTier?: number): VisualUnit[] {
   const parts = decomposePower(power);
   const units: VisualUnit[] = [];
   const push = (tier: TierId, count: number) => {
-    const shown = Math.min(capPerTier, count);
+    const cap = capPerTier ?? VISUAL_CAP[tier];
+    const shown = Math.min(cap, count);
     for (let i = 0; i < shown; i += 1) {
       units.push({ tier, power: TIER_POWER[tier] });
     }
@@ -58,6 +66,12 @@ export function visualComposition(power: number, capPerTier = 8): VisualUnit[] {
   push('basic', parts.basic);
   if (units.length === 0 && clampPower(power) > 0) {
     units.push({ tier: 'basic', power: 1 });
+  }
+  // Merges collapse the true unit count. Escort soldiers keep a readable crowd
+  // while the HUD remains the authoritative power.
+  if (capPerTier === undefined && clampPower(power) > 0) {
+    const target = Math.min(36, Math.max(units.length, Math.min(clampPower(power), Math.round(3 + Math.sqrt(power) * 2.2))));
+    while (units.length < target) units.push({ tier: 'basic', power: 1 });
   }
   return units;
 }

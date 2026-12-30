@@ -75,3 +75,8 @@ export function crateHitsToBreak(hp: number, stats: ArmyStats): number {
 export function resolveBossHit(bossHp: number, damage: number): number {
   return Math.max(0, bossHp - Math.max(0, damage));
 }
+
+/** Castle volleys chip the army. Damage grows slowly so a longer HP bar does not one-shot a healthy crowd. */
+export function bossStrikeDamage(maxHp: number): number {
+  return Math.max(2, Math.round(3 + Math.sqrt(Math.max(1, maxHp)) * 0.12));
+}

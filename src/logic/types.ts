@@ -85,6 +85,15 @@ export interface EndlessSegment {
   events: WorldEvent[];
 }
 
+export type QualityId = 'low' | 'medium' | 'high';
+
+export interface GameSettings {
+  sfx: boolean;
+  music: boolean;
+  vibration: boolean;
+  quality: QualityId;
+}
+
 export interface SaveData {
   coins: number;
   unlockedLevel: number;
@@ -98,4 +107,6 @@ export interface SaveData {
   selectedCharacter: string;
   endlessBest: number;
   muted: boolean;
+  settings: GameSettings;
+  tutorialDone: boolean;
 }

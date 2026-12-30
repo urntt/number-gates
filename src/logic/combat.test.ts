@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyArmyDamage, armyDps, resolveBossHit, resolveCrowdClash, shotDamage } from './combat.ts';
+import { applyArmyDamage, armyDps, bossStrikeDamage, resolveBossHit, resolveCrowdClash, shotDamage } from './combat.ts';
 
 describe('combat resolution', () => {
   it('trades crowd units 1:1 and never goes negative', () => {
@@ -14,6 +14,12 @@ describe('combat resolution', () => {
     expect(applyArmyDamage(2, 9)).toBe(0);
     expect(resolveBossHit(40, 15)).toBe(25);
     expect(resolveBossHit(10, 99)).toBe(0);
+  });
+
+  it('keeps castle strikes from scaling linearly with a longer HP bar', () => {
+    expect(bossStrikeDamage(280)).toBeLessThan(8);
+    expect(bossStrikeDamage(15000)).toBeLessThan(24);
+    expect(bossStrikeDamage(15000)).toBeGreaterThan(bossStrikeDamage(280));
   });
 
   it('scales shot damage with army count and weapon', () => {

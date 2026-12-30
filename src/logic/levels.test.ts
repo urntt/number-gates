@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { collectGateRows, getLevel, LEVELS, levelLength, parseLevel } from './levels.ts';
+import { collectGateRows, getLevel, LANE_GATE_WIDTH, LEVELS, levelLength, parseLevel, ROAD_HALF } from './levels.ts';
 import { compareAddVsMul } from './gates.ts';
+import { gateRowCovers } from './pick.ts';
 
 describe('campaign levels', () => {
   it('ships at least 10 data-driven levels with rising length or bosses', () => {
@@ -31,6 +32,57 @@ describe('campaign levels', () => {
     const level3 = getLevel(3)!;
     const shootable = collectGateRows(level3.events).some((row) => row.gates.some((g) => g.gate.shootable));
     expect(shootable).toBe(true);
+  });
+
+  it('lets a single main-road gate catch the army at either road edge', () => {
+    for (const level of LEVELS) {
+      for (const event of level.events) {
+        if (event.kind !== 'gateRow' || event.gates.length !== 1) continue;
+        const gate = event.gates[0]!;
+        if (Math.abs(gate.x) > 0.2) continue;
+        expect(gateRowCovers(event.gates, -ROAD_HALF, ROAD_HALF)).toBe(true);
+      }
+    }
+  });
+
+  it('raises late-campaign boss HP so a snowball army still has a fight', () => {
+    const hp = (id: number) => {
+      const boss = getLevel(id)!.events.find((event) => event.kind === 'boss');
+      return boss && boss.kind === 'boss' ? boss.hp : 0;
+    };
+    expect(hp(12)).toBeGreaterThan(hp(8));
+    expect(hp(8)).toBeGreaterThan(hp(4));
+    expect(hp(10)).toBeGreaterThan(8000);
+  });
+
+  it('keeps risk-lane multipliers rewarding without exploding the late army', () => {
+    const muls: number[] = [];
+    for (const level of LEVELS) {
+      for (const row of collectGateRows(level.events)) {
+        for (const gate of row.gates) {
+          if (gate.gate.op === 'mul') muls.push(gate.gate.value);
+        }
+      }
+    }
+    expect(Math.max(...muls)).toBeLessThanOrEqual(4);
+  });
+
+  it('keeps every fork-lane gate inside its lane', () => {
+    for (const level of LEVELS) {
+      for (const event of level.events) {
+        if (event.kind !== 'fork') continue;
+        for (const lane of event.lanes) {
+          for (const row of collectGateRows(lane.events)) {
+            for (const gate of row.gates) {
+              expect(gate.x - gate.width / 2).toBeGreaterThanOrEqual(lane.x - lane.width / 2 - 0.06);
+              expect(gate.x + gate.width / 2).toBeLessThanOrEqual(lane.x + lane.width / 2 + 0.06);
+            }
+            expect(gateRowCovers(row.gates, lane.x - lane.width / 2, lane.x + lane.width / 2)).toBe(true);
+          }
+        }
+      }
+    }
+    expect(LANE_GATE_WIDTH).toBeGreaterThan(2.3);
   });
 
   it('parses valid level objects and rejects broken ones', () => {

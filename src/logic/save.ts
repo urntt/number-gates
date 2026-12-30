@@ -1,6 +1,11 @@
-import type { SaveData } from './types.ts';
+import type { GameSettings, QualityId, SaveData } from './types.ts';
 
-export const SAVE_KEY = 'number-gates-save-v1';
+export const SAVE_KEY = 'number-gates-save-v2';
+export const LEGACY_SAVE_KEY = 'number-gates-save-v1';
+
+export function defaultSettings(): GameSettings {
+  return { sfx: true, music: true, vibration: true, quality: 'high' };
+}
 
 export function defaultSave(): SaveData {
   return {
@@ -12,14 +17,26 @@ export function defaultSave(): SaveData {
     selectedCharacter: 'recruit',
     endlessBest: 0,
     muted: false,
+    settings: defaultSettings(),
+    tutorialDone: false,
   };
+}
+
+function asQuality(value: unknown): QualityId {
+  return value === 'low' || value === 'medium' || value === 'high' ? value : 'high';
 }
 
 export function parseSave(raw: string | null): SaveData {
   const base = defaultSave();
   if (!raw) return base;
   try {
-    const data = JSON.parse(raw) as Partial<SaveData>;
+    const data = JSON.parse(raw) as Partial<SaveData> & { muted?: boolean };
+    const settings: GameSettings = {
+      sfx: data.settings?.sfx ?? (data.muted ? false : true),
+      music: data.settings?.music ?? (data.muted ? false : true),
+      vibration: data.settings?.vibration ?? true,
+      quality: asQuality(data.settings?.quality),
+    };
     return {
       coins: Math.max(0, Math.floor(Number(data.coins) || 0)),
       unlockedLevel: Math.max(1, Math.floor(Number(data.unlockedLevel) || 1)),
@@ -32,16 +49,23 @@ export function parseSave(raw: string | null): SaveData {
       characters: Array.isArray(data.characters) && data.characters.length > 0 ? data.characters : ['recruit'],
       selectedCharacter: typeof data.selectedCharacter === 'string' ? data.selectedCharacter : 'recruit',
       endlessBest: Math.max(0, Math.floor(Number(data.endlessBest) || 0)),
-      muted: Boolean(data.muted),
+      muted: !settings.sfx && !settings.music,
+      settings,
+      tutorialDone: Boolean(data.tutorialDone),
     };
   } catch {
     return base;
   }
 }
 
-export function loadSave(storage: Pick<Storage, 'getItem'> | null = globalThis.localStorage): SaveData {
+export function loadSave(
+  storage: Pick<Storage, 'getItem'> | null = globalThis.localStorage,
+): SaveData {
   try {
-    return parseSave(storage?.getItem(SAVE_KEY) ?? null);
+    const current = storage?.getItem(SAVE_KEY);
+    if (current) return parseSave(current);
+    const legacy = storage?.getItem(LEGACY_SAVE_KEY) ?? null;
+    return parseSave(legacy);
   } catch {
     return defaultSave();
   }
@@ -71,4 +95,9 @@ export function recordEndlessRun(save: SaveData, score: number, coins: number): 
     coins: save.coins + Math.max(0, coins),
     endlessBest: Math.max(save.endlessBest, Math.max(0, Math.floor(score))),
   };
+}
+
+export function withSettings(save: SaveData, patch: Partial<GameSettings>): SaveData {
+  const settings = { ...save.settings, ...patch };
+  return { ...save, settings, muted: !settings.sfx && !settings.music };
 }

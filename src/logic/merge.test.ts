@@ -25,4 +25,12 @@ describe('soldier merge and breakdown', () => {
     expect(visualComposition(0)).toEqual([]);
     expect(visualComposition(1)[0]?.tier).toBe('basic');
   });
+
+  it('keeps a readable crowd after merges collapse the true unit count', () => {
+    expect(visualComposition(1)).toHaveLength(1);
+    const merged = visualComposition(120);
+    expect(merged.some((unit) => unit.tier === 'mech')).toBe(true);
+    expect(merged.length).toBeGreaterThanOrEqual(16);
+    expect(visualComposition(9999).length).toBeLessThanOrEqual(36);
+  });
 });

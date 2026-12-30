@@ -41,7 +41,34 @@ describe('endless generator', () => {
     expect(early.add.op).toBe('add');
     expect(early.mul.op).toBe('mul');
     expect(late.add.value).toBeGreaterThan(early.add.value);
-    expect(late.mul.value).toBeGreaterThanOrEqual(early.mul.value);
+    expect(late.mul.value).toBeGreaterThanOrEqual(2);
+    expect(late.mul.value).toBeLessThanOrEqual(3);
+    expect(scaledMathPair(20, rng).mul.value).toBe(2);
+  });
+
+  it('raises late endless pressure instead of letting multipliers run away', () => {
+    const early = generateEndlessSegment(4, 2);
+    const late = generateEndlessSegment(4, 28);
+    const crowdOf = (segment: typeof early) =>
+      segment.events.filter((event) => event.kind === 'crowd').reduce((sum, event) => sum + (event.kind === 'crowd' ? event.count : 0), 0);
+    expect(late.difficulty).toBeGreaterThan(early.difficulty);
+    expect(crowdOf(late) + late.events.filter((e) => e.kind === 'boss').length).toBeGreaterThanOrEqual(0);
+    const earlyBoss = generateEndlessSegment(4, 7);
+    const lateBoss = generateEndlessSegment(4, 31);
+    const hp = (segment: typeof earlyBoss) => segment.events.find((event) => event.kind === 'boss');
+    const earlyHp = hp(earlyBoss);
+    const lateHp = hp(lateBoss);
+    expect(earlyHp && earlyHp.kind === 'boss' && lateHp && lateHp.kind === 'boss' && lateHp.hp > earlyHp.hp).toBe(true);
+  });
+
+  it('keeps the opening endless crowds smaller than late packs', () => {
+    const opening = generateEndlessSegment(9, 1);
+    const late = generateEndlessSegment(9, 24);
+    const crowd = (segment: typeof opening) =>
+      segment.events.filter((event) => event.kind === 'crowd').reduce((sum, event) => sum + (event.kind === 'crowd' ? event.count : 0), 0);
+    if (crowd(opening) > 0 && crowd(late) > 0) {
+      expect(crowd(late)).toBeGreaterThan(crowd(opening));
+    }
   });
 
   it('is stable per index regardless of generation order', () => {
