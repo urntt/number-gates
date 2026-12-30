@@ -13,18 +13,25 @@ export function endlessDifficulty(index: number): number {
 }
 
 export function expectedArmy(index: number): number {
-  const d = endlessDifficulty(index);
-  return Math.round(8 + d * 7);
+  const i = Math.max(0, Math.floor(index));
+  // Opening multiplies lift the squad; later growth comes from adds that track this curve.
+  return Math.round(18 + i * 6.4 + Math.pow(i, 1.08) * 2.2);
 }
 
 export function scaledMathPair(index: number, rng: () => number): { add: GateDef; mul: GateDef } {
   const army = expectedArmy(index);
-  const mulValue = index < 4 ? 2 : index < 16 && index % 8 === 0 ? 3 : 2;
-  const addValue = Math.max(6, Math.round(army * (mulValue - 1) * (0.85 + rng() * 0.3)));
+  const mulValue = 2;
+  const lateScale = index < 16 ? 1 : Math.max(0.42, 1 - (index - 16) * 0.01);
+  const addValue = Math.max(6, Math.round(army * 0.2 * (0.88 + rng() * 0.24) * lateScale));
   return {
     add: { op: 'add', value: addValue },
     mul: { op: 'mul', value: mulValue, golden: mulValue >= 3 },
   };
+}
+
+/** Multiply gates stay in the opening so a long run grows without exploding. */
+export function offersEndlessMultiply(index: number): boolean {
+  return Math.max(0, Math.floor(index)) === 0;
 }
 
 function pairRow(z: number, left: GateDef, right: GateDef): WorldEvent {
@@ -44,26 +51,34 @@ function singleGate(z: number, gate: GateDef, x = 0, width = 8.6): WorldEvent {
 
 function shootableStages(index: number): number[] {
   const army = expectedArmy(index);
-  const step = Math.max(6, Math.round(army * 0.35));
-  return [-step, 0, step, step * 3, step * 6];
+  const step = Math.max(4, Math.round(army * 0.1));
+  return [-step, 0, step, Math.round(step * 2.1), Math.round(step * 3.2)];
 }
 
 function crowdCount(index: number): number {
-  const late = Math.max(0, index - 8);
-  return Math.max(4, Math.round(expectedArmy(index) * (1.08 + index * 0.035) + index * 1.8 + late * late * 1.6));
+  const par = expectedArmy(index);
+  const pressure = 0.55 + Math.min(1.35, index * 0.02);
+  const opening = index < 4 ? 0.72 : 1;
+  const surge = 1 + Math.max(0, index - 18) * 0.028;
+  return Math.max(4, Math.round((par * pressure + index * 1.4) * opening * surge));
 }
 
 function crateHp(index: number): number {
-  return Math.round(18 + endlessDifficulty(index) * 18 + index * 2);
+  return Math.round(16 + expectedArmy(index) * 1.6 + index * 1.4);
 }
 
 function bossHp(index: number): number {
-  const late = Math.max(0, index - 7);
-  return Math.round(360 + expectedArmy(index) * 42 + index * 90 + late * late * 36);
+  const par = expectedArmy(index);
+  // Opening miniboss must be killable by a modest army; later castles track the par curve.
+  const late = Math.max(0, index - 18);
+  const body = index < 12 ? Math.max(32, par * 0.62) : par * (1.05 + Math.min(1.4, late * 0.03));
+  const seconds = index < 12 ? 4.8 : 6.6 + Math.min(7, late * 0.09);
+  const surge = 1 + late * 0.02;
+  return Math.round(body * 3.2 * seconds * surge);
 }
 
 function rangedDamage(index: number): number {
-  return Math.max(1, Math.round(1 + endlessDifficulty(index) * 0.35));
+  return Math.max(1, Math.round(1 + endlessDifficulty(index) * 0.18));
 }
 
 export function generateEndlessSegment(seed: number, index: number): EndlessSegment {
@@ -89,15 +104,15 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
     kind = 'gates';
     const math = scaledMathPair(i, rng);
     const flip = chance(rng, 0.5);
-    const offerMul = i < 3 || i % 8 === 0;
+    const offerMul = offersEndlessMultiply(i);
     const right = offerMul ? math.mul : { op: 'add' as const, value: Math.max(8, Math.round(math.add.value * 0.55)) };
     events.push(pairRow(zStart + 14, flip ? math.add : right, flip ? right : math.add));
-    if (chance(rng, 0.45)) {
+    if (i >= 2 && chance(rng, 0.45)) {
       events.push({ kind: 'crowd', z: zStart + 24, x: randInt(rng, -1, 1) * 1.2, count: crowdCount(i) });
     }
   } else if (cycle === 1) {
     kind = 'crowd';
-    events.push(singleGate(zStart + 8, { op: 'add', value: Math.max(4, Math.round(expectedArmy(i) * 0.25)) }));
+    events.push(singleGate(zStart + 8, { op: 'add', value: Math.max(4, Math.round(expectedArmy(i) * 0.12)) }));
     events.push({ kind: 'crowd', z: zStart + 20, x: pick(rng, [-1.6, 0, 1.6]), count: crowdCount(i) + 2 });
   } else if (cycle === 2) {
     kind = 'shootable';
@@ -122,7 +137,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
     const rewardRoll = rng();
     const reward =
       rewardRoll < 0.34
-        ? ({ type: 'soldiers', value: Math.max(8, Math.round(expectedArmy(i) * 0.4)) } as const)
+        ? ({ type: 'soldiers', value: Math.max(6, Math.round(expectedArmy(i) * 0.16)) } as const)
         : rewardRoll < 0.67
           ? ({ type: 'weapon', weapon: pick(rng, WEAPONS) } as const)
           : ({ type: 'atk', value: 0.35 + difficulty * 0.03 } as const);
@@ -133,10 +148,9 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
       hp: crateHp(i),
       reward,
     });
-    events.push(pairRow(zStart + 26, { op: 'add', value: Math.max(5, Math.round(expectedArmy(i) * 0.2)) }, { op: 'rate', value: 0.25 }));
+    events.push(pairRow(zStart + 26, { op: 'add', value: Math.max(5, Math.round(expectedArmy(i) * 0.1)) }, { op: 'rate', value: 0.25 }));
   } else if (cycle === 4) {
     kind = 'fork';
-    const math = scaledMathPair(i, rng);
     events.push({
       kind: 'fork',
       z: zStart + 4,
@@ -145,16 +159,16 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
         {
           x: -2.7,
           width: 2.3,
-          events: [singleGate(zStart + 16, { op: 'add', value: Math.max(10, Math.round(expectedArmy(i) * 0.7)) }, -2.7, 2.34)],
+          events: [singleGate(zStart + 16, { op: 'add', value: Math.max(8, Math.round(expectedArmy(i) * 0.28)) }, -2.7, 2.34)],
         },
         {
           x: 0,
           width: 2.3,
           events: [
             { kind: 'crowd', z: zStart + 14, x: 0, count: crowdCount(i) + 8 },
-            i % 2 === 0
-              ? singleGate(zStart + 24, { op: 'mul', value: Math.max(2, math.mul.value), golden: true }, 0, 2.34)
-              : singleGate(zStart + 24, { op: 'add', value: Math.max(16, Math.round(expectedArmy(i) * 1.1)) }, 0, 2.34),
+            i === 4
+              ? singleGate(zStart + 24, { op: 'mul', value: 2, golden: true }, 0, 2.34)
+              : singleGate(zStart + 24, { op: 'add', value: Math.max(12, Math.round(expectedArmy(i) * 0.32)) }, 0, 2.34),
           ],
         },
         {
@@ -181,7 +195,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
       count: Math.max(2, Math.round(2 + difficulty)),
       damage: rangedDamage(i),
     });
-    events.push(pairRow(zStart + 26, { op: 'add', value: Math.max(6, Math.round(expectedArmy(i) * 0.3)) }, { op: 'rate', value: 0.2 }));
+    events.push(pairRow(zStart + 26, { op: 'add', value: Math.max(6, Math.round(expectedArmy(i) * 0.12)) }, { op: 'rate', value: 0.2 }));
   }
 
   if (i > 2 && chance(rng, 0.22) && kind !== 'fork' && kind !== 'miniboss') {

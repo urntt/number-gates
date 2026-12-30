@@ -52,7 +52,7 @@ describe('campaign levels', () => {
     };
     expect(hp(12)).toBeGreaterThan(hp(8));
     expect(hp(8)).toBeGreaterThan(hp(4));
-    expect(hp(10)).toBeGreaterThan(8000);
+    expect(hp(10)).toBeGreaterThan(18000);
   });
 
   it('keeps risk-lane multipliers rewarding without exploding the late army', () => {

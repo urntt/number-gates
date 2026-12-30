@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   difficultyIncreases,
   endlessDifficulty,
+  expectedArmy,
   generateEndlessRun,
   generateEndlessSegment,
   isEndlessSegmentPassable,
+  offersEndlessMultiply,
   scaledMathPair,
 } from './endless.ts';
 import { mulberry32 } from './rng.ts';
@@ -41,9 +43,30 @@ describe('endless generator', () => {
     expect(early.add.op).toBe('add');
     expect(early.mul.op).toBe('mul');
     expect(late.add.value).toBeGreaterThan(early.add.value);
-    expect(late.mul.value).toBeGreaterThanOrEqual(2);
-    expect(late.mul.value).toBeLessThanOrEqual(3);
+    expect(late.mul.value).toBe(2);
     expect(scaledMathPair(20, rng).mul.value).toBe(2);
+    expect(expectedArmy(24)).toBeGreaterThan(expectedArmy(8));
+  });
+
+  it('offers multiply gates sparingly after the opening', () => {
+    expect(offersEndlessMultiply(0)).toBe(true);
+    expect(offersEndlessMultiply(4)).toBe(false);
+    expect(offersEndlessMultiply(8)).toBe(false);
+    expect(offersEndlessMultiply(16)).toBe(false);
+    let forkMuls = 0;
+    let forks = 0;
+    for (let index = 4; index < 68; index += 8) {
+      const segment = generateEndlessSegment(5, index);
+      forks += 1;
+      const fork = segment.events.find((event) => event.kind === 'fork');
+      const hasMul = fork?.kind === 'fork' && fork.lanes.some((lane) =>
+        lane.events.some((event) => event.kind === 'gateRow' && event.gates.some((gate) => gate.gate.op === 'mul')),
+      );
+      if (hasMul) forkMuls += 1;
+    }
+    expect(forks).toBeGreaterThan(4);
+    expect(forkMuls).toBeLessThan(forks);
+    expect(forkMuls).toBeGreaterThan(0);
   });
 
   it('raises late endless pressure instead of letting multipliers run away', () => {
@@ -59,6 +82,7 @@ describe('endless generator', () => {
     const earlyHp = hp(earlyBoss);
     const lateHp = hp(lateBoss);
     expect(earlyHp && earlyHp.kind === 'boss' && lateHp && lateHp.kind === 'boss' && lateHp.hp > earlyHp.hp).toBe(true);
+    expect(earlyHp && earlyHp.kind === 'boss' && earlyHp.hp < 1600).toBe(true);
   });
 
   it('keeps the opening endless crowds smaller than late packs', () => {
