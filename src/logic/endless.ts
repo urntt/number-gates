@@ -68,7 +68,8 @@ function crowdCount(index: number): number {
 }
 
 function crateHp(index: number): number {
-  return Math.round(16 + expectedArmy(index) * 1.6 + index * 1.4);
+  const damageScale = 1 + Math.min(6, Math.max(0, index) * 0.12);
+  return Math.round((16 + expectedArmy(index) * 1.6 + index * 1.4) * damageScale);
 }
 
 function bossHp(index: number): number {
@@ -79,7 +80,8 @@ function bossHp(index: number): number {
   const body = index < 12 ? Math.max(32, par * 0.62) : threat * (1.05 + Math.min(1.4, late * 0.03));
   const seconds = index < 12 ? 4.8 : 6.6 + Math.min(7, late * 0.09);
   const surge = 1 + late * 0.04;
-  return Math.round(body * 3.2 * seconds * surge);
+  const damageScale = 1 + Math.min(6, Math.max(0, index - 3) * 0.14);
+  return Math.round(body * 3.2 * seconds * surge * damageScale);
 }
 
 function rangedDamage(index: number): number {
@@ -98,7 +100,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
 
   if (i > 0 && cycle === 7) {
     kind = 'miniboss';
-    events.push(pairRow(zStart + 8, scaledMathPair(i, rng).add, { op: 'atk', value: 0.3 + difficulty * 0.04 }));
+    events.push(pairRow(zStart + 8, scaledMathPair(i, rng).add, { op: 'atk', value: 0.8 + difficulty * 0.16 }));
     events.push({
       kind: 'boss',
       z: zStart + 22,
@@ -145,7 +147,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
         ? ({ type: 'soldiers', value: Math.max(6, Math.round(expectedArmy(i) * 0.16)) } as const)
         : rewardRoll < 0.67
           ? ({ type: 'weapon', weapon: pick(rng, WEAPONS) } as const)
-          : ({ type: 'atk', value: 0.35 + difficulty * 0.03 } as const);
+          : ({ type: 'atk', value: 0.9 + difficulty * 0.12 } as const);
     events.push({
       kind: 'crate',
       z: zStart + 16,

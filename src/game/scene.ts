@@ -7,7 +7,11 @@ export class GameScene {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly sun: THREE.DirectionalLight;
+  night = false;
   shake = 0;
+  private hemi: THREE.HemisphereLight;
+  private fill: THREE.DirectionalLight;
+  private lampLights: THREE.PointLight[] = [];
   private road: THREE.Mesh;
   private shoulderL: THREE.Mesh;
   private shoulderR: THREE.Mesh;
@@ -24,6 +28,14 @@ export class GameScene {
   private dummy = new THREE.Object3D();
   private profile: QualityProfile = QUALITY.high;
   private props: THREE.InstancedMesh;
+  private cacti: THREE.InstancedMesh;
+  private lamps: THREE.InstancedMesh;
+  private pools: THREE.InstancedMesh;
+  private fences: THREE.InstancedMesh;
+  private barrels: THREE.InstancedMesh;
+  private signs: THREE.InstancedMesh;
+  private bridges: THREE.Group;
+  private theme: 'grass' | 'desert' | 'snow' | 'night' = 'grass';
   private camX = 0;
   private camY = 7.8;
   private camZ = -12;
@@ -42,7 +54,7 @@ export class GameScene {
 
     this.camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 220);
 
-    const hemi = new THREE.HemisphereLight('#fff7e8', '#6aa35a', 1.05);
+    this.hemi = new THREE.HemisphereLight('#fff7e8', '#6aa35a', 1.05);
     this.sun = new THREE.DirectionalLight('#fff4d2', 1.35);
     this.sun.position.set(8, 18, -6);
     this.sun.castShadow = true;
@@ -54,9 +66,14 @@ export class GameScene {
     this.sun.shadow.camera.top = 18;
     this.sun.shadow.camera.bottom = -18;
     this.sun.shadow.bias = -0.0008;
-    const fill = new THREE.DirectionalLight('#9ecbff', 0.32);
-    fill.position.set(-8, 8, 4);
-    this.scene.add(hemi, this.sun, this.sun.target, fill);
+    this.fill = new THREE.DirectionalLight('#9ecbff', 0.32);
+    this.fill.position.set(-8, 8, 4);
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.fill);
+    for (let i = 0; i < 4; i += 1) {
+      const lamp = new THREE.PointLight('#ffd7a1', 0, 16, 1.6);
+      this.lampLights.push(lamp);
+      this.scene.add(lamp);
+    }
 
     this.sky = new THREE.Mesh(
       new THREE.SphereGeometry(150, 28, 18),
@@ -121,13 +138,54 @@ export class GameScene {
       18,
     );
     this.props = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.28, 1.1, 0.28),
+      new THREE.CylinderGeometry(0.07, 0.09, 2.4, 6),
       new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.7 }),
-      24,
+      16,
     );
-    for (const mesh of [this.trees, this.bushes, this.rocks, this.hills, this.mountains, this.keeps, this.clouds, this.props]) {
+    this.cacti = new THREE.InstancedMesh(
+      makeCactusGeometry(),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
+      28,
+    );
+    this.lamps = new THREE.InstancedMesh(
+      makeLampGeometry(),
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, emissive: '#fbbf24', emissiveIntensity: 0.15 }),
+      12,
+    );
+    this.pools = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(1.7, 16),
+      new THREE.MeshBasicMaterial({ color: '#ffe7b0', transparent: true, opacity: 0, depthWrite: false }),
+      12,
+    );
+    this.fences = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.12, 0.7, 2.4),
+      new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.7 }),
+      16,
+    );
+    this.barrels = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.28, 0.3, 0.62, 8),
+      new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.55 }),
+      10,
+    );
+    this.signs = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.7, 0.46, 0.08),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.4, emissive: '#e2e8f0', emissiveIntensity: 0.08 }),
+      8,
+    );
+    this.bridges = new THREE.Group();
+    for (let i = 0; i < 2; i += 1) this.bridges.add(makeBridge());
+    this.scene.add(this.bridges);
+    for (const mesh of [this.trees, this.bushes, this.rocks, this.hills, this.mountains, this.keeps, this.clouds, this.props, this.cacti, this.lamps, this.pools, this.fences, this.barrels, this.signs]) {
       mesh.frustumCulled = false;
       this.scene.add(mesh);
+    }
+    this.pools.rotation.x = 0;
+    for (let i = 0; i < 12; i += 1) {
+      this.dummy.rotation.set(-Math.PI / 2, 0, 0);
+      this.dummy.position.set(0, -20, 0);
+      this.dummy.scale.setScalar(1);
+      this.dummy.updateMatrix();
+      this.pools.setMatrixAt(i, this.dummy.matrix);
     }
     this.trees.castShadow = true;
     this.bushes.castShadow = true;
@@ -137,25 +195,54 @@ export class GameScene {
 
   setTheme(levelId: number): void {
     const theme = levelId <= 3 ? 'grass' : levelId <= 6 ? 'desert' : levelId <= 9 ? 'snow' : 'night';
-    const ground = theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : theme === 'night' ? '#3f2a28' : '#5f9a52';
-    const shoulder = theme === 'desert' ? '#e7c98a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#7c2d12' : '#c3c48a';
-    const sky = theme === 'desert' ? '#f0c27a' : theme === 'snow' ? '#d6e6f5' : theme === 'night' ? '#1e1b2e' : '#8ec8f5';
+    this.theme = theme;
+    this.night = theme === 'night';
+    const ground = theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : theme === 'night' ? '#1c1917' : '#5f9a52';
+    const shoulder = theme === 'desert' ? '#e7c98a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#3f2a28' : '#c3c48a';
+    const sky = theme === 'desert' ? '#f0c27a' : theme === 'snow' ? '#d6e6f5' : theme === 'night' ? '#070b16' : '#8ec8f5';
     (this.ground.material as THREE.MeshStandardMaterial).color.set(ground);
     (this.shoulderL.material as THREE.MeshStandardMaterial).color.set(shoulder);
     this.scene.background = new THREE.Color(sky);
-    const foliage = theme === 'desert' ? '#e7c27a' : theme === 'snow' ? '#f8fbff' : theme === 'night' ? '#7f1d1d' : '#ffffff';
-    this.trees.visible = theme !== 'desert';
-    this.bushes.visible = theme !== 'desert';
-    const tint = new THREE.Color(foliage);
-    for (let i = 0; i < 56; i += 1) this.trees.setColorAt(i, tint);
-    for (let i = 0; i < 40; i += 1) this.bushes.setColorAt(i, tint);
-    if (this.trees.instanceColor) this.trees.instanceColor.needsUpdate = true;
-    if (this.bushes.instanceColor) this.bushes.instanceColor.needsUpdate = true;
-    (this.hills.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#c4a46a' : theme === 'snow' ? '#e8eef5' : theme === 'night' ? '#3f2a32' : '#6f8f78');
-    (this.mountains.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#d6b27a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#2a2238' : '#7f93a8');
-    (this.sky.material as THREE.MeshBasicMaterial).color.set(theme === 'desert' ? '#ffd7a1' : theme === 'snow' ? '#e8f2fb' : theme === 'night' ? '#6d5a78' : '#ffffff');
-    (this.props.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#a16207' : theme === 'snow' ? '#94a3b8' : theme === 'night' ? '#7c2d12' : '#78716c');
-    if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.set(theme === 'night' ? '#2a2238' : theme === 'desert' ? '#f3d7a1' : theme === 'snow' ? '#e2eef8' : '#c5ddf2');
+    this.trees.visible = theme === 'grass' || theme === 'snow' || theme === 'night';
+    this.bushes.visible = theme === 'grass' || theme === 'snow';
+    this.cacti.visible = theme === 'desert';
+    this.trees.geometry = theme === 'snow' ? makeSnowTreeGeometry() : theme === 'night' ? makeNightTreeGeometry() : makeTreeGeometry();
+    this.bushes.geometry = theme === 'snow' ? makeSnowBushGeometry() : makeBushGeometry();
+    (this.hills.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#c4a46a' : theme === 'snow' ? '#e8eef5' : theme === 'night' ? '#1e1b2e' : '#6f8f78');
+    (this.mountains.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#d6b27a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#12101c' : '#7f93a8');
+    (this.sky.material as THREE.MeshBasicMaterial).color.set(theme === 'desert' ? '#ffd7a1' : theme === 'snow' ? '#e8f2fb' : theme === 'night' ? '#1a2238' : '#ffffff');
+    (this.props.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#a16207' : theme === 'snow' ? '#94a3b8' : theme === 'night' ? '#44403c' : '#78716c');
+    (this.fences.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#a16207' : theme === 'snow' ? '#cbd5e1' : theme === 'night' ? '#57534e' : '#d6d3d1');
+    (this.barrels.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#7f1d1d' : theme === 'desert' ? '#92400e' : '#b45309');
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.set(theme === 'night' ? '#0b1020' : theme === 'desert' ? '#f3d7a1' : theme === 'snow' ? '#e2eef8' : '#c5ddf2');
+      this.scene.fog.near = theme === 'night' ? 22 : 36;
+      this.scene.fog.far = theme === 'night' ? 110 : 150;
+    }
+    if (this.night) {
+      this.hemi.color.set('#9db4ff');
+      this.hemi.groundColor.set('#1c1917');
+      this.hemi.intensity = 0.28;
+      this.sun.color.set('#c7d7ff');
+      this.sun.intensity = 0.42;
+      this.fill.intensity = 0.08;
+      this.renderer.toneMappingExposure = 0.92;
+      (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4;
+      (this.pools.material as THREE.MeshBasicMaterial).opacity = 0.34;
+      (this.signs.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.7;
+    } else {
+      this.hemi.color.set('#fff7e8');
+      this.hemi.groundColor.set(theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : '#6aa35a');
+      this.hemi.intensity = 1.05;
+      this.sun.color.set('#fff4d2');
+      this.sun.intensity = 1.35;
+      this.fill.intensity = 0.32;
+      this.renderer.toneMappingExposure = 1.12;
+      (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.12;
+      (this.pools.material as THREE.MeshBasicMaterial).opacity = 0;
+      (this.signs.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.08;
+    }
+    for (const lamp of this.lampLights) lamp.intensity = this.night ? 2.4 : 0;
   }
 
   setQuality(quality: QualityId): void {
@@ -175,7 +262,7 @@ export class GameScene {
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const jx = (Math.random() - 0.5) * this.shake * 0.22;
     const jy = (Math.random() - 0.5) * this.shake * 0.14;
-    const pull = Math.min(16.5, Math.log2(Math.max(1, armyCount)) * 1.35);
+    const pull = Math.min(18.5, Math.log2(Math.max(1, armyCount)) * 1.5);
     const fov = 50 + Math.min(8, pull * 0.5);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = fov;
@@ -199,10 +286,10 @@ export class GameScene {
     this.shoulderL.position.z = z + 140;
     this.shoulderR.position.z = z + 140;
     this.roadTex.offset.y = -z * 0.085;
-    this.sun.position.set(x + 9, 18, z - 5);
+    this.sun.position.set(x + (this.night ? -6 : 9), this.night ? 16 : 18, z - 5);
     this.sun.target.position.set(x, 0, z + 8);
     this.sun.target.updateMatrixWorld();
-    this.placeScenery(z);
+    this.placeScenery(z, x);
   }
 
   addShake(amount: number): void {
@@ -218,7 +305,7 @@ export class GameScene {
     return { x: (v.x * 0.5 + 0.5) * width, y: (-v.y * 0.5 + 0.5) * height };
   }
 
-  private placeScenery(z: number): void {
+  private placeScenery(z: number, x = 0): void {
     const treeCount = this.profile.scenery;
     for (let i = 0; i < 56; i += 1) {
       if (i >= treeCount) {
@@ -301,16 +388,97 @@ export class GameScene {
     }
     this.clouds.instanceMatrix.needsUpdate = true;
 
-    for (let i = 0; i < 24; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       const side = i % 2 === 0 ? -1 : 1;
-      const kind = i % 4;
-      this.dummy.position.set(side * (5.6 + (i % 3) * 0.25), kind === 3 ? 1.3 : 0.45, z - 8 + ((i * 7.1) % 90));
-      this.dummy.scale.set(kind === 1 ? 0.7 : 1, kind === 3 ? 2.2 : kind === 2 ? 0.8 : 1, kind === 0 ? 2.4 : 1);
+      this.dummy.position.set(side * 5.55, 1.2, z - 8 + ((i * 7.1) % 90));
+      this.dummy.scale.set(1, 1, 1);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.updateMatrix();
       this.props.setMatrixAt(i, this.dummy.matrix);
     }
     this.props.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < 28; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.dummy.position.set(side * (6.4 + (i % 4) * 0.5), 0, z - 14 + ((i * 6.2) % 92));
+      this.dummy.scale.setScalar(this.theme === 'desert' ? 0.9 + (i % 3) * 0.12 : 0);
+      this.dummy.rotation.set(0, i * 0.5, 0);
+      this.dummy.updateMatrix();
+      this.cacti.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.cacti.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < 16; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.dummy.position.set(side * 6.15, 0.42, z - 6 + ((i * 8.4) % 88));
+      this.dummy.scale.set(1, 1, 1);
+      this.dummy.rotation.set(0, 0, 0);
+      this.dummy.updateMatrix();
+      this.fences.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.fences.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < 10; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.dummy.position.set(side * 5.7, 0.31, z - 4 + ((i * 11.3) % 80));
+      this.dummy.scale.setScalar(1);
+      this.dummy.rotation.set(0, i, 0);
+      this.dummy.updateMatrix();
+      this.barrels.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.barrels.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < 8; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      this.dummy.position.set(side * 5.85, 1.15, z + 4 + ((i * 13.5) % 84));
+      this.dummy.scale.setScalar(1);
+      this.dummy.rotation.set(0, side > 0 ? -0.4 : 0.4, 0);
+      this.dummy.updateMatrix();
+      this.signs.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.signs.instanceMatrix.needsUpdate = true;
+
+    const lampZs: number[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const zz = z - 10 + ((i * 9.2) % 96);
+      lampZs.push(zz);
+      this.dummy.position.set(side * 5.35, 0, zz);
+      this.dummy.scale.setScalar(1);
+      this.dummy.rotation.set(0, side > 0 ? Math.PI : 0, 0);
+      this.dummy.updateMatrix();
+      this.lamps.setMatrixAt(i, this.dummy.matrix);
+      this.dummy.rotation.set(-Math.PI / 2, 0, 0);
+      this.dummy.position.set(side * 3.4, 0.05, zz);
+      this.dummy.scale.setScalar(this.night ? 1 : 0);
+      this.dummy.updateMatrix();
+      this.pools.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.lamps.instanceMatrix.needsUpdate = true;
+    this.pools.instanceMatrix.needsUpdate = true;
+
+    const ranked = lampZs
+      .map((zz, i) => ({ zz, i, d: Math.abs(zz - z) }))
+      .sort((a, b) => a.d - b.d);
+    for (let i = 0; i < this.lampLights.length; i += 1) {
+      const pick = ranked[i];
+      const light = this.lampLights[i]!;
+      if (!pick || !this.night) {
+        light.intensity = 0;
+        continue;
+      }
+      const side = pick.i % 2 === 0 ? -1 : 1;
+      light.position.set(side * 4.6, 2.5, pick.zz);
+      light.intensity = 2.6;
+    }
+
+    this.bridges.children.forEach((bridge, i) => {
+      const span = 78;
+      const zz = z + 36 + i * span - ((z * 0.15) % span);
+      bridge.position.set(0, 0, zz);
+      bridge.visible = true;
+    });
+    void x;
   }
 }
 
@@ -364,6 +532,75 @@ function makeRoadTexture(): THREE.CanvasTexture {
   tex.repeat.set(1, 20);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function makeSnowTreeGeometry(): THREE.BufferGeometry {
+  const trunk = colored(new THREE.CylinderGeometry(0.1, 0.15, 0.7, 6), '#6b5344');
+  trunk.translate(0, 0.35, 0);
+  const crown = colored(new THREE.ConeGeometry(0.82, 1.4, 7), '#e8f4ff');
+  crown.translate(0, 1.3, 0);
+  const crown2 = colored(new THREE.ConeGeometry(0.52, 0.9, 7), '#f8fbff');
+  crown2.translate(0, 1.9, 0);
+  return mergeParts([trunk, crown, crown2]);
+}
+
+function makeNightTreeGeometry(): THREE.BufferGeometry {
+  const trunk = colored(new THREE.CylinderGeometry(0.1, 0.16, 0.8, 6), '#3f2a22');
+  trunk.translate(0, 0.4, 0);
+  const crown = colored(new THREE.ConeGeometry(0.7, 1.5, 6), '#3f1d1d');
+  crown.translate(0, 1.35, 0);
+  const crown2 = colored(new THREE.ConeGeometry(0.46, 0.9, 6), '#7f1d1d');
+  crown2.translate(0, 1.95, 0);
+  return mergeParts([trunk, crown, crown2]);
+}
+
+function makeSnowBushGeometry(): THREE.BufferGeometry {
+  const a = colored(new THREE.SphereGeometry(0.3, 7, 6), '#f8fafc');
+  a.translate(0, 0.24, 0);
+  const b = colored(new THREE.SphereGeometry(0.2, 7, 6), '#e2e8f0');
+  b.translate(0.2, 0.2, 0.05);
+  return mergeParts([a, b]);
+}
+
+function makeCactusGeometry(): THREE.BufferGeometry {
+  const body = colored(new THREE.CylinderGeometry(0.16, 0.2, 1.15, 7), '#3f7d4e');
+  body.translate(0, 0.58, 0);
+  const arm = colored(new THREE.CylinderGeometry(0.08, 0.09, 0.46, 6), '#4d9a5c');
+  arm.rotateZ(Math.PI / 2);
+  arm.translate(0.28, 0.72, 0);
+  const tip = colored(new THREE.CylinderGeometry(0.08, 0.08, 0.28, 6), '#4d9a5c');
+  tip.translate(0.48, 0.9, 0);
+  return mergeParts([body, arm, tip]);
+}
+
+function makeLampGeometry(): THREE.BufferGeometry {
+  const pole = colored(new THREE.CylinderGeometry(0.05, 0.07, 2.5, 6), '#44403c');
+  pole.translate(0, 1.25, 0);
+  const arm = colored(new THREE.BoxGeometry(0.55, 0.06, 0.06), '#44403c');
+  arm.translate(0.22, 2.42, 0);
+  const bulb = colored(new THREE.SphereGeometry(0.16, 8, 6), '#fde68a');
+  bulb.translate(0.46, 2.28, 0);
+  return mergeParts([pole, arm, bulb]);
+}
+
+function makeBridge(): THREE.Group {
+  const group = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.78 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.38, 2.4), stone);
+  deck.position.y = 4.15;
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.16, 0.16), stone);
+  rail.position.set(0, 4.5, 1.05);
+  const railB = rail.clone();
+  railB.position.z = -1.05;
+  for (const side of [-1, 1]) {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(0.7, 4.1, 1.1), stone);
+    pier.position.set(side * 5.1, 2.05, 0);
+    group.add(pier);
+  }
+  const lip = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.22, 2.6), new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.7 }));
+  lip.position.y = 3.9;
+  group.add(deck, rail, railB, lip);
+  return group;
 }
 
 function makeTreeGeometry(): THREE.BufferGeometry {

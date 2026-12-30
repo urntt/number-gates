@@ -64,4 +64,14 @@ describe('army formation', () => {
     expect(Math.max(...mechX)).toBeLessThan(3.1);
     for (const slot of slots) expect(Math.abs(slot.x)).toBeLessThan(3.4);
   });
+
+  it('keeps a fork-lane army inside the lane', () => {
+    const units = visualComposition(200);
+    const members = units.map((unit) => ({ tier: unit.tier, scale: SCALE[unit.tier] }));
+    const slots = layoutArmy(members, 2.7, 10, { maxWidth: 2.15, depthDir: -1 });
+    for (const slot of slots) {
+      expect(slot.x).toBeGreaterThanOrEqual(2.7 - 1.08);
+      expect(slot.x).toBeLessThanOrEqual(2.7 + 1.08);
+    }
+  });
 });

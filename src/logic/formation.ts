@@ -102,7 +102,9 @@ export function layoutArmy(
   const limit = width * 0.5;
   for (let i = 0; i < slots.length; i += 1) {
     const radius = unitRadius(members[i]!);
-    slots[i]!.x = Math.min(originX + limit - radius, Math.max(originX - limit + radius, slots[i]!.x));
+    const lo = originX - limit + radius;
+    const hi = originX + limit - radius;
+    slots[i]!.x = lo > hi ? originX : Math.min(hi, Math.max(lo, slots[i]!.x));
   }
   return slots;
 }

@@ -63,6 +63,8 @@ describe('gate math', () => {
     expect(applyGate(army(12), gate, 20).count).toBe(112);
     expect(formatGateLabel(gate, 0)).toBe('-10');
     expect(formatGateLabel(gate, 10)).toBe('+10');
+    expect(formatGateLabel({ op: 'atk', value: 1.5 })).toBe('攻+1.5');
+    expect(formatGateLabel({ op: 'rate', value: 0.4 })).toBe('速+0.4');
   });
 
   it('applies firepower gates without changing count', () => {

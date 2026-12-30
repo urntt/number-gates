@@ -55,6 +55,12 @@ describe('campaign levels', () => {
     expect(hp(10)).toBeGreaterThan(18000);
   });
 
+  it('gives level 2 a later attack gate after the add-or-multiply choice', () => {
+    const rows = collectGateRows(getLevel(2)!.events);
+    const later = rows.filter((row) => row.z > 100 && row.gates.some((gate) => gate.gate.op === 'atk'));
+    expect(later.length).toBeGreaterThan(0);
+  });
+
   it('keeps risk-lane multipliers rewarding without exploding the late army', () => {
     const muls: number[] = [];
     for (const level of LEVELS) {

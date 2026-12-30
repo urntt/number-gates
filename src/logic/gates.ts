@@ -103,14 +103,19 @@ export function formatGateLabel(gate: GateDef, hits = 0): string {
     case 'div':
       return `÷${live.value}`;
     case 'atk':
-      return `攻击+${live.value}`;
+      return `攻+${formatStat(live.value)}`;
     case 'rate':
-      return `射速+${live.value}`;
+      return `速+${formatStat(live.value)}`;
     case 'weapon':
       return weaponLabel(live.weapon ?? 'spread');
     default:
       return '?';
   }
+}
+
+function formatStat(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 export function weaponLabel(weapon: WeaponId): string {

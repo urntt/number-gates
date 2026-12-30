@@ -214,6 +214,8 @@ export class World {
   private dying: THREE.InstancedMesh;
   private playerShots: THREE.InstancedMesh;
   private playerCores: THREE.InstancedMesh;
+  private beam: THREE.Mesh;
+  private beamCore: THREE.Mesh;
   private shotMat: THREE.MeshBasicMaterial;
   private coreMat: THREE.MeshBasicMaterial;
   private enemyShots: THREE.InstancedMesh;
@@ -254,14 +256,23 @@ export class World {
     this.enemyRanged = this.makeCrowdMesh(soldierGeometry('heavy', true), rangedMat, 80);
     this.enemyElite = this.makeCrowdMesh(soldierGeometry('heavy', true), enemyMat, 24);
     this.dying = this.makeCrowdMesh(soldierGeometry('basic', true), enemyMat, 36);
-    const tracer = new THREE.CylinderGeometry(0.08, 0.04, 2.1, 6);
+    const tracer = new THREE.CylinderGeometry(0.16, 0.05, 1.35, 6);
     tracer.rotateX(Math.PI / 2);
-    this.shotMat = new THREE.MeshBasicMaterial({ color: '#ffe08a', transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.shotMat = new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.95, depthWrite: false });
     this.playerShots = new THREE.InstancedMesh(tracer, this.shotMat, MAX_BULLETS);
-    const core = new THREE.CylinderGeometry(0.034, 0.018, 1.9, 6);
-    core.rotateX(Math.PI / 2);
-    this.coreMat = new THREE.MeshBasicMaterial({ color: '#fffef6', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+    const core = new THREE.SphereGeometry(0.22, 8, 6);
+    this.coreMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 1, depthWrite: false });
     this.playerCores = new THREE.InstancedMesh(core, this.coreMat, MAX_BULLETS);
+    this.beam = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.18, 1),
+      new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.92, depthWrite: false }),
+    );
+    this.beam.visible = false;
+    this.beamCore = new THREE.Mesh(
+      new THREE.BoxGeometry(0.1, 0.1, 1),
+      new THREE.MeshBasicMaterial({ color: '#f0fdff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    this.beamCore.visible = false;
     this.playerShots.renderOrder = 3;
     this.playerCores.renderOrder = 4;
     const enemyTracer = new THREE.CylinderGeometry(0.03, 0.014, 0.48, 6);
@@ -293,6 +304,8 @@ export class World {
       this.dying,
       this.playerShots,
       this.playerCores,
+      this.beam,
+      this.beamCore,
       this.enemyShots,
       this.blobs,
       this.particles.mesh,
@@ -610,10 +623,11 @@ export class World {
       opacity: 1,
       side: THREE.DoubleSide,
     });
-    const signW = gate.shootable ? Math.min(3.15, width * 0.38) : Math.min(3.35, width * 0.62);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, 0.7), panel);
+    const signW = gate.shootable ? Math.min(3.5, Math.max(2.2, width * 0.78)) : Math.min(3.7, Math.max(2.15, width * 0.86));
+    const signH = gate.shootable ? 1.85 : 1.62;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), panel);
     const group = new THREE.Group();
-    mesh.position.set(0, 7.15, 0);
+    mesh.position.set(0, 5.55, 0);
     mesh.rotation.y = Math.PI;
     group.add(mesh);
     const frame = gateFrameColor(gate);
@@ -622,7 +636,7 @@ export class World {
       roughness: 0.32,
       metalness: 0.28,
       emissive: frame.glow,
-      emissiveIntensity: 0.42,
+      emissiveIntensity: this.view.night ? 1.15 : 0.55,
     });
     for (const side of [-1, 1]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 7.15, 0.22), frameMat);
@@ -768,24 +782,36 @@ export class World {
     arch.position.set(0, 1.92, -1.86);
     arch.rotation.y = Math.PI;
     const smoke = new THREE.Mesh(
-      new THREE.SphereGeometry(0.55, 8, 6),
-      new THREE.MeshBasicMaterial({ color: '#44403c', transparent: true, opacity: 0.55 }),
+      new THREE.SphereGeometry(0.95, 8, 6),
+      new THREE.MeshBasicMaterial({ color: '#292524', transparent: true, opacity: 0.72 }),
     );
     smoke.name = 'smoke';
     smoke.visible = false;
     smoke.position.set(0.4, 3.4, -0.4);
     group.add(smoke);
-    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.55, 0.08), new THREE.MeshStandardMaterial({ color: '#1c1917' }));
-    crackA.position.set(-1.7, 1.55, -1.05);
-    crackA.rotation.z = 0.45;
+    const crackMat = new THREE.MeshBasicMaterial({ color: '#1c1917' });
+    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.15, 0.12), crackMat);
+    crackA.position.set(-1.55, 1.45, -1.72);
+    crackA.rotation.z = 0.42;
     crackA.name = 'crack-a';
     crackA.visible = false;
     const crackB = crackA.clone();
-    crackB.position.set(1.85, 1.25, -1.05);
-    crackB.rotation.z = -0.35;
+    crackB.position.set(1.7, 1.2, -1.72);
+    crackB.rotation.z = -0.38;
     crackB.name = 'crack-b';
     crackB.visible = false;
-    group.add(crackA, crackB);
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.15, 0.22), new THREE.MeshBasicMaterial({ color: '#0c0a09' }));
+    hole.position.set(-1.7, 1.7, -1.7);
+    hole.name = 'hole';
+    hole.visible = false;
+    const fire = new THREE.Mesh(
+      new THREE.SphereGeometry(0.42, 8, 6),
+      new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.85 }),
+    );
+    fire.name = 'fire';
+    fire.visible = false;
+    fire.position.set(1.5, 2.3, -1.2);
+    group.add(crackA, crackB, hole, fire);
     const towerH = 5.4 + (style % 4) * 0.28;
     const towerL = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, towerH, 10), darkStone);
     towerL.position.set(-3.05, towerH / 2, 0.35);
@@ -979,6 +1005,10 @@ export class World {
           this.particles.burst(foe.x, 0.8, foe.z, '#fecdd3', 12, 2.4);
         }
         if (bullet.blast) {
+          this.particles.burst(bullet.x, 1.1, foe.z, '#fb923c', 14, 3.2);
+          this.particles.burst(bullet.x, 1.4, foe.z, '#fff7ed', 6, 2.2);
+          this.sfx.push('explode');
+          this.view.addShake(0.08);
           for (const other of this.foes) {
             if (other === foe || other.count <= 0) continue;
             if (Math.abs(other.z - foe.z) < 2.2 && Math.abs(other.x - foe.x) < 2.2) {
@@ -1002,7 +1032,8 @@ export class World {
         bullet.hitIds.add(boss.mesh.id);
         bullet.pierce -= 1;
         paintBadge(boss.tag, boss.name, { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
-        this.particles.burst(bullet.x, 1.6, boss.z, '#fda4af', 4, 1.6);
+        this.particles.burst(bullet.x, 1.6, boss.z, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 12 : 4, bullet.blast ? 2.8 : 1.6);
+        if (bullet.blast) this.sfx.push('explode');
         if (boss.hp <= 0) {
           boss.dead = true;
           boss.collapse = 1.7;
@@ -1076,6 +1107,16 @@ export class World {
         this.particles.burst(0, 2.2, boss.z, '#78716c', 16, 2.6);
         const crack = boss.mesh.getObjectByName(stage === 1 ? 'crack-a' : 'crack-b');
         if (crack) crack.visible = true;
+        if (stage === 1) {
+          const hole = boss.mesh.getObjectByName('hole');
+          if (hole) hole.visible = true;
+        }
+        if (stage === 2) {
+          const fire = boss.mesh.getObjectByName('fire');
+          if (fire) fire.visible = true;
+          const crackA = boss.mesh.getObjectByName('crack-a');
+          if (crackA) crackA.visible = true;
+        }
         const merlon = boss.mesh.getObjectByName(stage === 1 ? 'merlon-1' : 'merlon-5');
         if (merlon) merlon.visible = false;
         const merlonB = boss.mesh.getObjectByName(stage === 1 ? 'merlon-2' : 'merlon-4');
@@ -1326,11 +1367,13 @@ export class World {
     const buckets: Record<TierId, number> = { basic: 0, heavy: 0, mech: 0, giant: 0 };
     let blob = 0;
     const clashing = this.foes.some((foe) => foe.clashing && foe.count > 0);
+    const fork = this.forks.find((item) => this.z >= item.z && this.z <= item.z + item.length);
+    const lane = fork?.lanes.find((item) => Math.abs(this.x - item.x) <= item.width / 2 + 0.05);
     const armySlots = layoutArmy(
       units.map((unit) => ({ tier: unit.tier, scale: tierScale(unit.tier) })),
       this.x,
       this.z - 0.15,
-      { maxWidth: 5.8, depthDir: -1 },
+      { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 5.8, depthDir: -1 },
     );
     units.forEach((unit, i) => {
       const mesh = this.soldierMeshes[unit.tier];
@@ -1442,34 +1485,65 @@ export class World {
     markPoseDirty(this.dying);
     for (const mat of this.poseMats) setPoseTime(mat, this.time);
 
-    const shotColor = this.army.weapon === 'spread' ? '#86efac' : this.army.weapon === 'mg' ? '#fde047' : this.army.weapon === 'pierce' ? '#67e8f9' : this.army.weapon === 'blast' ? '#fb923c' : '#fff7cc';
-    this.shotMat.color.set(shotColor);
+    const palette = weaponShotColor(this.army.weapon);
+    this.shotMat.color.set(palette.trail);
+    this.coreMat.color.set(palette.core);
     let pi = 0;
     let ei = 0;
     for (const bullet of this.bullets) {
-      this.dummy.scale.set(1, 1, 1);
       this.dummy.rotation.set(0, 0, 0);
-      const long = this.army.weapon === 'pierce' ? 1.55 : this.army.weapon === 'blast' ? 1.25 : 1;
-      const fat = this.army.weapon === 'blast' ? 1.45 : this.army.weapon === 'mg' ? 0.85 : 1;
-      this.dummy.scale.set(fat, fat, long);
-      this.dummy.position.set(bullet.x, 0.78, bullet.z);
-      this.dummy.updateMatrix();
       if (bullet.enemy) {
         this.dummy.scale.set(1, 1, 1);
+        this.dummy.position.set(bullet.x, 0.78, bullet.z);
         this.dummy.updateMatrix();
         if (ei < 80) this.enemyShots.setMatrixAt(ei++, this.dummy.matrix);
-      } else if (pi < MAX_BULLETS) {
-        this.playerShots.setMatrixAt(pi, this.dummy.matrix);
-        this.dummy.scale.set(fat * 0.55, fat * 0.55, long);
-        this.dummy.updateMatrix();
-        this.playerCores.setMatrixAt(pi, this.dummy.matrix);
-        pi += 1;
+        continue;
       }
+      if (pi >= MAX_BULLETS) continue;
+      if (this.army.weapon === 'pierce') continue;
+      const rocket = this.army.weapon === 'blast';
+      const fat = rocket ? 2.1 : this.army.weapon === 'mg' ? 1.05 : this.army.weapon === 'spread' ? 1.15 : 1.2;
+      const trail = rocket ? 1.35 : 1;
+      this.dummy.scale.set(fat, fat, trail);
+      this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z - 0.42 - (pi % 4) * 0.28);
+      this.dummy.updateMatrix();
+      this.playerShots.setMatrixAt(pi, this.dummy.matrix);
+      this.dummy.scale.setScalar(rocket ? 1.35 : 1.15);
+      this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z - (pi % 4) * 0.28);
+      this.dummy.updateMatrix();
+      this.playerCores.setMatrixAt(pi, this.dummy.matrix);
+      if (rocket && Math.random() < 0.45) this.particles.burst(bullet.x, 0.9, bullet.z - 0.4, '#a8a29e', 1, 0.6);
+      pi += 1;
     }
     this.hideRest(this.playerShots, pi);
     this.hideRest(this.playerCores, pi);
     this.hideRest(this.enemyShots, ei);
     this.hideRest(this.blobs, blob);
+    this.syncBeam();
+  }
+
+  private syncBeam(): void {
+    const laser = this.army.weapon === 'pierce' && this.army.count > 0 && !this.failed;
+    if (!laser) {
+      this.beam.visible = false;
+      this.beamCore.visible = false;
+      return;
+    }
+    let targetZ = this.z + 14;
+    for (const foe of this.foes) {
+      if (foe.count > 0 && foe.z > this.z && foe.z < targetZ) targetZ = foe.z;
+    }
+    for (const boss of this.bosses) {
+      if (!boss.dead && boss.z > this.z && boss.z < targetZ + 2) targetZ = Math.min(targetZ, boss.z);
+    }
+    const len = Math.max(1.2, targetZ - this.z - 0.6);
+    const mid = this.z + 0.6 + len / 2;
+    for (const mesh of [this.beam, this.beamCore]) {
+      mesh.visible = true;
+      mesh.position.set(this.x, 1.05, mid);
+      mesh.rotation.set(0, 0, 0);
+      mesh.scale.set(1, 1, len);
+    }
   }
 
   private hideRest(mesh: THREE.InstancedMesh, used: number): void {
@@ -1506,6 +1580,14 @@ function formatGatePass(gate: GateDef, delta: number): string {
   if (gate.op === 'atk') return '攻击提升';
   if (gate.op === 'rate') return '射速提升';
   return '武器升级';
+}
+
+function weaponShotColor(weapon: WeaponId): { core: string; trail: string } {
+  if (weapon === 'spread') return { core: '#67e8f9', trail: '#06b6d4' };
+  if (weapon === 'mg') return { core: '#fb923c', trail: '#f97316' };
+  if (weapon === 'pierce') return { core: '#a5f3fc', trail: '#22d3ee' };
+  if (weapon === 'blast') return { core: '#fdba74', trail: '#ea580c' };
+  return { core: '#fde047', trail: '#eab308' };
 }
 
 function weaponName(weapon: WeaponId): string {

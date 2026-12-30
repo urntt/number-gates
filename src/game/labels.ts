@@ -70,16 +70,19 @@ export function paintLabel(
   roundRect(ctx, 28, 28, w - 56, h * 0.38, 36);
   ctx.fill();
   ctx.fillStyle = opts.fg;
-  ctx.font = `bold ${text.length > 4 ? 96 : 148}px sans-serif`;
+  const size = text.length > 5 ? 118 : text.length > 3 ? 156 : 196;
+  ctx.font = `bold ${size}px sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 10;
-  ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-  ctx.strokeText(text, w / 2, opts.sub ? h * 0.44 : h * 0.5);
-  ctx.fillText(text, w / 2, opts.sub ? h * 0.44 : h * 0.5);
+  ctx.lineWidth = 16;
+  ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+  ctx.strokeText(text, w / 2, opts.sub ? h * 0.42 : h * 0.5);
+  ctx.fillText(text, w / 2, opts.sub ? h * 0.42 : h * 0.5);
   if (opts.sub) {
-    ctx.font = 'bold 42px sans-serif';
-    ctx.fillText(opts.sub, w / 2, h * 0.66);
+    ctx.font = 'bold 48px sans-serif';
+    ctx.lineWidth = 8;
+    ctx.strokeText(opts.sub, w / 2, h * 0.68);
+    ctx.fillText(opts.sub, w / 2, h * 0.68);
   }
   if (opts.progress !== undefined) {
     ctx.fillStyle = 'rgba(0,0,0,0.28)';

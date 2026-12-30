@@ -1,5 +1,6 @@
 import { CHARACTERS, UPGRADES, upgradeCost } from '../logic/shop.ts';
 import { LEVELS } from '../logic/levels.ts';
+import { armyDps } from '../logic/combat.ts';
 import { weaponLabel } from '../logic/gates.ts';
 import type { QualityId, SaveData } from '../logic/types.ts';
 import type { WorldSnapshot } from './world.ts';
@@ -205,12 +206,13 @@ export class GameUI {
     this.root.innerHTML = `
       <div class="hud">
         <div class="hud-top">
-          <div class="chip">兵力<b id="hud-count">1</b></div>
-          <div class="chip">伤害<b id="hud-dmg">1.0</b></div>
-          <div class="chip">射速<b id="hud-rate">3.2</b></div>
-          <div class="chip">武器<b id="hud-wep">步枪</b></div>
+          <div class="chip"><span>兵力</span><b id="hud-count">1</b></div>
+          <div class="chip"><span>伤害</span><b id="hud-dmg">1.0</b></div>
+          <div class="chip"><span>射速</span><b id="hud-rate">3.2</b></div>
+          <div class="chip"><span>武器</span><b id="hud-wep">步枪</b></div>
           <button class="hud-btn" data-act="pause" aria-label="暂停">❚❚</button>
         </div>
+        <div class="hud-power" id="hud-power">火力 32</div>
         <div class="boss-wrap hidden" id="boss-wrap">
           <div class="boss-name" id="boss-name">城堡</div>
           <div class="progress boss"><span id="boss-bar"></span></div>
@@ -253,7 +255,9 @@ export class GameUI {
     setText('hud-count', formatCount(snap.army.count));
     setText('hud-dmg', snap.army.damage.toFixed(1));
     setText('hud-rate', snap.army.fireRate.toFixed(1));
-    setText('hud-wep', `${weaponIcon(snap.army.weapon)} ${weaponLabel(snap.army.weapon)}`);
+    setText('hud-wep', weaponLabel(snap.army.weapon));
+    setText('hud-power', `火力 ${formatPower(armyDps(snap.army))}`);
+    fitHudText();
     const bar = document.getElementById('hud-bar');
     if (bar) {
       const pct = snap.mode === 'campaign' ? snap.progress * 100 : Math.min(100, (snap.z % 200) / 2);
@@ -351,14 +355,6 @@ export class GameUI {
   }
 }
 
-function weaponIcon(weapon: string): string {
-  if (weapon === 'spread') return 'Ⅱ';
-  if (weapon === 'mg') return '⋙';
-  if (weapon === 'pierce') return '➤';
-  if (weapon === 'blast') return '✹';
-  return '▸';
-}
-
 function toggleRow(label: string, hint: string, on: boolean, key: string): string {
   return `<div class="card"><div class="card-copy"><b>${label}</b><small>${hint}</small></div><button class="${on ? '' : 'secondary'}" data-toggle="${key}">${on ? '开' : '关'}</button></div>`;
 }
@@ -369,7 +365,26 @@ function setText(id: string, value: string): void {
 }
 
 function formatCount(count: number): string {
-  if (count < 10000) return String(count);
-  if (count < 1000000) return `${(count / 1000).toFixed(count < 100000 ? 1 : 0)}k`;
+  if (count < 100000) return String(Math.floor(count));
+  if (count < 1000000) return `${(count / 1000).toFixed(0)}k`;
   return `${(count / 1000000).toFixed(1)}m`;
+}
+
+function formatPower(dps: number): string {
+  if (dps < 10000) return String(Math.round(dps));
+  if (dps < 1000000) return `${(dps / 1000).toFixed(1)}k`;
+  return `${(dps / 1000000).toFixed(1)}m`;
+}
+
+function fitHudText(): void {
+  for (const id of ['hud-count', 'hud-dmg', 'hud-rate', 'hud-wep', 'hud-power']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.style.fontSize = '';
+    let size = Number.parseFloat(getComputedStyle(el).fontSize) || 16;
+    while (el.scrollWidth > el.clientWidth + 1 && size > 10) {
+      size -= 1;
+      el.style.fontSize = `${size}px`;
+    }
+  }
 }

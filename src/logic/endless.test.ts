@@ -84,7 +84,7 @@ describe('endless generator', () => {
     const earlyHp = hp(earlyBoss);
     const lateHp = hp(lateBoss);
     expect(earlyHp && earlyHp.kind === 'boss' && lateHp && lateHp.kind === 'boss' && lateHp.hp > earlyHp.hp).toBe(true);
-    expect(earlyHp && earlyHp.kind === 'boss' && earlyHp.hp < 1600).toBe(true);
+    expect(earlyHp && earlyHp.kind === 'boss' && earlyHp.hp < 2800).toBe(true);
   });
 
   it('keeps the opening endless crowds smaller than late packs', () => {
