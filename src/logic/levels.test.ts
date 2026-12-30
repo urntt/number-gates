@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectGateRows, getLevel, LANE_GATE_WIDTH, LEVELS, levelLength, parseLevel, ROAD_HALF } from './levels.ts';
+import { collectGateRows, GATE_ROW_GAP, getLevel, LANE_GATE_WIDTH, LEVELS, levelLength, parseLevel, ROAD_HALF } from './levels.ts';
 import { compareAddVsMul } from './gates.ts';
 import { gateRowCovers } from './pick.ts';
 
@@ -57,7 +57,7 @@ describe('campaign levels', () => {
 
   it('gives level 2 an early attack choice and a later attack gate', () => {
     const rows = collectGateRows(getLevel(2)!.events);
-    const early = rows.find((row) => row.z < 50 && row.gates.some((gate) => gate.gate.op === 'atk') && row.gates.some((gate) => gate.gate.op === 'add'));
+    const early = rows.find((row) => row.z < 70 && row.gates.some((gate) => gate.gate.op === 'atk') && row.gates.some((gate) => gate.gate.op === 'add'));
     expect(early).toBeTruthy();
     const later = rows.filter((row) => row.z > 100 && row.gates.some((gate) => gate.gate.op === 'atk'));
     expect(later.length).toBeGreaterThan(0);
@@ -91,6 +91,31 @@ describe('campaign levels', () => {
       }
     }
     expect(LANE_GATE_WIDTH).toBeGreaterThan(2.3);
+  });
+
+  it('spaces gate rows so only about two decisions read at once', () => {
+    for (const level of LEVELS) {
+      const zs = [...new Set(collectGateRows(level.events).map((row) => row.z))].sort((a, b) => a - b);
+      for (let i = 1; i < zs.length; i += 1) {
+        expect(zs[i]! - zs[i - 1]!).toBeGreaterThanOrEqual(GATE_ROW_GAP);
+      }
+    }
+  });
+
+  it('puts most shootable gates beside an alternative choice', () => {
+    let shootRows = 0;
+    let paired = 0;
+    for (const level of LEVELS) {
+      for (const row of collectGateRows(level.events)) {
+        if (!row.gates.some((gate) => gate.gate.shootable)) continue;
+        shootRows += 1;
+        if (row.gates.length > 1) paired += 1;
+      }
+    }
+    expect(shootRows).toBeGreaterThan(3);
+    expect(paired).toBeGreaterThan(shootRows / 2);
+    const level3 = collectGateRows(getLevel(3)!.events).find((row) => row.gates.some((gate) => gate.gate.shootable));
+    expect(level3?.gates).toHaveLength(1);
   });
 
   it('parses valid level objects and rejects broken ones', () => {

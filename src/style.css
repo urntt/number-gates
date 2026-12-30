@@ -276,6 +276,23 @@ button:active { transform: translateY(1px); }
 .bonus-strip small { color: var(--muted); font-size: 11px; }
 .card small, .map-node small { color: var(--muted); line-height: 1.35; }
 .map-node.locked { opacity: 0.5; }
+.map-node.current { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(245,197,66,0.45); }
+.biome-block { display: grid; gap: 8px; margin-bottom: 12px; }
+.biome-block h3 { margin: 4px 2px 0; font-size: 13px; letter-spacing: 2px; color: var(--gold-2); }
+.screen-in { animation: sheet-in 0.28s ease; }
+.shop-card.poor { opacity: 0.72; }
+.shop-card.maxed { border-color: rgba(245,197,66,0.35); }
+.shop-card.bought { animation: buy-pop 0.45s ease; }
+@keyframes buy-pop { 0% { transform: scale(1); } 40% { transform: scale(1.03); box-shadow: 0 0 0 2px rgba(245,197,66,0.55); } 100% { transform: none; } }
+.coach {
+  position: absolute; left: 12px; right: 12px; top: calc(78px + var(--safe-top));
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 14px;
+  background: #0c1424; border: 1px solid rgba(255,255,255,0.18);
+  color: #f8fafc; pointer-events: auto;
+}
+.coach p { margin: 0; flex: 1; font-size: 13px; line-height: 1.4; }
+.coach button { width: auto; padding: 6px 10px; font-size: 12px; }
 .node-id {
   width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto;
   background: linear-gradient(180deg, var(--gold-2), var(--gold)); color: #2a1c00; font-weight: 800;

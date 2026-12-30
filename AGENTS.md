@@ -42,6 +42,9 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - HUD chips stay opaque and single-line at 360×640 and 430×932, including 15000 troops and two-digit damage
 - UI text uses the bundled Noto Sans SC subset so small Chinese labels keep their correct glyphs
 - Roadside bridges sit above gate signs, with rails and a shallow arch that do not cover the numbers
+- Campaign gate rows stay at least 18 apart, and only the next two gate rows stay visible
+- Most shootable gates sit beside an alternative gate
+- The first level 1 run shows a skippable coach for moving, gates, crates, and shootable gates
 - Endless generation must stay seedable: same seed + index => same segment
 - Keep endless multiply gates sparse, cap late expected army size, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts
 - Prefer data edits in level/endless tables over scattering magic numbers through the renderer

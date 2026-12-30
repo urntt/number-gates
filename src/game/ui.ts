@@ -59,19 +59,30 @@ export class GameUI {
 
   levels(save: SaveData, onPick: (id: number) => void, onBack: () => void): void {
     this.clear();
-    const cards = LEVELS.map((level) => {
-      const locked = level.id > save.unlockedLevel;
-      const stars = save.stars[String(level.id)] ?? 0;
-      return `<button class="map-node ${locked ? 'locked' : ''}" data-level="${level.id}" ${locked ? 'disabled' : ''}>
-        <span class="node-id">${level.id}</span>
-        <span class="node-copy"><b>${level.name}</b><small>${locked ? '通关上一关后解锁' : level.nameEn}</small></span>
-        <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
-      </button>`;
+    const biomes = [
+      { title: '草地', ids: [1, 2, 3] },
+      { title: '沙漠', ids: [4, 5, 6] },
+      { title: '雪地', ids: [7, 8, 9] },
+      { title: '夜战', ids: [10, 11, 12] },
+    ];
+    const sections = biomes.map((biome) => {
+      const cards = biome.ids.map((id) => {
+        const level = LEVELS.find((item) => item.id === id)!;
+        const locked = level.id > save.unlockedLevel;
+        const current = level.id === save.unlockedLevel;
+        const stars = save.stars[String(level.id)] ?? 0;
+        return `<button class="map-node ${locked ? 'locked' : ''} ${current ? 'current' : ''}" data-level="${level.id}" ${locked ? 'disabled' : ''}>
+          <span class="node-id">${level.id}</span>
+          <span class="node-copy"><b>${level.name}</b><small>${locked ? '通关上一关后解锁' : current ? '当前关卡' : level.nameEn}</small></span>
+          <div class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+        </button>`;
+      }).join('');
+      return `<section class="biome-block"><h3>${biome.title}</h3>${cards}</section>`;
     }).join('');
     this.root.innerHTML = `
-      <div class="screen solid interactive">
+      <div class="screen solid interactive screen-in">
         <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>关卡地图</h2><span class="pill">金币 ${save.coins}</span></header>
-        <div class="map-list">${cards}</div>
+        <div class="map-list">${sections}</div>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((btn) => {
       btn.addEventListener('click', () => onPick(Number(btn.dataset.level)));
@@ -86,15 +97,16 @@ export class GameUI {
       const level = save.upgrades[up.id];
       const maxed = level >= up.maxLevel;
       const cost = upgradeCost(up, level);
+      const poor = !maxed && save.coins < cost;
       const pct = Math.round((level / up.maxLevel) * 100);
-      return `<div class="card shop-card">
+      return `<div class="card shop-card ${poor ? 'poor' : ''} ${maxed ? 'maxed' : ''}" data-shop="${up.id}">
         <div class="avatar">${icons[up.id]}</div>
-        <div class="card-copy"><b>${up.name}</b><small>Lv.${level} · ${up.describe(level)}</small><div class="meter"><span style="width:${pct}%"></span></div></div>
-        <button data-up="${up.id}" ${maxed || save.coins < cost ? 'disabled' : ''}>${maxed ? '满级' : `${cost} 金币`}</button>
+        <div class="card-copy"><b>${up.name}</b><small>等级 ${level} / ${up.maxLevel} · ${up.describe(level)}</small><div class="meter"><span style="width:${pct}%"></span></div></div>
+        <button data-up="${up.id}" ${maxed || poor ? 'disabled' : ''}>${maxed ? '满级' : poor ? `${cost} 金币 · 不足` : `${cost} 金币`}</button>
       </div>`;
     }).join('');
     this.root.innerHTML = `
-      <div class="screen solid interactive">
+      <div class="screen solid interactive screen-in">
         <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>升级商店</h2><span class="pill">金币 ${save.coins}</span></header>
         <p class="lead">金币来自关卡与无尽模式，升级会立刻作用于下一局。</p>
         <div class="bonus-strip">
@@ -121,15 +133,10 @@ export class GameUI {
         : ch.unlock === 'shop'
           ? `<button data-buy="${ch.id}" ${save.coins < ch.cost ? 'disabled' : ''}>${ch.cost} 金币</button>`
           : `<button disabled>关卡救援</button>`;
-      const bonus = [
-        ch.startBonus ? `开局+${ch.startBonus}` : '',
-        ch.damageBonus ? `伤害+${Math.round(ch.damageBonus * 100)}%` : '',
-        ch.fireRateBonus ? `射速+${Math.round(ch.fireRateBonus * 100)}%` : '',
-      ].filter(Boolean).join(' · ') || '无额外加成';
-      return `<div class="card char-card ${selected ? 'selected' : ''}"><div class="avatar ${ch.id}">${ch.name.slice(0, 1)}</div><div class="card-copy"><b>${ch.name}</b><small>${ch.blurb}</small><small>${bonus}</small></div>${action}</div>`;
+      return `<div class="card char-card ${selected ? 'selected' : ''}"><div class="avatar ${ch.id}">${ch.name.slice(0, 1)}</div><div class="card-copy"><b>${ch.name}</b><small>${ch.blurb}</small><small>${ch.effect}</small></div>${action}</div>`;
     }).join('');
     this.root.innerHTML = `
-      <div class="screen solid interactive">
+      <div class="screen solid interactive screen-in">
         <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>角色收藏</h2><span class="pill">金币 ${save.coins}</span></header>
         <div class="char-list">${rows}</div>
         <p class="screen-foot">选用角色会改变部队外观，并带上对应加成。</p>
@@ -152,7 +159,7 @@ export class GameUI {
     this.clear();
     const q = save.settings.quality;
     this.root.innerHTML = `
-      <div class="screen solid interactive">
+      <div class="screen solid interactive screen-in">
         <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>设置</h2><span></span></header>
         <div class="shop-list">
           <div class="card">
@@ -181,24 +188,27 @@ export class GameUI {
     this.bind({ back: onBack });
   }
 
-  tutorial(onDone: () => void): void {
-    this.clear();
-    this.root.innerHTML = `
-      <div class="screen overlay interactive">
-        <div class="sheet">
-          <div class="logo-mark small">门</div>
-          <h2>怎么玩</h2>
-          <ol class="tutorial-list">
-            <li>左右滑动，部队会跟着你移动。</li>
-            <li>穿过绿色加号门或蓝色乘号门，避开红色减益门。</li>
-            <li>金色门收益更高；紫色门提升攻击、射速或武器。</li>
-            <li>有的门可以先射击升级，数字会变大。</li>
-            <li>分岔路要按当前兵力选择风险和收益。</li>
-          </ol>
-          <button data-act="done">开始战斗</button>
-        </div>
-      </div>`;
-    this.bind({ done: onDone });
+  coach(step: string, onSkip: () => void): void {
+    let panel = this.root.querySelector<HTMLElement>('#coach');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'coach';
+      panel.className = 'coach interactive';
+      panel.innerHTML = `<p id="coach-copy"></p><button data-act="skip">跳过</button>`;
+      this.root.appendChild(panel);
+      panel.querySelector('[data-act="skip"]')?.addEventListener('click', onSkip);
+    }
+    const copy = panel.querySelector('#coach-copy');
+    if (copy) copy.textContent = step;
+  }
+
+  hideCoach(): void {
+    this.root.querySelector('#coach')?.remove();
+  }
+
+  pulseShop(id?: string): void {
+    const card = id ? this.root.querySelector(`[data-shop="${id}"]`) : this.root.querySelector('.shop-card');
+    card?.classList.add('bought');
   }
 
   hud(onPause: () => void): void {

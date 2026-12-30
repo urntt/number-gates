@@ -46,7 +46,10 @@ export interface CharacterDef {
   startBonus: number;
   damageBonus: number;
   fireRateBonus: number;
+  coinBonus: number;
+  shield: number;
   blurb: string;
+  effect: string;
 }
 
 export const CHARACTERS: CharacterDef[] = [
@@ -58,17 +61,23 @@ export const CHARACTERS: CharacterDef[] = [
     startBonus: 0,
     damageBonus: 0,
     fireRateBonus: 0,
+    coinBonus: 0,
+    shield: 0,
     blurb: '最初的一名士兵。',
+    effect: '无额外效果',
   },
   {
     id: 'ranger',
     name: '游骑兵',
     cost: 180,
     unlock: 'shop',
-    startBonus: 1,
-    damageBonus: 0.15,
+    startBonus: 2,
+    damageBonus: 0.18,
     fireRateBonus: 0,
+    coinBonus: 0,
+    shield: 0,
     blurb: '更高的单发伤害。',
+    effect: '开局兵力 +2，伤害 +18%',
   },
   {
     id: 'gunner',
@@ -77,18 +86,24 @@ export const CHARACTERS: CharacterDef[] = [
     unlock: 'shop',
     startBonus: 0,
     damageBonus: 0,
-    fireRateBonus: 0.18,
+    fireRateBonus: 0.22,
+    coinBonus: 0,
+    shield: 0,
     blurb: '更快的射击节奏。',
+    effect: '射速光环 +22%',
   },
   {
     id: 'captain',
     name: '黄金队长',
     cost: 0,
     unlock: 'rescue',
-    startBonus: 3,
-    damageBonus: 0.1,
-    fireRateBonus: 0.08,
+    startBonus: 4,
+    damageBonus: 0.08,
+    fireRateBonus: 0,
+    coinBonus: 0.25,
+    shield: 1,
     blurb: '在关卡中救出的金色人形。',
+    effect: '开局 +4，护盾挡住第一次受伤，金币 +25%',
   },
 ];
 

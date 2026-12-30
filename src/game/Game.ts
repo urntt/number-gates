@@ -41,6 +41,10 @@ export class Game {
     window.visualViewport?.addEventListener('resize', () => this.resize());
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && this.world && !this.paused) this.pause();
+      if (!document.hidden) {
+        this.audio.unlock();
+        this.last = performance.now();
+      }
     });
     this.showMenu();
     this.loop(this.last);
@@ -72,11 +76,11 @@ export class Game {
     this.audio.startMusic();
     this.audio.setMood('menu');
     this.ui.menu(this.save, {
-      campaign: () => this.ui.levels(this.save, (id) => this.startCampaign(id), () => this.showMenu()),
-      endless: () => this.startEndless(),
-      shop: () => this.showShop(),
-      chars: () => this.showChars(),
-      settings: () => this.showSettings(),
+      campaign: () => { this.audio.click(); this.ui.levels(this.save, (id) => this.startCampaign(id), () => this.showMenu()); },
+      endless: () => { this.audio.click(); this.startEndless(); },
+      shop: () => { this.audio.click(); this.showShop(); },
+      chars: () => { this.audio.click(); this.showChars(); },
+      settings: () => { this.audio.click(); this.showSettings(); },
     });
   }
 
@@ -84,10 +88,13 @@ export class Game {
     this.ui.shop(
       this.save,
       (id) => {
+        const before = this.save.coins;
         this.save = buyUpgrade(this.save, id);
+        if (this.save.coins === before) return;
         this.persist();
-        this.audio.click();
+        this.audio.buy();
         this.showShop();
+        this.ui.pulseShop(id);
       },
       () => this.showMenu(),
     );
@@ -98,13 +105,16 @@ export class Game {
       this.save,
       (id) => {
         if (this.save.characters.includes(id)) {
+          this.audio.click();
           this.save = { ...this.save, selectedCharacter: id };
           this.persist();
         }
         this.showChars();
       },
       (id) => {
+        const before = this.save.coins;
         this.save = buyCharacter(this.save, id);
+        if (this.save.coins !== before) this.audio.buy();
         this.persist();
         this.showChars();
       },
@@ -116,12 +126,14 @@ export class Game {
     this.ui.settings(
       this.save,
       (key) => {
+        this.audio.click();
         this.save = withSettings(this.save, { [key]: !this.save.settings[key] });
         this.persist();
         this.applySettings();
         this.showSettings();
       },
       (quality: QualityId) => {
+        this.audio.click();
         this.save = withSettings(this.save, { quality });
         this.persist();
         this.applySettings();
@@ -135,15 +147,8 @@ export class Game {
   private startCampaign(id: number): void {
     const level = getLevel(id);
     if (!level) return;
-    if (!this.save.tutorialDone) {
-      this.ui.tutorial(() => {
-        this.save = { ...this.save, tutorialDone: true };
-        this.persist();
-        this.beginCampaign(id);
-      });
-      return;
-    }
     this.beginCampaign(id);
+    if (!this.save.tutorialDone && id === 1) this.showCoach();
   }
 
   private beginCampaign(id: number): void {
@@ -195,8 +200,10 @@ export class Game {
   }
 
   private restart(): void {
-    if (this.mode === 'campaign') this.beginCampaign(this.levelId);
-    else if (this.mode === 'endless') this.startEndless();
+    if (this.mode === 'campaign') {
+      this.beginCampaign(this.levelId);
+      if (!this.save.tutorialDone && this.levelId === 1) this.showCoach();
+    } else if (this.mode === 'endless') this.startEndless();
   }
 
   private teardownWorld(): void {
@@ -220,6 +227,7 @@ export class Game {
       const dt = frameDt;
       const snap = this.world.snapshot();
       this.ui.updateHud(snap);
+      this.tickCoach();
       const rect = this.stage.getBoundingClientRect();
       for (const floater of this.world.takeFloaters()) {
         const p = this.scene.project(floater.x, floater.y, floater.z, rect.width, rect.height);
@@ -260,11 +268,52 @@ export class Game {
   private playCue(cue: string): void {
     if (cue === 'shoot') this.audio.shoot(this.world?.army.weapon ?? 'rifle');
     if (cue === 'hit') this.audio.hit();
-    if (cue === 'gate') this.audio.gate();
+    if (cue.startsWith('gate:')) this.audio.gate(cue.slice(5));
     if (cue === 'coin') this.audio.coin();
     if (cue === 'merge') this.audio.merge();
     if (cue === 'explode') this.audio.explode();
-    if (this.save.settings.vibration && cue !== 'shoot' && navigator.vibrate) navigator.vibrate(12);
+    if (cue === 'shield') this.audio.shield();
+    this.buzz(cue);
+  }
+
+  private buzz(cue: string): void {
+    if (!this.save.settings.vibration || cue === 'shoot' || !navigator.vibrate) return;
+    if (cue === 'hit') navigator.vibrate(8);
+    else if (cue === 'shield') navigator.vibrate([12, 30, 12]);
+    else if (cue.startsWith('gate:')) navigator.vibrate(14);
+    else navigator.vibrate(18);
+  }
+
+  private coachStep = 0;
+
+  private showCoach(): void {
+    this.coachStep = 0;
+    this.ui.coach('左右滑动，部队会跟着你移动。', () => this.finishCoach());
+  }
+
+  private finishCoach(): void {
+    this.save = { ...this.save, tutorialDone: true };
+    this.persist();
+    this.ui.hideCoach();
+  }
+
+  private tickCoach(): void {
+    if (this.save.tutorialDone || !this.world || this.levelId !== 1 || this.mode !== 'campaign') return;
+    const snap = this.world.snapshot();
+    if (this.coachStep === 0 && Math.abs(snap.x) > 0.7) this.coachStep = 1;
+    if (this.coachStep <= 1 && snap.gatesPassed >= 1) this.coachStep = 2;
+    if (this.coachStep <= 2 && snap.crates >= 1) this.coachStep = 3;
+    if (this.coachStep <= 3 && (snap.shootHits >= 1 || snap.gatesPassed >= 3)) {
+      this.finishCoach();
+      return;
+    }
+    const lines = [
+      '左右滑动，部队会跟着你移动。',
+      '穿过绿色加号门或蓝色乘号门。',
+      '射击数字箱，救出里面的士兵。',
+      '射击带进度条的门，数字会变大；也可以改走旁边的门。',
+    ];
+    this.ui.coach(lines[this.coachStep] ?? lines[0]!, () => this.finishCoach());
   }
 
   private finishRun(win: boolean): void {
@@ -275,7 +324,9 @@ export class Game {
     if (this.mode === 'campaign') {
       if (win) {
         const stars = campaignStars(snap.army.count, snap.peak);
-        const coins = campaignCoins(snap.kills, snap.crates, stars, this.levelId);
+        const character = this.save.selectedCharacter;
+        const coinBonus = character === 'captain' ? 0.25 : 0;
+        const coins = campaignCoins(snap.kills, snap.crates, stars, this.levelId, coinBonus);
         this.save = recordCampaignWin(this.save, this.levelId, stars, coins, LEVELS.length);
         for (const id of snap.rescued) this.save = unlockCharacter(this.save, id);
         this.persist();
@@ -366,6 +417,11 @@ export class Game {
           this.world.peak = Math.max(this.world.peak, n);
         }
       },
+      stats: () => ({
+        particles: this.world?.liveParticles() ?? 0,
+        paused: this.paused,
+        hidden: document.hidden,
+      }),
     };
     (window as unknown as { __NG__: typeof api }).__NG__ = api;
   }

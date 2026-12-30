@@ -100,7 +100,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
 
   if (i > 0 && cycle === 7) {
     kind = 'miniboss';
-    events.push(pairRow(zStart + 8, scaledMathPair(i, rng).add, { op: 'atk', value: 0.8 + difficulty * 0.16 }));
+    events.push(pairRow(zStart + 10, scaledMathPair(i, rng).add, { op: 'atk', value: 0.8 + difficulty * 0.16 }));
     events.push({
       kind: 'boss',
       z: zStart + 22,
@@ -123,21 +123,15 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
     events.push({ kind: 'crowd', z: zStart + 20, x: pick(rng, [-1.6, 0, 1.6]), count: crowdCount(i) + 2 });
   } else if (cycle === 2) {
     kind = 'shootable';
-    events.push({
-      kind: 'gateRow',
-      z: zStart + 16,
-      gates: [
-        {
-          x: 0,
-          width: 8.6,
-          gate: {
-            op: 'add',
-            value: shootableStages(i)[0] ?? 0,
-            shootable: { stages: shootableStages(i), hitsPerStage: 6 },
-          },
-        },
-      ],
-    });
+    events.push(pairRow(
+      zStart + 16,
+      {
+        op: 'add',
+        value: shootableStages(i)[0] ?? 0,
+        shootable: { stages: shootableStages(i), hitsPerStage: 6 },
+      },
+      { op: 'add', value: Math.max(6, Math.round(expectedArmy(i) * 0.14)) },
+    ));
     events.push({ kind: 'crowd', z: zStart + 26, x: 0, count: Math.max(3, crowdCount(i) - 2) });
   } else if (cycle === 3) {
     kind = 'crate';
@@ -202,7 +196,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
       count: Math.max(2, Math.round(2 + difficulty)),
       damage: rangedDamage(i),
     });
-    events.push(pairRow(zStart + 26, { op: 'add', value: Math.max(6, Math.round(expectedArmy(i) * 0.12)) }, { op: 'rate', value: 0.2 }));
+    events.push(pairRow(zStart + 22, { op: 'add', value: Math.max(6, Math.round(expectedArmy(i) * 0.12)) }, { op: 'rate', value: 0.2 }));
   }
 
   if (i > 2 && chance(rng, 0.22) && kind !== 'fork' && kind !== 'miniboss') {

@@ -58,6 +58,9 @@ export interface WorldSnapshot {
   bossZ: number | null;
   levelLength: number;
   clashing: boolean;
+  gatesPassed: number;
+  shootHits: number;
+  shield: number;
 }
 
 interface LiveGate {
@@ -232,6 +235,11 @@ export class World {
   private view: GameScene;
   private particleBudget = MAX_PARTICLES;
   private sfx: string[] = [];
+  private shield = 0;
+  private gatesPassed = 0;
+  private shootHits = 0;
+  private aura: THREE.Mesh;
+  private flashes: { mesh: THREE.Mesh; life: number }[] = [];
 
   constructor(view: GameScene, stats: ArmyStats, mode: RunMode, campaign?: LevelDef, seed = 1, characterId = 'recruit') {
     this.view = view;
@@ -239,6 +247,7 @@ export class World {
     this.peak = stats.count;
     this.mode = mode;
     this.seed = seed;
+    this.shield = characterId === 'captain' ? 1 : 0;
     view.scene.add(this.root);
 
     const skin = CHARACTER_SKINS[characterId] ?? CHARACTER_SKINS.recruit;
@@ -259,21 +268,23 @@ export class World {
     this.dying = this.makeCrowdMesh(soldierGeometry('basic', true), enemyMat, 36);
     const tracer = new THREE.CylinderGeometry(0.045, 0.016, 0.62, 6);
     tracer.rotateX(Math.PI / 2);
-    this.shotMat = new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    this.shotMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
     this.playerShots = new THREE.InstancedMesh(tracer, this.shotMat, MAX_BULLETS);
-    const core = new THREE.CapsuleGeometry(0.08, 0.22, 4, 8);
+    const core = new THREE.CapsuleGeometry(0.16, 0.4, 4, 8);
     core.rotateX(Math.PI / 2);
-    this.coreMat = new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 1, depthWrite: false, fog: false });
+    this.coreMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', transparent: true, opacity: 1, depthWrite: false, fog: false });
     this.playerCores = new THREE.InstancedMesh(core, this.coreMat, MAX_BULLETS);
     this.beam = new THREE.Mesh(
-      new THREE.BoxGeometry(0.55, 0.18, 1),
-      new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.92, depthWrite: false, fog: false }),
+      new THREE.BoxGeometry(0.72, 0.28, 1),
+      new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.95, depthWrite: false, fog: false }),
     );
     this.beam.visible = false;
+    this.beam.renderOrder = 6;
     this.beamCore = new THREE.Mesh(
-      new THREE.BoxGeometry(0.1, 0.1, 1),
-      new THREE.MeshBasicMaterial({ color: '#f0fdff', transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
+      new THREE.BoxGeometry(0.22, 0.22, 1),
+      new THREE.MeshBasicMaterial({ color: '#ecfeff', transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
     );
+    this.beamCore.renderOrder = 7;
     this.beamCore.visible = false;
     this.playerShots.renderOrder = 3;
     this.playerCores.renderOrder = 4;
@@ -314,6 +325,14 @@ export class World {
       this.particles.mesh,
       this.smoke.mesh,
     );
+    const auraColor = characterId === 'captain' ? '#f5c542' : characterId === 'ranger' ? '#2dd4bf' : characterId === 'gunner' ? '#c4b5fd' : '#93c5fd';
+    this.aura = new THREE.Mesh(
+      new THREE.RingGeometry(1.15, 1.45, 28),
+      new THREE.MeshBasicMaterial({ color: auraColor, transparent: true, opacity: characterId === 'recruit' ? 0.18 : 0.55, side: THREE.DoubleSide, depthWrite: false, fog: false }),
+    );
+    this.aura.rotation.x = -Math.PI / 2;
+    this.aura.position.y = 0.05;
+    this.root.add(this.aura);
 
     if (mode === 'campaign' && campaign) {
       this.spawnEvents(campaign.events);
@@ -359,6 +378,9 @@ export class World {
       bossZ: introBoss ? introBoss.z : boss ? boss.z : null,
       levelLength: this.levelLength,
       clashing: this.foes.some((f) => f.clashing && f.count > 0),
+      gatesPassed: this.gatesPassed,
+      shootHits: this.shootHits,
+      shield: this.shield,
     };
   }
 
@@ -536,6 +558,7 @@ export class World {
     this.checkCrowdClash(dt);
     this.particles.update(dt);
     this.smoke.update(dt);
+    this.updateFlashes(dt);
 
     if (this.mode === 'endless') this.ensureEndless();
     if (this.army.count <= 0) {
@@ -546,6 +569,8 @@ export class World {
       this.finished = true;
     }
     this.hidePassedProps();
+    this.aura.position.set(this.x, 0.05, this.z);
+    this.aura.visible = this.army.count > 0;
     this.syncVisuals();
   }
 
@@ -559,7 +584,62 @@ export class World {
   }
 
   dispose(): void {
+    this.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const material = mesh.material;
+      if (Array.isArray(material)) material.forEach((item) => item.dispose());
+      else if (material) material.dispose();
+    });
+    for (const gate of this.gates) gate.label.texture.dispose();
+    for (const foe of this.foes) foe.tag.texture.dispose();
+    for (const crate of this.cratesLive) crate.tag.texture.dispose();
+    for (const rescue of this.rescues) rescue.tag.texture.dispose();
+    for (const boss of this.bosses) boss.tag.texture.dispose();
+    for (const flash of this.flashes) {
+      flash.mesh.geometry.dispose();
+      if (flash.mesh.material instanceof THREE.Material) flash.mesh.material.dispose();
+    }
+    this.flashes = [];
+    this.particles.dispose();
+    this.smoke.dispose();
     this.view.scene.remove(this.root);
+  }
+
+  liveParticles(): number {
+    return this.particles.liveCount() + this.smoke.liveCount();
+  }
+
+  private spawnFlash(x: number, z: number): void {
+    const mesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.85, 10, 8),
+      new THREE.MeshBasicMaterial({ color: '#fdba74', transparent: true, opacity: 0.95, depthWrite: false, fog: false }),
+    );
+    mesh.position.set(x, 1.35, z);
+    this.root.add(mesh);
+    this.flashes.push({ mesh, life: 0.28 });
+  }
+
+  private updateFlashes(dt: number): void {
+    for (const flash of this.flashes) {
+      flash.life -= dt;
+      const t = Math.max(0, flash.life / 0.28);
+      flash.mesh.scale.setScalar(1.6 + (1 - t) * 4.2);
+      const material = flash.mesh.material;
+      if (material instanceof THREE.MeshBasicMaterial) material.opacity = t * 0.9;
+      if (flash.life <= 0) {
+        this.root.remove(flash.mesh);
+        flash.mesh.geometry.dispose();
+        if (flash.mesh.material instanceof THREE.Material) flash.mesh.material.dispose();
+      }
+    }
+    this.flashes = this.flashes.filter((flash) => flash.life > 0);
+  }
+
+  private fitBadge(label: THREE.Sprite, count: number): void {
+    const digits = String(Math.max(0, Math.floor(count))).length;
+    const badge = Math.max(1.2, Math.min(2.15, 0.92 + digits * 0.18));
+    label.scale.set(badge, badge, 1);
   }
 
   private makeCrowdMesh(geo: THREE.BufferGeometry, mat: THREE.Material, count: number): THREE.InstancedMesh {
@@ -669,7 +749,7 @@ export class World {
     const tag = createLabel(256, 256);
     paintBadge(tag, String(count), { bg: ranged ? '#5b21b6' : '#9f1239', fg: '#ffffff', accent: '#ffe4e6' });
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
-    label.scale.set(1.05, 1.05, 1);
+    this.fitBadge(label, count);
     label.position.set(x, 2.28, standZ);
     label.renderOrder = 3;
     this.root.add(label);
@@ -799,19 +879,43 @@ export class World {
     group.add(smoke);
     const crackMat = new THREE.MeshBasicMaterial({ color: '#fb923c', fog: false });
     const crackEdge = new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false });
-    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.85, 0.16), crackMat);
-    crackA.position.set(-1.45, 2.35, -1.9);
-    crackA.rotation.z = 0.38;
+    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.35, 0.18), crackMat);
+    crackA.position.set(-1.15, 2.15, -1.92);
+    crackA.rotation.z = 0.42;
     crackA.name = 'crack-a';
     crackA.visible = false;
-    const crackAGlow = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.7, 0.1), crackEdge);
+    const crackAGlow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.15, 0.1), crackEdge);
     crackAGlow.position.set(0, 0, -0.05);
     crackA.add(crackAGlow);
     const crackB = crackA.clone();
-    crackB.position.set(1.5, 2.28, -1.9);
-    crackB.rotation.z = -0.34;
+    crackB.position.set(1.2, 2.1, -1.92);
+    crackB.rotation.z = -0.38;
     crackB.name = 'crack-b';
     crackB.visible = false;
+    const crackC = crackA.clone();
+    crackC.position.set(-0.72, 2.35, -1.94);
+    crackC.rotation.z = 1.18;
+    crackC.scale.set(0.7, 0.55, 1);
+    crackC.name = 'crack-c';
+    crackC.visible = false;
+    const crackD = crackA.clone();
+    crackD.position.set(0.78, 2.28, -1.94);
+    crackD.rotation.z = -1.22;
+    crackD.scale.set(0.66, 0.52, 1);
+    crackD.name = 'crack-d';
+    crackD.visible = false;
+    const crackE = crackA.clone();
+    crackE.position.set(-1.55, 1.55, -1.94);
+    crackE.rotation.z = -0.95;
+    crackE.scale.set(0.62, 0.48, 1);
+    crackE.name = 'crack-e';
+    crackE.visible = false;
+    const crackF = crackA.clone();
+    crackF.position.set(1.58, 1.5, -1.94);
+    crackF.rotation.z = 0.9;
+    crackF.scale.set(0.58, 0.46, 1);
+    crackF.name = 'crack-f';
+    crackF.visible = false;
     const hole = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.25, 0.24), new THREE.MeshBasicMaterial({ color: '#1c1008', fog: false }));
     hole.position.set(-1.7, 1.7, -1.78);
     hole.name = 'hole';
@@ -823,7 +927,7 @@ export class World {
     fire.name = 'fire';
     fire.visible = false;
     fire.position.set(1.5, 2.3, -1.2);
-    group.add(crackA, crackB, hole, fire);
+    group.add(crackA, crackB, crackC, crackD, crackE, crackF, hole, fire);
     const towerH = 5.4 + (style % 4) * 0.28;
     const towerL = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, towerH, 10), darkStone);
     towerL.position.set(-3.05, towerH / 2, 0.35);
@@ -967,6 +1071,7 @@ export class World {
       if (gate.used || !gate.gate.shootable || bullet.hitIds.has(gate.id)) continue;
       if (sweptOverlap(bullet.prevZ, bullet.z, gate.z, 0.4) && Math.abs(bullet.x - gate.x) < gate.width / 2) {
         gate.hits += 1;
+        this.shootHits += 1;
         bullet.hitIds.add(gate.id);
         bullet.pierce -= 1;
         paintGate(gate.label, gate.gate, gate.hits);
@@ -1020,6 +1125,7 @@ export class World {
         this.float(foe.x, 2.2, foe.z, `-${before - foe.count}`, '#ffd0d0');
         this.sfx.push('hit');
         this.particles.burst(foe.x, 0.9, foe.z, '#fb7185', 6, 2);
+        this.fitBadge(foe.label, foe.count);
         if (!foe.clashing) this.spawnDeath(foe.x, foe.z, true, foe.ranged ? 1.28 : 1.32);
         if (foe.count <= 0) {
           foe.label.visible = false;
@@ -1028,11 +1134,12 @@ export class World {
           this.particles.burst(foe.x, 0.8, foe.z, '#fecdd3', 12, 2.4);
         }
         if (bullet.blast) {
-          this.particles.burst(bullet.x, 1.1, foe.z, '#fb923c', 18, 3.6);
-          this.particles.burst(bullet.x, 1.4, foe.z, '#fff7ed', 8, 2.4);
-          this.smoke.puff(bullet.x, 1.2, foe.z, '#a8a29e', 6, 1.4);
+          this.particles.burst(bullet.x, 1.1, foe.z, '#fb923c', 36, 5.2, 2.4);
+          this.particles.burst(bullet.x, 1.6, foe.z, '#fff7ed', 18, 3.6, 2.1);
+          this.smoke.puff(bullet.x, 1.3, foe.z, '#e7e5e4', 14, 2.2);
           this.sfx.push('explode');
-          this.view.addShake(0.08);
+          this.spawnFlash(bullet.x, foe.z);
+          this.view.addShake(0.12);
           for (const other of this.foes) {
             if (other === foe || other.count <= 0) continue;
             if (Math.abs(other.z - foe.z) < 2.2 && Math.abs(other.x - foe.x) < 2.2) {
@@ -1041,6 +1148,7 @@ export class World {
               other.count = Math.max(0, other.count - splash);
               this.kills += prev - other.count;
               paintBadge(other.tag, String(other.count), { bg: other.ranged ? '#5b21b6' : '#9f1239', fg: '#ffffff', accent: '#ffe4e6' });
+              this.fitBadge(other.label, other.count);
             }
           }
         }
@@ -1056,10 +1164,11 @@ export class World {
         bullet.hitIds.add(boss.mesh.id);
         bullet.pierce -= 1;
         paintBadge(boss.tag, boss.name, { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
-        this.particles.burst(bullet.x, 1.6, boss.z, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 16 : 4, bullet.blast ? 3.2 : 1.6);
+        this.particles.burst(bullet.x, 1.6, boss.z, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 22 : 4, bullet.blast ? 4.2 : 1.6, bullet.blast ? 2.3 : 1);
         if (bullet.blast) {
-          this.smoke.puff(bullet.x, 1.5, boss.z, '#a8a29e', 5, 1.3);
+          this.smoke.puff(bullet.x, 1.5, boss.z, '#a8a29e', 8, 1.6);
           this.sfx.push('explode');
+          this.spawnFlash(bullet.x, boss.z);
         }
         if (boss.hp <= 0) {
           boss.dead = true;
@@ -1135,6 +1244,14 @@ export class World {
         const crack = boss.mesh.getObjectByName(stage === 1 ? 'crack-a' : 'crack-b');
         if (crack) crack.visible = true;
         if (stage === 1) {
+          const branch = boss.mesh.getObjectByName('crack-c');
+          if (branch) branch.visible = true;
+          const branchB = boss.mesh.getObjectByName('crack-d');
+          if (branchB) branchB.visible = true;
+          const branchC = boss.mesh.getObjectByName('crack-e');
+          if (branchC) branchC.visible = true;
+        }
+        if (stage === 1) {
           const hole = boss.mesh.getObjectByName('hole');
           if (hole) hole.visible = true;
         }
@@ -1143,6 +1260,14 @@ export class World {
           if (fire) fire.visible = true;
           const crackA = boss.mesh.getObjectByName('crack-a');
           if (crackA) crackA.visible = true;
+          const crackC = boss.mesh.getObjectByName('crack-c');
+          if (crackC) crackC.visible = true;
+          const crackD = boss.mesh.getObjectByName('crack-d');
+          if (crackD) crackD.visible = true;
+          const crackE = boss.mesh.getObjectByName('crack-e');
+          if (crackE) crackE.visible = true;
+          const crackF = boss.mesh.getObjectByName('crack-f');
+          if (crackF) crackF.visible = true;
         }
         const merlon = boss.mesh.getObjectByName(stage === 1 ? 'merlon-1' : 'merlon-5');
         if (merlon) merlon.visible = false;
@@ -1203,11 +1328,13 @@ export class World {
   }
 
   private fadeGates(): void {
+    const layers = [...new Set(this.gates.filter((gate) => !gate.used && gate.z > this.z + 0.2).map((gate) => gate.z))].sort((a, b) => a - b);
+    const visible = new Set(layers.slice(0, 2));
     for (const gate of this.gates) {
       if (gate.used) continue;
       const dist = gate.z - this.z;
       gate.panel.opacity = 1;
-      gate.mesh.visible = dist > 0.2;
+      gate.mesh.visible = dist > 0.2 && visible.has(gate.z);
     }
   }
 
@@ -1240,7 +1367,8 @@ export class World {
       const live = resolvedGate(chosen.gate, chosen.hits);
       const delta = this.army.count - before;
       this.float(chosen.x, 2.4, chosen.z, formatGatePass(live, delta), '#ffffff');
-      this.sfx.push('gate');
+      this.gatesPassed += 1;
+      this.sfx.push(`gate:${live.op}`);
       this.particles.burst(chosen.x, 1.6, chosen.z, chosen.gate.golden ? '#f5c542' : '#86efac', 22, 3.1);
       this.view.addShake(0.12);
     }
@@ -1286,6 +1414,7 @@ export class World {
       foe.count = tick.enemies;
       this.kills += tick.enemiesLost;
       paintBadge(foe.tag, String(foe.count), { bg: '#9f1239', fg: '#ffffff', accent: '#ffe4e6' });
+      this.fitBadge(foe.label, foe.count);
       if (tick.armyLost > 0 || tick.enemiesLost > 0) {
         this.clashPulse = 1;
         if (tick.armyLost > 0) this.float(this.x, 2.1, this.z + 0.8, `-${tick.armyLost}`, '#ff8a8a');
@@ -1336,6 +1465,14 @@ export class World {
 
   private hurt(amount: number): void {
     if (this.hurtCd > 0) return;
+    if (this.shield > 0) {
+      this.shield -= 1;
+      this.hurtCd = 0.38;
+      this.float(this.x, 2.2, this.z, '护盾', '#fde68a');
+      this.particles.burst(this.x, 1.1, this.z, '#f5c542', 10, 2.2);
+      this.sfx.push('shield');
+      return;
+    }
     this.army.count = applyArmyDamage(this.army.count, amount);
     this.hurtCd = 0.38;
     this.view.addShake(0.22);
@@ -1529,13 +1666,14 @@ export class World {
       if (pi >= MAX_BULLETS) continue;
       if (this.army.weapon === 'pierce') continue;
       const rocket = this.army.weapon === 'blast';
-      const fat = rocket ? 2.2 : this.army.weapon === 'mg' ? 1.2 : this.army.weapon === 'spread' ? 1.25 : 1.15;
-      const trail = rocket ? 1.45 : this.army.weapon === 'mg' ? 0.9 : 0.85;
+      const rifle = this.army.weapon === 'rifle';
+      const fat = rocket ? 2.4 : this.army.weapon === 'mg' ? 1.25 : this.army.weapon === 'spread' ? 1.3 : rifle ? 1.7 : 1.2;
+      const trail = rocket ? 1.55 : this.army.weapon === 'mg' ? 0.95 : rifle ? 1.15 : 0.9;
       this.dummy.scale.set(fat, fat, trail);
       this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z - 0.28);
       this.dummy.updateMatrix();
       this.playerShots.setMatrixAt(pi, this.dummy.matrix);
-      this.dummy.scale.setScalar(rocket ? 1.7 : this.army.weapon === 'mg' ? 1.05 : 1);
+      this.dummy.scale.setScalar(rocket ? 1.9 : this.army.weapon === 'mg' ? 1.12 : rifle ? 1.55 : 1.08);
       this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z);
       this.dummy.updateMatrix();
       this.playerCores.setMatrixAt(pi, this.dummy.matrix);
@@ -1566,7 +1704,7 @@ export class World {
     const mid = this.z + 0.6 + len / 2;
     for (const mesh of [this.beam, this.beamCore]) {
       mesh.visible = true;
-      mesh.position.set(this.x, 1.05, mid);
+      mesh.position.set(this.x, 1.35, mid);
       mesh.rotation.set(0, 0, 0);
       mesh.scale.set(1, 1, len);
     }
@@ -1613,7 +1751,7 @@ function weaponShotColor(weapon: WeaponId): { core: string; trail: string } {
   if (weapon === 'mg') return { core: '#fb923c', trail: '#f97316' };
   if (weapon === 'pierce') return { core: '#a5f3fc', trail: '#22d3ee' };
   if (weapon === 'blast') return { core: '#fdba74', trail: '#ea580c' };
-  return { core: '#fde047', trail: '#eab308' };
+  return { core: '#fbbf24', trail: '#f59e0b' };
 }
 
 function weaponName(weapon: WeaponId): string {

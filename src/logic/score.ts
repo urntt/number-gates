@@ -10,8 +10,9 @@ export function campaignStars(remaining: number, peak: number): 1 | 2 | 3 {
   return 1;
 }
 
-export function campaignCoins(kills: number, crates: number, stars: number, levelId: number): number {
-  return Math.max(0, kills) + crates * 6 + stars * 8 + levelId * 4;
+export function campaignCoins(kills: number, crates: number, stars: number, levelId: number, coinBonus = 0): number {
+  const base = Math.max(0, kills) + crates * 6 + stars * 8 + levelId * 4;
+  return Math.round(base * (1 + Math.max(0, coinBonus)));
 }
 
 export function endlessCoins(distance: number, kills: number, miniBosses: number): number {

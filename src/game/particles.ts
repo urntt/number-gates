@@ -58,20 +58,20 @@ export class ParticleSystem {
     }
   }
 
-  burst(x: number, y: number, z: number, color: string, count: number, speed = 2.4): void {
+  burst(x: number, y: number, z: number, color: string, count: number, speed = 2.4, scale = 1): void {
     let spawned = 0;
     for (const p of this.pool) {
       if (p.alive) continue;
       p.alive = true;
-      p.x = x + (Math.random() - 0.5) * 0.35;
+      p.x = x + (Math.random() - 0.5) * 0.35 * scale;
       p.y = y + Math.random() * 0.25;
-      p.z = z + (Math.random() - 0.5) * 0.25;
+      p.z = z + (Math.random() - 0.5) * 0.25 * scale;
       p.vx = (Math.random() - 0.5) * speed;
       p.vy = Math.random() * speed * 0.55 + 0.35;
       p.vz = (Math.random() - 0.5) * speed * 0.7;
-      p.life = 0.16 + Math.random() * 0.16;
+      p.life = (0.16 + Math.random() * 0.16) * (scale > 1.2 ? 1.45 : 1);
       p.maxLife = p.life;
-      p.scale = 0.16 + Math.random() * 0.22;
+      p.scale = (0.16 + Math.random() * 0.22) * scale;
       p.color.set(color);
       spawned += 1;
       if (spawned >= count) break;
@@ -127,6 +127,21 @@ export class ParticleSystem {
     }
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  liveCount(): number {
+    let live = 0;
+    for (const p of this.pool) if (p.alive) live += 1;
+    return live;
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    const material = this.mesh.material;
+    if (material instanceof THREE.MeshBasicMaterial) {
+      material.map?.dispose();
+      material.dispose();
+    }
   }
 }
 
