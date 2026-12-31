@@ -29,16 +29,20 @@ export class ParticleSystem {
       geo,
       new THREE.MeshBasicMaterial({
         map: smoke ? makeSmokeTexture() : makeSparkTexture(),
+        color: smoke ? '#f4efe8' : '#ffffff',
         transparent: true,
+        opacity: smoke ? 0.42 : 1,
         depthWrite: false,
         blending: smoke ? THREE.NormalBlending : THREE.AdditiveBlending,
-        vertexColors: true,
+        vertexColors: !smoke,
         side: THREE.DoubleSide,
         fog: false,
       }),
       max,
     );
-    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+    const colors = new Float32Array(max * 3);
+    colors.fill(1);
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = smoke ? 2 : 4;
     for (let i = 0; i < max; i += 1) {
@@ -58,7 +62,7 @@ export class ParticleSystem {
     }
   }
 
-  burst(x: number, y: number, z: number, color: string, count: number, speed = 2.4, scale = 1): void {
+  burst(x: number, y: number, z: number, color: string, count: number, speed = 2.4, scale = 1, lifeMul = 1): void {
     let spawned = 0;
     for (const p of this.pool) {
       if (p.alive) continue;
@@ -69,7 +73,7 @@ export class ParticleSystem {
       p.vx = (Math.random() - 0.5) * speed;
       p.vy = Math.random() * speed * 0.55 + 0.35;
       p.vz = (Math.random() - 0.5) * speed * 0.7;
-      p.life = (0.16 + Math.random() * 0.16) * (scale > 1.2 ? 2.1 : 1);
+      p.life = (0.16 + Math.random() * 0.16) * (scale > 1.2 ? 2.1 : 1) * lifeMul;
       p.maxLife = p.life;
       p.scale = (0.16 + Math.random() * 0.22) * scale;
       p.color.set(color);
@@ -91,7 +95,7 @@ export class ParticleSystem {
       p.vz = -0.4 - Math.random() * speed * 0.35;
       p.life = 0.55 + Math.random() * 0.45;
       p.maxLife = p.life;
-      p.scale = 0.55 + Math.random() * 0.4;
+      p.scale = 0.42 + Math.random() * 0.28;
       p.color.set(color);
       spawned += 1;
       if (spawned >= count) break;
@@ -116,10 +120,10 @@ export class ParticleSystem {
           p.vy -= (this.smoke ? 0.15 : 3.2) * dt;
           const t = p.life / p.maxLife;
           this.dummy.position.set(p.x, p.y, p.z);
-          const grow = this.smoke ? 1.15 - t * 0.35 : 0.35 + t * 0.65;
+          const grow = this.smoke ? 1.05 - t * 0.28 : 0.35 + t * 0.65;
           this.dummy.scale.setScalar(p.scale * grow);
           this.dummy.rotation.set(0, 0, 0);
-          this.mesh.setColorAt(i, p.color);
+          if (!this.smoke) this.mesh.setColorAt(i, p.color);
         }
       }
       this.dummy.updateMatrix();
@@ -158,6 +162,7 @@ function makeSparkTexture(): THREE.CanvasTexture {
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.premultiplyAlpha = false;
   return tex;
 }
 
@@ -166,13 +171,15 @@ function makeSmokeTexture(): THREE.CanvasTexture {
   canvas.width = 64;
   canvas.height = 64;
   const ctx = canvas.getContext('2d')!;
-  const glow = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  glow.addColorStop(0, 'rgba(255,255,255,0.55)');
-  glow.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+  ctx.clearRect(0, 0, 64, 64);
+  const glow = ctx.createRadialGradient(32, 32, 3, 32, 32, 30);
+  glow.addColorStop(0, 'rgba(255,255,255,0.42)');
+  glow.addColorStop(0.4, 'rgba(255,255,255,0.18)');
   glow.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.premultiplyAlpha = false;
   return tex;
 }

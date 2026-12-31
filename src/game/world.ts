@@ -263,6 +263,7 @@ export class World {
   private crateMul = 1;
   private flashes: { mesh: THREE.Mesh; life: number }[] = [];
   private debris: DebrisBit[] = [];
+  private confetti: { mesh: THREE.Mesh; vx: number; vy: number; vz: number; spin: number }[] = [];
   private victoryBeat = 0;
   private coinBursts: { x: number; y: number; z: number }[] = [];
   private reducedMotion = false;
@@ -379,6 +380,10 @@ export class World {
     const out = this.coinBursts;
     this.coinBursts = [];
     return out;
+  }
+
+  collapsing(): boolean {
+    return this.bosses.some((boss) => boss.dead && boss.collapse > 0);
   }
 
   focusZ(): number {
@@ -574,10 +579,8 @@ export class World {
       const keep = this.bosses[this.bosses.length - 1];
       const limit = (keep?.z ?? this.z) + 2.6;
       this.z = Math.min(limit, this.z + ARMY_SPEED * 0.34 * dt);
-      if (!this.reducedMotion && Math.random() < 0.7) {
-        const palette = ['#f5c542', '#67e8f9', '#fb7185', '#fde68a', '#ffffff'];
-        this.particles.burst(this.x + (Math.random() - 0.5) * 4.2, 3.4, this.z + 1.8, palette[Math.floor(Math.random() * palette.length)]!, 16, 3.8, 1.7);
-      }
+      this.tickVictoryConfetti(dt, keep?.z ?? this.z);
+      if (!this.reducedMotion && Math.random() < 0.1) this.spawnVictoryFireworks((keep?.z ?? this.z) + 1.2);
       if (this.victoryBeat <= 0) this.finished = true;
       this.aura.position.set(this.x, 0.05, this.z + 1.02);
       this.aura.scale.setScalar(1.7 + Math.sin(this.time * 4) * 0.06);
@@ -644,9 +647,11 @@ export class World {
     const lastKeep = this.bosses[this.bosses.length - 1];
     if (this.mode === 'campaign' && castleDown && lastKeep && (this.z >= lastKeep.z - 2.8 || this.z >= this.finishZ)) {
       if (this.victoryBeat <= 0 && !this.finished) {
-        this.victoryBeat = 3.4;
+        this.victoryBeat = 4.2;
         for (const boss of this.bosses) this.leaveFallenKeep(boss);
         this.scatterVictoryRubble(lastKeep.z);
+        this.spawnVictoryFireworks(lastKeep.z);
+        this.spawnVictoryConfetti(lastKeep.z);
       }
     }
     this.hidePassedProps();
@@ -691,6 +696,11 @@ export class World {
       if (bit.mesh.material instanceof THREE.Material) bit.mesh.material.dispose();
     }
     this.debris = [];
+    for (const bit of this.confetti) {
+      bit.mesh.geometry.dispose();
+      if (bit.mesh.material instanceof THREE.Material) bit.mesh.material.dispose();
+    }
+    this.confetti = [];
     this.particles.dispose();
     this.smoke.dispose();
     this.view.scene.remove(this.root);
@@ -803,7 +813,7 @@ export class World {
       fog: false,
     });
     const signW = gate.shootable ? Math.min(3.5, Math.max(2.2, width * 0.78)) : Math.min(3.7, Math.max(2.15, width * 0.86));
-    const signH = gate.shootable ? 2.45 : 1.62;
+    const signH = gate.shootable ? 2.72 : 1.62;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), panel);
     const group = new THREE.Group();
     mesh.position.set(0, 5.55, 0);
@@ -1050,14 +1060,22 @@ export class World {
       const rig = new THREE.Group();
       rig.name = name;
       rig.position.set(side * 3.05, 0, 0.35);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, towerH, 10), darkStone);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, towerH, 10), stone);
       shaft.position.y = towerH / 2;
       shaft.castShadow = true;
+      shaft.name = 'shaft';
       const cap = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.25, 8), capMat);
       cap.position.y = towerH + 0.62;
-      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.08), new THREE.MeshStandardMaterial({ color: '#431407', roughness: 0.6 }));
+      cap.name = 'cap';
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.16, 12), paleStone);
+      rim.position.y = towerH - 0.04;
+      rim.name = 'rim';
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.96, 0.22, 12), paleStone);
+      foot.position.y = 0.12;
+      foot.name = 'foot';
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.08), paleStone);
       slit.position.set(0, 3.1, -0.9);
-      rig.add(shaft, cap, slit);
+      rig.add(shaft, cap, rim, foot, slit);
       return rig;
     };
     const towerL = makeTower(-1, 'tower-l');
@@ -1310,7 +1328,7 @@ export class World {
           if (this.mode === 'endless') this.miniBosses += 1;
           this.float(0, 3, boss.z, t(gateLang(), 'castleDown'), '#f5c542');
           this.particles.burst(0, 1.8, boss.z, '#f5c542', 28, 3.4);
-          this.smoke.puff(0, 1.6, boss.z, '#d6d3d1', 16, 2.2);
+          this.smoke.puff(0, 1.6, boss.z, '#f4efe8', 10, 1.8);
           this.sfx.push('explode');
           this.view.addShake(0.28);
         }
@@ -1353,40 +1371,36 @@ export class World {
         if (boss.collapse > 0) {
           boss.collapse = Math.max(0, boss.collapse - dt);
           const t = 1 - boss.collapse / 2.15;
-          const towerL = boss.mesh.getObjectByName('tower-l');
-          const towerR = boss.mesh.getObjectByName('tower-r');
-          if (towerL) towerL.rotation.z = t * 1.42;
-          if (towerR) towerR.rotation.z = -t * 1.46;
-          const sink = Math.max(0, t - 0.28);
+          this.poseFallenTowers(boss, t);
           const plug = boss.mesh.getObjectByName('door-plug');
-          if (plug) plug.visible = t > 0.18;
-          for (const name of ['wall', 'gatehouse', 'base', 'gate-door', 'gate-door-arch', 'door-plug']) {
+          if (plug) plug.visible = false;
+          for (const name of ['wall', 'gatehouse', 'base', 'door-plug']) {
             const node = boss.mesh.getObjectByName(name);
             if (!node) continue;
-            node.position.y = Math.max(0.12, node.position.y - sink * dt * 2.4);
-            node.rotation.z = (name === 'wall' ? 0.08 : -0.05) * sink;
-            if (t > 0.82) node.visible = false;
+            node.visible = t < 0.42;
+            node.position.y = Math.max(0.18, (name === 'base' ? 0.19 : name === 'gatehouse' ? 1.52 : 1.35) - t * 2.4);
+            node.rotation.x = t * (name === 'gatehouse' ? 1.05 : 0.62);
+            node.rotation.z = t * (name === 'wall' ? 0.34 : -0.18);
           }
-          const arch = boss.mesh.getObjectByName('arch');
-          if (arch && t > 0.72) arch.visible = false;
-          for (const name of ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'cannon']) {
+          for (const name of ['gate-door', 'gate-door-arch', 'arch', 'smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'cannon']) {
             const node = boss.mesh.getObjectByName(name);
             if (node) node.visible = false;
           }
-          if (t > 0.42) {
+          if (t > 0.28) {
             for (let i = 0; i < 7; i += 1) {
               const merlon = boss.mesh.getObjectByName(`merlon-${i}`);
               if (merlon) merlon.visible = false;
             }
           }
+          if (t > 0.82) this.settleFallenTowers(boss);
           boss.mesh.traverse((obj) => {
-            if (obj instanceof THREE.Sprite) obj.visible = t < 0.22;
+            if (obj instanceof THREE.Sprite) obj.visible = t < 0.18;
           });
           boss.mesh.scale.setScalar(1.28);
           boss.mesh.visible = true;
           boss.warn.visible = false;
-          if (Math.random() < 0.7) this.particles.burst((Math.random() - 0.5) * 3.6, 1.2 + Math.random(), boss.z, '#a8a29e', 5, 2.4);
-          if (Math.random() < 0.45) this.smoke.puff((Math.random() - 0.5) * 3.2, 0.8, boss.z, '#d6d3d1', 3, 1.3);
+          if (Math.random() < 0.75) this.particles.burst((Math.random() - 0.5) * 3.6, 1.2 + Math.random(), boss.z, '#a8a29e', 5, 2.4);
+          if (Math.random() < 0.55) this.smoke.puff((Math.random() - 0.5) * 3.2, 0.8, boss.z, '#f4efe8', 3, 1.3);
         } else {
           this.leaveFallenKeep(boss);
         }
@@ -1759,7 +1773,7 @@ export class World {
       const collapse = clashing && front ? this.clashPulse : 0;
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
-      const hop = cheering ? Math.abs(beat) * 0.38 : 0;
+      const hop = cheering ? Math.abs(beat) * 0.62 : 0;
       this.dummy.position.set(place.x + sway, wobble + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
       this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : -this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.08 + collapse * 0.2);
@@ -1948,12 +1962,20 @@ export class World {
         settled: false,
       });
     }
-    const hideNames = ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'cannon'];
+    const hideNames = ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'cannon', 'gate-door', 'gate-door-arch', 'arch', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'door-plug'];
     const plug = boss.mesh.getObjectByName('door-plug');
-    if (plug) plug.visible = true;
+    if (plug) plug.visible = false;
     for (const name of hideNames) {
       const node = boss.mesh.getObjectByName(name);
       if (node) node.visible = false;
+    }
+    for (let i = 0; i < 7; i += 1) {
+      const merlon = boss.mesh.getObjectByName(`merlon-${i}`);
+      if (merlon) merlon.visible = false;
+    }
+    for (let i = 0; i < 6; i += 1) {
+      const chunk = boss.mesh.getObjectByName(`chunk-${i}`);
+      if (chunk) chunk.visible = false;
     }
     const rubbleMat = new THREE.MeshStandardMaterial({ color: '#8a847c', roughness: 0.86 });
     for (let i = 0; i < 7; i += 1) {
@@ -1963,8 +1985,10 @@ export class World {
       rubble.castShadow = true;
       this.root.add(rubble);
     }
-    this.smoke.puff(0, 1.4, boss.z, '#d6d3d1', 18, 2.4);
-    this.particles.burst(0, 1.8, boss.z, '#a8a29e', 24, 3.2);
+    this.smoke.puff(0, 1.4, boss.z, '#f4efe8', 10, 1.8);
+    this.particles.burst(0, 1.8, boss.z, '#d6d3d1', 24, 3.2);
+    boss.sprite.visible = false;
+    this.poseFallenTowers(boss, 0.08);
   }
 
   private scatterVictoryRubble(keepZ: number): void {
@@ -1991,18 +2015,89 @@ export class World {
       const merlon = boss.mesh.getObjectByName(`merlon-${i}`);
       if (merlon) merlon.visible = false;
     }
+    for (let i = 0; i < 6; i += 1) {
+      const chunk = boss.mesh.getObjectByName(`chunk-${i}`);
+      if (chunk) chunk.visible = false;
+    }
     boss.mesh.traverse((obj) => {
       if (obj instanceof THREE.Sprite) obj.visible = false;
     });
+    this.settleFallenTowers(boss);
+  }
+
+  private poseFallenTowers(boss: LiveBoss, t: number): void {
+    const fall = Math.max(0, Math.min(1, t * 1.15));
     const towerL = boss.mesh.getObjectByName('tower-l');
     const towerR = boss.mesh.getObjectByName('tower-r');
     if (towerL) {
       towerL.visible = true;
-      towerL.rotation.z = 1.42;
+      towerL.rotation.x = -fall * 1.48;
+      towerL.rotation.z = fall * 0.38;
+      towerL.position.x = -3.05 - fall * 0.35;
+      towerL.position.y = 0.22 * fall;
+      towerL.position.z = 0.35 - fall * 1.15;
     }
     if (towerR) {
       towerR.visible = true;
-      towerR.rotation.z = -1.46;
+      towerR.rotation.x = -fall * 1.52;
+      towerR.rotation.z = -fall * 0.34;
+      towerR.position.x = 3.05 + fall * 0.32;
+      towerR.position.y = 0.2 * fall;
+      towerR.position.z = 0.35 - fall * 1.2;
+    }
+  }
+
+  private settleFallenTowers(boss: LiveBoss): void {
+    if (boss.mesh.userData.toppled) return;
+    boss.mesh.userData.toppled = true;
+    this.poseFallenTowers(boss, 1);
+    this.smoke.puff(0, 1.1, boss.z, '#f4efe8', 8, 1.4);
+  }
+
+  private spawnVictoryFireworks(z: number): void {
+    if (this.reducedMotion) return;
+    const palette = ['#f5c542', '#67e8f9', '#fb7185', '#fde68a', '#ffffff'];
+    for (let i = 0; i < 3; i += 1) {
+      const color = palette[Math.floor(Math.random() * palette.length)]!;
+      this.particles.burst((Math.random() - 0.5) * 3.4, 4.6 + Math.random() * 1.4, z + 1.4 + Math.random(), color, 14, 3.6, 2.6, 3.2);
+    }
+  }
+
+  private spawnVictoryConfetti(z: number): void {
+    if (this.reducedMotion) return;
+    const palette = ['#f5c542', '#67e8f9', '#fb7185', '#fde68a', '#ffffff', '#86efac'];
+    for (let i = 0; i < 36; i += 1) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.16, 0.28),
+        new THREE.MeshBasicMaterial({ color: palette[i % palette.length], side: THREE.DoubleSide, fog: false, toneMapped: false }),
+      );
+      mesh.position.set((Math.random() - 0.5) * 5.2, 3.2 + Math.random() * 2.4, z + (Math.random() - 0.3) * 3.2);
+      mesh.rotation.set(Math.random(), Math.random(), Math.random());
+      this.root.add(mesh);
+      this.confetti.push({
+        mesh,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: 0.4 + Math.random() * 1.2,
+        vz: (Math.random() - 0.5) * 0.8,
+        spin: (Math.random() - 0.5) * 8,
+      });
+    }
+  }
+
+  private tickVictoryConfetti(dt: number, z: number): void {
+    if (this.reducedMotion) return;
+    if (this.confetti.length < 12) this.spawnVictoryConfetti(z);
+    for (const bit of this.confetti) {
+      bit.vy -= 2.4 * dt;
+      bit.mesh.position.x += bit.vx * dt;
+      bit.mesh.position.y += bit.vy * dt;
+      bit.mesh.position.z += bit.vz * dt;
+      bit.mesh.rotation.z += bit.spin * dt;
+      bit.mesh.rotation.x += bit.spin * 0.4 * dt;
+      if (bit.mesh.position.y < 0.2) {
+        bit.mesh.position.y = 3.6 + Math.random();
+        bit.vy = 0.3 + Math.random();
+      }
     }
   }
 

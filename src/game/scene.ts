@@ -270,21 +270,21 @@ export class GameScene {
     this.renderer.setSize(width, height, false);
   }
 
-  follow(x: number, z: number, dt: number, armyCount: number, focusZ = z + 10, intro = 0, celebrating = false): void {
+  follow(x: number, z: number, dt: number, armyCount: number, focusZ = z + 10, intro = 0, celebrating = false, collapsing = false): void {
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const shake = this.reducedMotion ? 0 : this.shake;
     const jx = (Math.random() - 0.5) * shake * 0.22;
     const jy = (Math.random() - 0.5) * shake * 0.14;
     const pull = Math.min(12.5, Math.log2(Math.max(1, armyCount)) * 1.25);
-    const fov = (celebrating ? 46 : 50) + Math.min(8, pull * 0.5);
+    const fov = (celebrating ? 42 : collapsing ? 54 : 50) + Math.min(8, pull * 0.5);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const targetY = 8.4 + pull * 0.28 + beat * 0.7 - (celebrating ? 0.8 : 0);
-    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 1.6 : 0);
+    const targetY = 8.4 + pull * 0.28 + beat * 0.7 - (celebrating ? 1.6 : 0) + (collapsing ? 2.4 : 0);
+    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 3.4 : 0) - (collapsing ? 7.2 : 0);
     const jump = Math.abs(targetZ - this.camZ) > 28 || Math.abs(focusZ - this.lookZ) > 28;
     const k = jump ? 1 : 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
     this.camX += (targetX - this.camX) * k;

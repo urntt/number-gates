@@ -87,10 +87,11 @@ html, body, #app {
 
 .menu-stage { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .menu-gate {
-  position: absolute; top: 10px; width: 72px; height: 44px; border-radius: 12px;
+  position: absolute; top: 18px; width: 78px; height: 48px; border-radius: 12px;
   display: grid; place-items: center; font-weight: 800; color: white;
   animation: gate-fly 4.8s linear infinite;
-  z-index: 1;
+  z-index: 3;
+  opacity: 0.96;
 }
 .menu-gate.left { left: 8px; background: rgba(37, 99, 235, 0.82); }
 .menu-gate.right { right: 8px; background: rgba(16, 150, 86, 0.82); animation-delay: -2.2s; }
@@ -114,7 +115,7 @@ html, body, #app {
 button { transition: transform 0.12s ease, filter 0.12s ease; }
 button:hover { filter: brightness(1.05); }
 button:active { transform: translateY(2px) scale(0.98); }
-@keyframes gate-fly { from { transform: translateY(0) scale(0.86); opacity: 0; } 18% { opacity: 1; } 72% { opacity: 1; } to { transform: translateY(8px) scale(1); opacity: 0; } }
+@keyframes gate-fly { from { transform: translateY(0) scale(0.92); opacity: 0.72; } 18% { opacity: 1; } 72% { opacity: 1; } to { transform: translateY(10px) scale(1); opacity: 0.78; } }
 @keyframes breathe { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-3px) scaleY(1.06); } }
 @keyframes soldier-idle {
   0%, 100% { transform: translateY(0) rotate(-2deg); }

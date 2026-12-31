@@ -95,24 +95,24 @@ export function paintLabel(
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 16;
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
-  const textY = shootable ? h * 0.34 : h * 0.5;
+  const textY = shootable ? h * 0.32 : h * 0.5;
   ctx.strokeText(text, w / 2, textY);
   ctx.fillText(text, w / 2, textY);
   if (opts.progress !== undefined) {
-    const barY = h * 0.58;
+    const barY = h * 0.56;
     ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    roundRect(ctx, 78, barY, w - 156, 28, 14);
+    roundRect(ctx, 72, barY, w - 144, 32, 16);
     ctx.fill();
     ctx.fillStyle = '#fff4c2';
-    roundRect(ctx, 78, barY, (w - 156) * Math.max(0, Math.min(1, opts.progress)), 28, 14);
+    roundRect(ctx, 72, barY, (w - 144) * Math.max(0, Math.min(1, opts.progress)), 32, 16);
     ctx.fill();
   }
   if (opts.sub) {
-    const subSize = opts.sub.length > 8 ? 34 : 40;
+    const subSize = opts.sub.length > 8 ? 50 : 58;
     ctx.font = `bold ${subSize}px "Noto Sans SC", sans-serif`;
     ctx.lineWidth = 7;
-    ctx.strokeText(opts.sub, w / 2, h * 0.78);
-    ctx.fillText(opts.sub, w / 2, h * 0.78);
+    ctx.strokeText(opts.sub, w / 2, h * 0.76);
+    ctx.fillText(opts.sub, w / 2, h * 0.76);
   }
   if (opts.cue && gateColorblind) paintCue(ctx, opts.cue, w, h, opts.fg, Boolean(opts.far));
   texture.needsUpdate = true;
@@ -239,7 +239,7 @@ function paintCue(ctx: CanvasRenderingContext2D, cue: 'good' | 'bad' | 'power' |
   ctx.lineWidth = far ? 12 : 8;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const s = far ? 1.45 : 1;
+  const s = far ? 2.15 : 1;
   if (cue === 'bad') {
     ctx.fillRect(w * 0.16, h * 0.12, w * 0.2 * s, 22 * s);
     ctx.strokeRect(w * 0.16, h * 0.12, w * 0.2 * s, 22 * s);

@@ -117,10 +117,17 @@ function makeTelegraphTexture(): THREE.CanvasTexture {
 }
 
 function roundDiamond(ctx: CanvasRenderingContext2D, radius: number): void {
+  const corner = radius * 0.22;
   ctx.beginPath();
-  ctx.moveTo(0, -radius);
-  ctx.lineTo(radius, 0);
-  ctx.lineTo(0, radius);
-  ctx.lineTo(-radius, 0);
+  ctx.moveTo(0, -radius + corner);
+  ctx.quadraticCurveTo(0, -radius, corner, -radius + corner);
+  ctx.lineTo(radius - corner, -corner);
+  ctx.quadraticCurveTo(radius, 0, radius - corner, corner);
+  ctx.lineTo(corner, radius - corner);
+  ctx.quadraticCurveTo(0, radius, -corner, radius - corner);
+  ctx.lineTo(-radius + corner, corner);
+  ctx.quadraticCurveTo(-radius, 0, -radius + corner, -corner);
+  ctx.lineTo(-corner, -radius + corner);
+  ctx.quadraticCurveTo(0, -radius, 0, -radius + corner);
   ctx.closePath();
 }
