@@ -268,7 +268,7 @@ export const LEVELS: LevelDef[] = [
       single(212, atk(2)),
       single(236, weapon('pierce')),
       single(260, atk(1.6)),
-      { kind: 'boss', z: 286, hp: 56000, name: '双塔要塞' },
+      { kind: 'boss', z: 286, hp: 38000, name: '双塔要塞' },
       { kind: 'finish', z: 296 },
     ],
   },

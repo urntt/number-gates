@@ -58,7 +58,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Keep endless multiply gates sparse, cap late expected army size, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts. After the army cap, crowds and miniboss HP keep rising with distance
 - Prefer data edits in level/endless tables over scattering magic numbers through the renderer
 - UI copy is Chinese-first, with an English toggle in settings
-- Always-multiply should still fail levels 8, 10, 11, and 12 on a fresh save. A fully maxed shop save may clear those late levels on always-multiply, because upgrades should feel powerful. Fresh optimal finishes on levels 11 and 12 stay near 62 and 90
+- Always-multiply should still fail levels 8, 10, 11, and 12 on a fresh save. A fully maxed shop save may clear those late levels on always-multiply, because upgrades should feel powerful. Fresh optimal finishes on levels 11 and 12 stay near 62 and 90. `src/logic/balance.test.ts` enforces the late multiply rule with a headless sim
 
 ## Debug
 

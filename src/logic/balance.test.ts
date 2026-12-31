@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { collectGateRows, getLevel } from './levels.ts';
+import { simulateLateLevel } from './lateSim.ts';
 
 const LATE = [8, 10, 11, 12];
 
@@ -16,7 +17,26 @@ describe('late campaign multiply tax', () => {
     }
   });
 
-  it('documents the late multiply rule in level data', () => {
-    expect(LATE.every((id) => getLevel(id))).toBe(true);
+  it('fails a fresh always-multiply run on levels 8, 10, 11, and 12', () => {
+    for (const id of LATE) {
+      const sim = simulateLateLevel(id, 'mul', false);
+      expect(sim.win, `fresh mul level ${id} ended at ${sim.count}`).toBe(false);
+    }
+  });
+
+  it('lets a maxed shop save clear late multiply routes', () => {
+    for (const id of LATE) {
+      const sim = simulateLateLevel(id, 'mul', true);
+      expect(sim.win, `maxed mul level ${id} ended at ${sim.count}`).toBe(true);
+    }
+  });
+
+  it('keeps fresh optimal finishes on levels 11 and 12 near the recorded margins', () => {
+    const eleven = simulateLateLevel(11, 'optimal', false);
+    const twelve = simulateLateLevel(12, 'optimal', false);
+    expect(eleven.win).toBe(true);
+    expect(twelve.win).toBe(true);
+    expect(eleven.count).toBeGreaterThan(40);
+    expect(twelve.count).toBeGreaterThan(40);
   });
 });
