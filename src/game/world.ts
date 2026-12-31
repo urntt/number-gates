@@ -328,7 +328,7 @@ export class World {
     );
     this.blobs = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(0.72, 0.46),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.46, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.58, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -384,8 +384,13 @@ export class World {
   focusZ(): number {
     const clash = this.foes.find((f) => f.clashing && f.count > 0);
     if (clash) return this.z + 1.4;
+    const collapsing = this.bosses.find((b) => b.dead && b.collapse > 0);
+    if (collapsing) return collapsing.z;
     const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 28);
-    if (this.victoryBeat > 0) return this.z + 3.4;
+    if (this.victoryBeat > 0) {
+      const keep = this.bosses[this.bosses.length - 1];
+      return (keep?.z ?? this.z) + 0.8;
+    }
     if (boss && this.bossIntro > 0) return boss.z;
     if (boss && boss.z - this.z < 24) return boss.z - 1.5;
     return this.z + 8.5;
@@ -566,10 +571,12 @@ export class World {
     this.updateDebris(dt);
     if (this.victoryBeat > 0) {
       this.victoryBeat = Math.max(0, this.victoryBeat - dt);
-      this.z += ARMY_SPEED * 0.72 * dt;
-      if (!this.reducedMotion && Math.random() < 0.55) {
+      const keep = this.bosses[this.bosses.length - 1];
+      const limit = (keep?.z ?? this.z) + 2.6;
+      this.z = Math.min(limit, this.z + ARMY_SPEED * 0.34 * dt);
+      if (!this.reducedMotion && Math.random() < 0.7) {
         const palette = ['#f5c542', '#67e8f9', '#fb7185', '#fde68a', '#ffffff'];
-        this.particles.burst(this.x + (Math.random() - 0.5) * 3.4, 2.8, this.z + 2.2, palette[Math.floor(Math.random() * palette.length)]!, 7, 2.8, 1.15);
+        this.particles.burst(this.x + (Math.random() - 0.5) * 4.2, 3.4, this.z + 1.8, palette[Math.floor(Math.random() * palette.length)]!, 16, 3.8, 1.7);
       }
       if (this.victoryBeat <= 0) this.finished = true;
       this.aura.position.set(this.x, 0.05, this.z + 1.02);
@@ -580,6 +587,8 @@ export class World {
       this.beamCore.visible = false;
       this.hideRest(this.playerShots, 0);
       this.hideRest(this.playerCores, 0);
+      this.particles.update(dt);
+      this.smoke.update(dt);
       this.syncVisuals();
       this.layoutBadges();
       return;
@@ -636,7 +645,8 @@ export class World {
     if (this.mode === 'campaign' && castleDown && lastKeep && (this.z >= lastKeep.z - 2.8 || this.z >= this.finishZ)) {
       if (this.victoryBeat <= 0 && !this.finished) {
         this.victoryBeat = 3.4;
-        for (const boss of this.bosses) boss.mesh.visible = false;
+        for (const boss of this.bosses) this.leaveFallenKeep(boss);
+        this.scatterVictoryRubble(lastKeep.z);
       }
     }
     this.hidePassedProps();
@@ -956,6 +966,10 @@ export class World {
     archFill.position.set(0, 1.92, -1.8);
     archFill.rotation.y = Math.PI;
     archFill.name = 'gate-door-arch';
+    const doorPlug = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.15, 0.42), paleStone);
+    doorPlug.position.set(0, 1.15, -1.42);
+    doorPlug.name = 'door-plug';
+    doorPlug.visible = false;
     const plankMat = new THREE.MeshStandardMaterial({ color: '#5c3b22', roughness: 0.74 });
     for (let i = 0; i < 4; i += 1) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.78, 0.04), plankMat);
@@ -969,6 +983,7 @@ export class World {
     );
     arch.position.set(0, 1.92, -1.86);
     arch.rotation.y = Math.PI;
+    arch.name = 'arch';
     const smoke = new THREE.Mesh(
       new THREE.SphereGeometry(0.95, 8, 6),
       new THREE.MeshBasicMaterial({ color: '#292524', transparent: true, opacity: 0.72 }),
@@ -1074,14 +1089,14 @@ export class World {
       group.add(chunk);
     }
     const warn = makeTelegraphMesh();
-    group.add(gatehouse, opening, archFill, arch, towerL, towerR);
+    group.add(gatehouse, opening, archFill, doorPlug, arch, towerL, towerR);
     group.position.set(0, 0, z);
     group.scale.setScalar(1.28);
     this.root.add(warn);
     const tag = createLabel(512, 256);
     paintBadge(tag, bossLabel(name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
-    sprite.scale.set(2.2, 0.7, 1);
+    sprite.scale.set(gateLang() === 'en' ? 2.85 : 2.2, 0.74, 1);
     sprite.position.set(0, 5.55, 0);
     sprite.renderOrder = 2;
     group.add(sprite);
@@ -1276,7 +1291,7 @@ export class World {
         boss.hp = resolveBossHit(boss.hp, bullet.damage);
         bullet.hitIds.add(boss.mesh.id);
         bullet.pierce -= 1;
-        paintBadge(boss.tag, boss.name, { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
+        paintBadge(boss.tag, bossLabel(boss.name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
         const impactZ = bullet.blast ? boss.z - 2.05 : boss.z;
         this.particles.burst(bullet.x, 1.6, impactZ, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 36 : 4, bullet.blast ? 5.4 : 1.6, bullet.blast ? 4.0 : 1);
         if (bullet.blast) this.particles.burst(bullet.x, 1.9, impactZ, '#fff7ed', 18, 4.2, 3.2);
@@ -1340,34 +1355,40 @@ export class World {
           const t = 1 - boss.collapse / 2.15;
           const towerL = boss.mesh.getObjectByName('tower-l');
           const towerR = boss.mesh.getObjectByName('tower-r');
-          if (towerL) towerL.rotation.z = t * 1.28;
-          if (towerR) towerR.rotation.z = -t * 1.32;
+          if (towerL) towerL.rotation.z = t * 1.42;
+          if (towerR) towerR.rotation.z = -t * 1.46;
           const sink = Math.max(0, t - 0.28);
-          for (const name of ['wall', 'gatehouse', 'base', 'gate-door', 'gate-door-arch']) {
+          const plug = boss.mesh.getObjectByName('door-plug');
+          if (plug) plug.visible = t > 0.18;
+          for (const name of ['wall', 'gatehouse', 'base', 'gate-door', 'gate-door-arch', 'door-plug']) {
             const node = boss.mesh.getObjectByName(name);
             if (!node) continue;
             node.position.y = Math.max(0.12, node.position.y - sink * dt * 2.4);
             node.rotation.z = (name === 'wall' ? 0.08 : -0.05) * sink;
             if (t > 0.82) node.visible = false;
           }
-          for (const name of ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3']) {
+          const arch = boss.mesh.getObjectByName('arch');
+          if (arch && t > 0.72) arch.visible = false;
+          for (const name of ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'cannon']) {
             const node = boss.mesh.getObjectByName(name);
             if (node) node.visible = false;
+          }
+          if (t > 0.42) {
+            for (let i = 0; i < 7; i += 1) {
+              const merlon = boss.mesh.getObjectByName(`merlon-${i}`);
+              if (merlon) merlon.visible = false;
+            }
           }
           boss.mesh.traverse((obj) => {
             if (obj instanceof THREE.Sprite) obj.visible = t < 0.22;
           });
-          if (t > 0.88) {
-            if (towerL) towerL.visible = false;
-            if (towerR) towerR.visible = false;
-          }
           boss.mesh.scale.setScalar(1.28);
-          boss.mesh.visible = boss.collapse > 0;
+          boss.mesh.visible = true;
           boss.warn.visible = false;
           if (Math.random() < 0.7) this.particles.burst((Math.random() - 0.5) * 3.6, 1.2 + Math.random(), boss.z, '#a8a29e', 5, 2.4);
           if (Math.random() < 0.45) this.smoke.puff((Math.random() - 0.5) * 3.2, 0.8, boss.z, '#d6d3d1', 3, 1.3);
         } else {
-          boss.mesh.visible = false;
+          this.leaveFallenKeep(boss);
         }
         continue;
       }
@@ -1490,9 +1511,10 @@ export class World {
 
   private layoutBadges(): void {
     const blockers = this.gates.filter((gate) => !gate.used && gate.mesh.visible && gate.z > this.z + 0.4);
+    const coveredByGate = (z: number, x: number) =>
+      blockers.some((gate) => z > gate.z + 1.2 && z < gate.z + 34 && Math.abs(x - gate.x) < gate.width * 0.72);
     const hideIfCovered = (z: number, x: number, sprite: THREE.Sprite) => {
-      const covered = blockers.some((gate) => z > gate.z + 1.2 && z < gate.z + 34 && Math.abs(x - gate.x) < gate.width * 0.72);
-      sprite.visible = !covered;
+      sprite.visible = !coveredByGate(z, x);
     };
     for (const crate of this.cratesLive) {
       if (crate.broken || !crate.mesh.visible) continue;
@@ -1501,6 +1523,14 @@ export class World {
     for (const rescue of this.rescues) {
       if (rescue.freed) continue;
       hideIfCovered(rescue.z, rescue.x, rescue.sprite);
+    }
+    for (const foe of this.foes) {
+      if (foe.count <= 0) {
+        foe.label.visible = false;
+        continue;
+      }
+      foe.label.visible = !coveredByGate(foe.z, foe.x);
+      foe.label.position.set(foe.x, foe.clashing ? 2.55 : 2.28, foe.z);
     }
   }
 
@@ -1729,7 +1759,7 @@ export class World {
       const collapse = clashing && front ? this.clashPulse : 0;
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
-      const hop = cheering ? Math.abs(beat) * 0.22 : 0;
+      const hop = cheering ? Math.abs(beat) * 0.38 : 0;
       this.dummy.position.set(place.x + sway, wobble + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
       this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : -this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.08 + collapse * 0.2);
@@ -1918,7 +1948,9 @@ export class World {
         settled: false,
       });
     }
-    const hideNames = ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f'];
+    const hideNames = ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'cannon'];
+    const plug = boss.mesh.getObjectByName('door-plug');
+    if (plug) plug.visible = true;
     for (const name of hideNames) {
       const node = boss.mesh.getObjectByName(name);
       if (node) node.visible = false;
@@ -1933,6 +1965,45 @@ export class World {
     }
     this.smoke.puff(0, 1.4, boss.z, '#d6d3d1', 18, 2.4);
     this.particles.burst(0, 1.8, boss.z, '#a8a29e', 24, 3.2);
+  }
+
+  private scatterVictoryRubble(keepZ: number): void {
+    const rubbleMat = new THREE.MeshStandardMaterial({ color: '#8a847c', roughness: 0.86 });
+    for (let i = 0; i < 9; i += 1) {
+      const rubble = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62 + (i % 3) * 0.28, 0.24 + (i % 2) * 0.14, 0.5 + (i % 4) * 0.1),
+        rubbleMat,
+      );
+      rubble.position.set(-2.6 + (i % 5) * 1.15, 0.16, keepZ - 1.4 + Math.floor(i / 5) * 1.5 + (i % 2) * 0.45);
+      rubble.rotation.y = (i - 4) * 0.16;
+      rubble.castShadow = true;
+      this.root.add(rubble);
+    }
+  }
+
+  private leaveFallenKeep(boss: LiveBoss): void {
+    boss.mesh.visible = true;
+    for (const name of ['wall', 'gatehouse', 'base', 'gate-door', 'gate-door-arch', 'door-plug', 'arch', 'smoke', 'hole', 'fire', 'cannon', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3']) {
+      const node = boss.mesh.getObjectByName(name);
+      if (node) node.visible = false;
+    }
+    for (let i = 0; i < 7; i += 1) {
+      const merlon = boss.mesh.getObjectByName(`merlon-${i}`);
+      if (merlon) merlon.visible = false;
+    }
+    boss.mesh.traverse((obj) => {
+      if (obj instanceof THREE.Sprite) obj.visible = false;
+    });
+    const towerL = boss.mesh.getObjectByName('tower-l');
+    const towerR = boss.mesh.getObjectByName('tower-r');
+    if (towerL) {
+      towerL.visible = true;
+      towerL.rotation.z = 1.42;
+    }
+    if (towerR) {
+      towerR.visible = true;
+      towerR.rotation.z = -1.46;
+    }
   }
 
   private updateDebris(dt: number): void {
