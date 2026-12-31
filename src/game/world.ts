@@ -328,7 +328,7 @@ export class World {
     );
     this.blobs = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(0.72, 0.46),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.7, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.46, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -567,13 +567,19 @@ export class World {
     if (this.victoryBeat > 0) {
       this.victoryBeat = Math.max(0, this.victoryBeat - dt);
       this.z += ARMY_SPEED * 0.72 * dt;
-      if (!this.reducedMotion && Math.random() < 0.45) {
-        this.particles.burst(this.x + (Math.random() - 0.5) * 3.2, 2.4, this.z + 2, Math.random() > 0.5 ? '#f5c542' : '#67e8f9', 6, 2.4, 1.4);
+      if (!this.reducedMotion && Math.random() < 0.55) {
+        const palette = ['#f5c542', '#67e8f9', '#fb7185', '#fde68a', '#ffffff'];
+        this.particles.burst(this.x + (Math.random() - 0.5) * 3.4, 2.8, this.z + 2.2, palette[Math.floor(Math.random() * palette.length)]!, 7, 2.8, 1.15);
       }
       if (this.victoryBeat <= 0) this.finished = true;
       this.aura.position.set(this.x, 0.05, this.z + 1.02);
       this.aura.scale.setScalar(1.7 + Math.sin(this.time * 4) * 0.06);
       this.aura.visible = this.army.count > 0;
+      this.bullets.length = 0;
+      this.beam.visible = false;
+      this.beamCore.visible = false;
+      this.hideRest(this.playerShots, 0);
+      this.hideRest(this.playerCores, 0);
       this.syncVisuals();
       this.layoutBadges();
       return;
@@ -625,7 +631,9 @@ export class World {
       this.army.count = 0;
       this.failed = true;
     }
-    if (this.mode === 'campaign' && this.z >= this.finishZ && this.bosses.every((b) => b.dead) && this.bosses.every((b) => b.collapse <= 0)) {
+    const castleDown = this.bosses.length > 0 && this.bosses.every((b) => b.dead) && this.bosses.every((b) => b.collapse <= 0);
+    const lastKeep = this.bosses[this.bosses.length - 1];
+    if (this.mode === 'campaign' && castleDown && lastKeep && (this.z >= lastKeep.z - 2.8 || this.z >= this.finishZ)) {
       if (this.victoryBeat <= 0 && !this.finished) this.victoryBeat = 3.4;
     }
     this.hidePassedProps();
@@ -771,7 +779,7 @@ export class World {
   }
 
   private spawnGate(row: number, z: number, x: number, width: number, gate: GateDef): void {
-    const label = createLabel();
+    const label = createLabel(512, gate.shootable ? 640 : 512);
     paintGate(label, gate, 0);
     const panel = new THREE.MeshBasicMaterial({
       map: label.texture,
@@ -782,7 +790,7 @@ export class World {
       fog: false,
     });
     const signW = gate.shootable ? Math.min(3.5, Math.max(2.2, width * 0.78)) : Math.min(3.7, Math.max(2.15, width * 0.86));
-    const signH = gate.shootable ? 1.85 : 1.62;
+    const signH = gate.shootable ? 2.45 : 1.62;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), panel);
     const group = new THREE.Group();
     mesh.position.set(0, 5.55, 0);
@@ -922,8 +930,10 @@ export class World {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(5.8, 2.7, 1.7), stone);
     wall.position.set(0, 1.35, 0.15);
     wall.castShadow = true;
+    wall.name = 'wall';
     const base = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.38, 2.4), darkStone);
     base.position.y = 0.19;
+    base.name = 'base';
     group.add(base, wall);
     for (let i = -3; i <= 3; i += 1) {
       const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.46), i % 2 === 0 ? paleStone : stone);
@@ -934,14 +944,22 @@ export class World {
     const gatehouse = new THREE.Mesh(new THREE.BoxGeometry(2.85, 3.05, 1.15), paleStone);
     gatehouse.position.set(0, 1.52, -1.15);
     gatehouse.castShadow = true;
-    const ink = new THREE.MeshStandardMaterial({ color: '#3f3a36', roughness: 0.7 });
-    const opening = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.85, 0.2), ink);
+    gatehouse.name = 'gatehouse';
+    const doorMat = new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 0.68, emissive: '#5c3a1e', emissiveIntensity: night ? 0.28 : 0.06 });
+    const opening = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.85, 0.18), doorMat);
     opening.position.set(0, 1.02, -1.78);
-    opening.name = 'gate-void';
-    const archFill = new THREE.Mesh(new THREE.CircleGeometry(1.02, 18, 0, Math.PI), ink);
+    opening.name = 'gate-door';
+    const archFill = new THREE.Mesh(new THREE.CircleGeometry(1.02, 18, 0, Math.PI), doorMat);
     archFill.position.set(0, 1.92, -1.8);
     archFill.rotation.y = Math.PI;
-    archFill.name = 'gate-void-arch';
+    archFill.name = 'gate-door-arch';
+    const plankMat = new THREE.MeshStandardMaterial({ color: '#5c3b22', roughness: 0.74 });
+    for (let i = 0; i < 4; i += 1) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.78, 0.04), plankMat);
+      plank.position.set(-0.72 + i * 0.48, 1.02, -1.88);
+      plank.name = `plank-${i}`;
+      group.add(plank);
+    }
     const arch = new THREE.Mesh(
       new THREE.TorusGeometry(1.08, 0.16, 8, 20, Math.PI),
       new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false }),
@@ -996,7 +1014,7 @@ export class World {
     crackF.scale.set(0.58, 0.46, 1);
     crackF.name = 'crack-f';
     crackF.visible = false;
-    const hole = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.25, 0.24), new THREE.MeshBasicMaterial({ color: '#1c1008', fog: false }));
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.25, 0.24), new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.8 }));
     hole.position.set(-1.7, 1.7, -1.78);
     hole.name = 'hole';
     hole.visible = false;
@@ -1009,18 +1027,23 @@ export class World {
     fire.position.set(1.5, 2.3, -1.2);
     group.add(crackA, crackB, crackC, crackD, crackE, crackF, hole, fire);
     const towerH = 5.4 + (style % 4) * 0.28;
-    const towerL = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, towerH, 10), darkStone);
-    towerL.position.set(-3.05, towerH / 2, 0.35);
-    towerL.castShadow = true;
-    towerL.name = 'tower-l';
-    const towerR = towerL.clone();
-    towerR.position.x = 3.05;
-    towerR.name = 'tower-r';
     const capMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.34, emissive: palette.banner, emissiveIntensity: night ? 0.85 : 0.2 });
-    const capL = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.25, 8), capMat);
-    capL.position.set(-3.05, towerH + 0.62, 0.35);
-    const capR = capL.clone();
-    capR.position.x = 3.05;
+    const makeTower = (side: -1 | 1, name: string): THREE.Group => {
+      const rig = new THREE.Group();
+      rig.name = name;
+      rig.position.set(side * 3.05, 0, 0.35);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, towerH, 10), darkStone);
+      shaft.position.y = towerH / 2;
+      shaft.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.25, 8), capMat);
+      cap.position.y = towerH + 0.62;
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.08), new THREE.MeshStandardMaterial({ color: '#431407', roughness: 0.6 }));
+      slit.position.set(0, 3.1, -0.9);
+      rig.add(shaft, cap, slit);
+      return rig;
+    };
+    const towerL = makeTower(-1, 'tower-l');
+    const towerR = makeTower(1, 'tower-r');
     if (style % 4 === 1) {
       const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.3, 8), new THREE.MeshStandardMaterial({ color: '#44403c', metalness: 0.4, roughness: 0.35 }));
       cannon.rotation.x = Math.PI / 2;
@@ -1030,19 +1053,15 @@ export class World {
     }
     const bannerMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.42, emissive: palette.banner, emissiveIntensity: night ? 1.05 : 0.28 });
     const poleMat = new THREE.MeshStandardMaterial({ color: '#e7e5e4' });
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1] as const) {
+      const rig = side < 0 ? towerL : towerR;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.7, 6), poleMat);
-      pole.position.set(side * 3.05, towerH + 1.55, 0.35);
+      pole.position.set(0, towerH + 1.55, 0);
       const banner = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.82, 0.06), bannerMat);
-      banner.position.set(side * 2.35, towerH + 1.85, 0.42);
+      banner.position.set(side * -0.7, towerH + 1.85, 0.07);
       banner.name = side < 0 ? 'banner-l' : 'banner-r';
-      group.add(pole, banner);
+      rig.add(pole, banner);
     }
-    const slitMat = new THREE.MeshStandardMaterial({ color: '#431407', roughness: 0.6 });
-    const slitL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.48, 0.08), slitMat);
-    slitL.position.set(-3.05, 3.1, -0.55);
-    const slitR = slitL.clone();
-    slitR.position.x = 3.05;
     const chunkMat = new THREE.MeshStandardMaterial({ color: palette.stone, roughness: 0.7 });
     for (let i = 0; i < 6; i += 1) {
       const chunk = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.32), chunkMat);
@@ -1052,7 +1071,7 @@ export class World {
       group.add(chunk);
     }
     const warn = makeTelegraphMesh();
-    group.add(gatehouse, opening, archFill, arch, towerL, towerR, capL, capR, slitL, slitR);
+    group.add(gatehouse, opening, archFill, arch, towerL, towerR);
     group.position.set(0, 0, z);
     group.scale.setScalar(1.28);
     this.root.add(warn);
@@ -1318,25 +1337,27 @@ export class World {
           const t = 1 - boss.collapse / 2.15;
           const towerL = boss.mesh.getObjectByName('tower-l');
           const towerR = boss.mesh.getObjectByName('tower-r');
-          if (towerL) {
-            towerL.rotation.z = t * 1.15;
-            towerL.position.y = Math.max(0.4, towerL.position.y - dt * 1.8);
+          if (towerL) towerL.rotation.z = t * 1.28;
+          if (towerR) towerR.rotation.z = -t * 1.32;
+          const sink = Math.max(0, t - 0.28);
+          for (const name of ['wall', 'gatehouse', 'base', 'gate-door', 'gate-door-arch']) {
+            const node = boss.mesh.getObjectByName(name);
+            if (!node) continue;
+            node.position.y = Math.max(0.12, node.position.y - sink * dt * 2.4);
+            node.rotation.z = (name === 'wall' ? 0.08 : -0.05) * sink;
+            if (t > 0.82) node.visible = false;
           }
-          if (towerR) {
-            towerR.rotation.z = -t * 1.2;
-            towerR.position.y = Math.max(0.4, towerR.position.y - dt * 1.7);
-          }
-          for (const name of ['gate-void', 'gate-void-arch', 'smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f']) {
+          for (const name of ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3']) {
             const node = boss.mesh.getObjectByName(name);
             if (node) node.visible = false;
           }
           boss.mesh.traverse((obj) => {
-            if (obj === towerL || obj === towerR) return;
-            if (obj instanceof THREE.Sprite) obj.visible = t < 0.28;
-            if (obj instanceof THREE.Mesh && obj !== towerL && obj !== towerR && t > 0.18) obj.visible = false;
+            if (obj instanceof THREE.Sprite) obj.visible = t < 0.22;
           });
-          if (towerL) towerL.visible = true;
-          if (towerR) towerR.visible = true;
+          if (t > 0.88) {
+            if (towerL) towerL.visible = false;
+            if (towerR) towerR.visible = false;
+          }
           boss.mesh.scale.setScalar(1.28);
           boss.mesh.visible = true;
           boss.warn.visible = false;
@@ -1875,42 +1896,40 @@ export class World {
   private beginCollapse(boss: LiveBoss): void {
     const stone = new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.78 });
     const dark = new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.8 });
-    for (let i = 0; i < 22; i += 1) {
+    for (let i = 0; i < 28; i += 1) {
       const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28 + (i % 4) * 0.12, 0.22 + (i % 3) * 0.1, 0.26 + (i % 5) * 0.08),
+        new THREE.BoxGeometry(0.34 + (i % 4) * 0.16, 0.26 + (i % 3) * 0.12, 0.3 + (i % 5) * 0.1),
         i % 2 === 0 ? stone : dark,
       );
       mesh.castShadow = true;
-      mesh.position.set((Math.random() - 0.5) * 4.2, 1.2 + Math.random() * 2.4, boss.z + (Math.random() - 0.5) * 1.4);
+      mesh.position.set((Math.random() - 0.5) * 4.6, 1.4 + Math.random() * 2.8, boss.z + (Math.random() - 0.5) * 1.6);
       this.root.add(mesh);
       this.debris.push({
         mesh,
-        vx: (Math.random() - 0.5) * 5.4,
-        vy: 3.2 + Math.random() * 3.4,
-        vz: (Math.random() - 0.5) * 3.2,
-        rx: (Math.random() - 0.5) * 6,
-        ry: (Math.random() - 0.5) * 6,
-        rz: (Math.random() - 0.5) * 6,
+        vx: (Math.random() - 0.5) * 6.2,
+        vy: 3.6 + Math.random() * 4.2,
+        vz: (Math.random() - 0.5) * 3.6,
+        rx: (Math.random() - 0.5) * 7,
+        ry: (Math.random() - 0.5) * 7,
+        rz: (Math.random() - 0.5) * 7,
         settled: false,
       });
     }
-    const hideNames = ['smoke', 'hole', 'fire', 'gate-void', 'gate-void-arch', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f'];
+    const hideNames = ['smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f'];
     for (const name of hideNames) {
       const node = boss.mesh.getObjectByName(name);
       if (node) node.visible = false;
     }
-    boss.mesh.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh) || !(obj.material instanceof THREE.MeshBasicMaterial)) return;
-      const c = obj.material.color;
-      if (c.r + c.g + c.b < 0.2) obj.visible = false;
-    });
-    const rubble = new THREE.Mesh(
-      new THREE.BoxGeometry(5.4, 0.42, 2.2),
-      new THREE.MeshStandardMaterial({ color: '#8a847c', roughness: 0.86 }),
-    );
-    rubble.position.set(0, 0.22, boss.z);
-    rubble.castShadow = true;
-    this.root.add(rubble);
+    const rubbleMat = new THREE.MeshStandardMaterial({ color: '#8a847c', roughness: 0.86 });
+    for (let i = 0; i < 7; i += 1) {
+      const rubble = new THREE.Mesh(new THREE.BoxGeometry(0.7 + (i % 3) * 0.35, 0.28 + (i % 2) * 0.16, 0.55 + (i % 4) * 0.12), rubbleMat);
+      rubble.position.set(-2.4 + i * 0.8, 0.18, boss.z - 0.4 + (i % 2) * 0.7);
+      rubble.rotation.y = (i - 3) * 0.18;
+      rubble.castShadow = true;
+      this.root.add(rubble);
+    }
+    this.smoke.puff(0, 1.4, boss.z, '#d6d3d1', 18, 2.4);
+    this.particles.burst(0, 1.8, boss.z, '#a8a29e', 24, 3.2);
   }
 
   private updateDebris(dt: number): void {

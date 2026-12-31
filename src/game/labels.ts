@@ -84,30 +84,30 @@ export function paintLabel(
   ctx.fill();
   ctx.fillStyle = opts.fg;
   const shootable = Boolean(opts.sub || opts.progress !== undefined);
-  const size = text.length > 5 ? 108 : text.length > 3 ? 142 : shootable ? 168 : 196;
+  const size = text.length > 5 ? 108 : text.length > 3 ? 142 : shootable ? 148 : 196;
   ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 16;
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
-  const textY = shootable ? h * 0.38 : h * 0.5;
+  const textY = shootable ? h * 0.34 : h * 0.5;
   ctx.strokeText(text, w / 2, textY);
   ctx.fillText(text, w / 2, textY);
   if (opts.progress !== undefined) {
-    const barY = h * 0.62;
+    const barY = h * 0.58;
     ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    roundRect(ctx, 78, barY, w - 156, 26, 13);
+    roundRect(ctx, 78, barY, w - 156, 28, 14);
     ctx.fill();
     ctx.fillStyle = '#fff4c2';
-    roundRect(ctx, 78, barY, (w - 156) * Math.max(0, Math.min(1, opts.progress)), 26, 13);
+    roundRect(ctx, 78, barY, (w - 156) * Math.max(0, Math.min(1, opts.progress)), 28, 14);
     ctx.fill();
   }
   if (opts.sub) {
-    const subSize = opts.sub.length > 8 ? 36 : 42;
+    const subSize = opts.sub.length > 8 ? 34 : 40;
     ctx.font = `bold ${subSize}px "Noto Sans SC", sans-serif`;
     ctx.lineWidth = 7;
-    ctx.strokeText(opts.sub, w / 2, h * 0.8);
-    ctx.fillText(opts.sub, w / 2, h * 0.8);
+    ctx.strokeText(opts.sub, w / 2, h * 0.78);
+    ctx.fillText(opts.sub, w / 2, h * 0.78);
   }
   if (opts.cue && gateColorblind) paintCue(ctx, opts.cue, w, h, opts.fg, Boolean(opts.far));
   texture.needsUpdate = true;

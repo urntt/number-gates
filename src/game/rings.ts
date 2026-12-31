@@ -48,8 +48,8 @@ export function makeBlobTexture(): THREE.CanvasTexture {
   canvas.height = 64;
   const ctx = canvas.getContext('2d')!;
   const glow = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
-  glow.addColorStop(0, 'rgba(18, 22, 28, 0.72)');
-  glow.addColorStop(0.45, 'rgba(18, 22, 28, 0.32)');
+  glow.addColorStop(0, 'rgba(18, 22, 28, 0.5)');
+  glow.addColorStop(0.45, 'rgba(18, 22, 28, 0.2)');
   glow.addColorStop(1, 'rgba(18, 22, 28, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 64, 64);
@@ -64,11 +64,11 @@ function makeAuraTexture(): THREE.CanvasTexture {
   canvas.height = 256;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, 256, 256);
-  const glow = ctx.createRadialGradient(128, 128, 28, 128, 128, 118);
+  const glow = ctx.createRadialGradient(128, 128, 48, 128, 128, 118);
   glow.addColorStop(0, 'rgba(103, 232, 249, 0)');
-  glow.addColorStop(0.42, 'rgba(103, 232, 249, 0.08)');
-  glow.addColorStop(0.62, 'rgba(165, 243, 252, 0.55)');
-  glow.addColorStop(0.74, 'rgba(34, 211, 238, 0.28)');
+  glow.addColorStop(0.52, 'rgba(103, 232, 249, 0)');
+  glow.addColorStop(0.66, 'rgba(165, 243, 252, 0.42)');
+  glow.addColorStop(0.78, 'rgba(34, 211, 238, 0.18)');
   glow.addColorStop(1, 'rgba(34, 211, 238, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, 256, 256);

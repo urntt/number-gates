@@ -87,13 +87,14 @@ html, body, #app {
 
 .menu-stage { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .menu-gate {
-  position: absolute; top: 70%; width: 92px; height: 54px; border-radius: 14px;
+  position: absolute; top: 11%; width: 92px; height: 54px; border-radius: 14px;
   display: grid; place-items: center; font-weight: 800; color: white;
   animation: gate-fly 4.8s linear infinite;
+  z-index: 1;
 }
-.menu-gate.left { left: 14%; background: rgba(37, 99, 235, 0.82); }
-.menu-gate.right { right: 12%; background: rgba(16, 150, 86, 0.82); animation-delay: -2.2s; }
-.menu-gate.mid { left: 42%; top: 62%; background: rgba(16, 150, 86, 0.7); animation-delay: -3.4s; animation-duration: 5.6s; }
+.menu-gate.left { left: 8%; background: rgba(37, 99, 235, 0.82); }
+.menu-gate.right { right: 8%; background: rgba(16, 150, 86, 0.82); animation-delay: -2.2s; }
+.menu-gate.mid { left: 42%; top: 7%; background: rgba(16, 150, 86, 0.7); animation-delay: -3.4s; animation-duration: 5.6s; }
 .menu-gate.assist.left { background: rgba(86, 180, 233, 0.9); color: #082033; }
 .menu-gate.assist.right { background: rgba(0, 114, 178, 0.92); }
 .menu-gate.assist.mid { background: rgba(0, 114, 178, 0.82); }

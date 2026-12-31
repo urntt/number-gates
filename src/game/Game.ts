@@ -376,7 +376,7 @@ export class Game {
       }
       for (const cue of this.world.takeSfx()) this.playCue(cue);
       this.audio.setMood(snap.bossHp !== null ? 'boss' : 'fight');
-      this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ(), snap.bossIntro);
+      this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating);
       if (snap.failed || snap.finished) this.finishRun(snap.finished && !snap.failed);
     } else if (this.world && this.paused) {
       const snap = this.world.snapshot();
