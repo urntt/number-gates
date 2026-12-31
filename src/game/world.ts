@@ -802,7 +802,7 @@ export class World {
   }
 
   private spawnGate(row: number, z: number, x: number, width: number, gate: GateDef): void {
-    const label = createLabel(512, gate.shootable ? 640 : 512);
+    const label = createLabel(512, gate.shootable ? 768 : 512);
     paintGate(label, gate, 0);
     const panel = new THREE.MeshBasicMaterial({
       map: label.texture,
@@ -812,11 +812,11 @@ export class World {
       side: THREE.DoubleSide,
       fog: false,
     });
-    const signW = gate.shootable ? Math.min(3.5, Math.max(2.2, width * 0.78)) : Math.min(3.7, Math.max(2.15, width * 0.86));
-    const signH = gate.shootable ? 2.72 : 1.62;
+    const signW = gate.shootable ? Math.min(3.35, Math.max(2.35, width * 0.8)) : Math.min(3.7, Math.max(2.15, width * 0.86));
+    const signH = gate.shootable ? 3.05 : 1.62;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(signW, signH), panel);
     const group = new THREE.Group();
-    mesh.position.set(0, 5.55, 0);
+    mesh.position.set(0, gate.shootable ? 5.18 : 5.55, 0);
     mesh.rotation.y = Math.PI;
     group.add(mesh);
     const frame = gateFrameColor(gate);
@@ -1506,7 +1506,8 @@ export class World {
           gate.farPainted = far;
         }
         const pop = 1 + Math.sin(Math.min(1, gate.bounce) * Math.PI) * 0.16;
-        sign.scale.setScalar((far ? (this.view.night ? 1.52 : 1.22) : 1) * pop);
+        const farScale = gate.gate.shootable ? (this.view.night ? 1.12 : 1.06) : far ? (this.view.night ? 1.52 : 1.22) : 1;
+        sign.scale.setScalar((far ? farScale : 1) * pop);
       }
     }
   }

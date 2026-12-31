@@ -89,32 +89,46 @@ export function paintLabel(
   ctx.fill();
   ctx.fillStyle = opts.fg;
   const shootable = Boolean(opts.sub || opts.progress !== undefined);
-  const size = text.length > 5 ? 108 : text.length > 3 ? 142 : shootable ? 148 : 196;
+  const size = text.length > 5 ? 108 : text.length > 3 ? 142 : shootable ? 156 : 196;
   ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 16;
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
-  const textY = shootable ? h * 0.32 : h * 0.5;
+  const textY = shootable ? h * 0.30 : h * 0.5;
   ctx.strokeText(text, w / 2, textY);
   ctx.fillText(text, w / 2, textY);
   if (opts.progress !== undefined) {
-    const barY = h * 0.56;
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    roundRect(ctx, 72, barY, w - 144, 32, 16);
+    const barY = h * 0.50;
+    const barH = 46;
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    roundRect(ctx, 64, barY, w - 128, barH, 22);
     ctx.fill();
-    ctx.fillStyle = '#fff4c2';
-    roundRect(ctx, 72, barY, (w - 144) * Math.max(0, Math.min(1, opts.progress)), 32, 16);
-    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    roundRect(ctx, 64, barY, w - 128, barH, 22);
+    ctx.stroke();
+    const fill = Math.max(0, Math.min(1, opts.progress));
+    if (fill > 0.02) {
+      ctx.fillStyle = '#fff4c2';
+      roundRect(ctx, 64, barY, Math.max(barH, (w - 128) * fill), barH, 22);
+      ctx.fill();
+    }
   }
   if (opts.sub) {
-    const subSize = opts.sub.length > 8 ? 50 : 58;
+    let subSize = opts.sub.length > 8 ? 62 : 74;
     ctx.font = `bold ${subSize}px "Noto Sans SC", sans-serif`;
-    ctx.lineWidth = 7;
-    ctx.strokeText(opts.sub, w / 2, h * 0.76);
-    ctx.fillText(opts.sub, w / 2, h * 0.76);
+    while (subSize > 40 && ctx.measureText(opts.sub).width > w - 88) {
+      subSize -= 2;
+      ctx.font = `bold ${subSize}px "Noto Sans SC", sans-serif`;
+    }
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+    ctx.fillStyle = opts.fg;
+    ctx.strokeText(opts.sub, w / 2, h * 0.74);
+    ctx.fillText(opts.sub, w / 2, h * 0.74);
   }
-  if (opts.cue && gateColorblind) paintCue(ctx, opts.cue, w, h, opts.fg, Boolean(opts.far));
+  if (opts.cue && gateColorblind) paintCue(ctx, opts.cue, w, h, opts.fg, Boolean(opts.far) && !shootable);
   texture.needsUpdate = true;
 }
 
