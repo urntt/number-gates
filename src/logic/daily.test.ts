@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { dailySeed, localDateKey } from './daily.ts';
 import { evaluateAchievements } from './achievements.ts';
-import { dailyBestFor, defaultSave, parseSave, recordDailyRun, resetProgress } from './save.ts';
+import { dailyBestFor, defaultSave, parseSave, recordDailyRun, resetSettings } from './save.ts';
+import { ACHIEVEMENTS } from './achievements.ts';
 
 describe('daily challenge and achievements', () => {
   it('builds the same seed for the same local date', () => {
@@ -18,16 +19,20 @@ describe('daily challenge and achievements', () => {
     expect(save.endlessBest).toBe(0);
   });
 
-  it('unlocks achievements from campaign progress and keeps settings on reset', () => {
+  it('unlocks achievements from campaign progress and resets settings only', () => {
+    expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(15);
     const won = evaluateAchievements({ ...defaultSave(), stars: { 1: 3 }, characters: ['recruit', 'captain'] });
     expect(won.unlocked).toContain('first-win');
     expect(won.unlocked).toContain('rescue');
-    const reset = resetProgress({ ...won.save, coins: 40, settings: { ...won.save.settings, lang: 'en', reducedMotion: true } });
-    expect(reset.coins).toBe(0);
-    expect(reset.stars).toEqual({});
-    expect(reset.settings.lang).toBe('en');
-    expect(reset.settings.reducedMotion).toBe(true);
+    expect(won.unlocked).toContain('three-star');
+    const reset = resetSettings({ ...won.save, coins: 40, settings: { ...won.save.settings, lang: 'en', reducedMotion: true, colorblind: false } });
+    expect(reset.coins).toBe(40);
+    expect(reset.stars['1']).toBe(3);
+    expect(reset.settings.lang).toBe('zh');
+    expect(reset.settings.reducedMotion).toBe(false);
+    expect(reset.settings.colorblind).toBe(true);
     expect(parseSave(JSON.stringify({ settings: { lang: 'en' } })).settings.lang).toBe('en');
     expect(parseSave(null).settings.lang).toBe('zh');
+    expect(parseSave(null).settings.colorblind).toBe(true);
   });
 });

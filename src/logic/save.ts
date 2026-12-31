@@ -6,7 +6,7 @@ export const SAVE_KEY = 'number-gates-save-v2';
 export const LEGACY_SAVE_KEY = 'number-gates-save-v1';
 
 export function defaultSettings(): GameSettings {
-  return { sfx: true, music: true, vibration: true, quality: 'high', lang: 'zh', reducedMotion: false };
+  return { sfx: true, music: true, vibration: true, quality: 'high', lang: 'zh', reducedMotion: false, colorblind: true };
 }
 
 export function defaultSave(): SaveData {
@@ -47,6 +47,7 @@ export function parseSave(raw: string | null): SaveData {
       quality: asQuality(data.settings?.quality),
       lang: asLang(data.settings?.lang),
       reducedMotion: Boolean(data.settings?.reducedMotion),
+      colorblind: data.settings?.colorblind ?? true,
     };
     return {
       coins: Math.max(0, Math.floor(Number(data.coins) || 0)),
@@ -126,9 +127,8 @@ export function dailyBestFor(save: SaveData, dateKey = localDateKey()): number {
   return save.dailyDate === dateKey ? save.dailyBest : 0;
 }
 
-export function resetProgress(save: SaveData): SaveData {
-  const fresh = defaultSave();
-  return { ...fresh, settings: { ...save.settings }, muted: save.muted };
+export function resetSettings(save: SaveData): SaveData {
+  return withSettings(save, defaultSettings());
 }
 
 export function withSettings(save: SaveData, patch: Partial<GameSettings>): SaveData {

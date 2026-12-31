@@ -96,6 +96,7 @@ export interface GameSettings {
   quality: QualityId;
   lang: LangId;
   reducedMotion: boolean;
+  colorblind: boolean;
 }
 
 export interface SaveData {

@@ -4,9 +4,14 @@ import { t, type Lang } from '../logic/i18n.ts';
 import type { GateDef } from '../logic/types.ts';
 
 let gateLang: Lang = 'zh';
+let gateColorblind = true;
 
 export function setGateLanguage(lang: Lang): void {
   gateLang = lang;
+}
+
+export function setGateColorblind(on: boolean): void {
+  gateColorblind = on;
 }
 
 export interface LabelTexture {
@@ -66,7 +71,7 @@ export function paintLabel(
   ctx.fillStyle = opts.bg;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.fill();
-  if (opts.cue === 'bad') paintStripes(ctx, w, h);
+  if (opts.cue === 'bad' && gateColorblind) paintStripes(ctx, w, h);
   ctx.lineWidth = 18;
   ctx.strokeStyle = opts.accent ?? 'rgba(255,255,255,0.7)';
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
@@ -100,11 +105,18 @@ export function paintLabel(
     roundRect(ctx, 70, h - 92, (w - 140) * Math.max(0, Math.min(1, opts.progress)), 28, 14);
     ctx.fill();
   }
-  if (opts.cue) paintCue(ctx, opts.cue, w, h, opts.fg);
+  if (opts.cue && gateColorblind) paintCue(ctx, opts.cue, w, h, opts.fg);
   texture.needsUpdate = true;
 }
 
 export function gatePalette(gate: GateDef, hits = 0): { bg: string; fg: string; accent: string } {
+  if (!gateColorblind) {
+    if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) return { bg: 'rgba(245, 190, 55, 0.94)', fg: '#3a2500', accent: '#fff6d0' };
+    if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') return { bg: 'rgba(109, 62, 216, 0.94)', fg: '#ffffff', accent: '#efe7ff' };
+    if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') return { bg: 'rgba(220, 48, 68, 0.94)', fg: '#ffffff', accent: '#ffd6dc' };
+    if (gate.op === 'mul') return { bg: 'rgba(37, 99, 235, 0.94)', fg: '#ffffff', accent: '#dbeafe' };
+    return { bg: 'rgba(16, 150, 86, 0.94)', fg: '#ffffff', accent: '#d9ffe9' };
+  }
   if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) {
     return { bg: 'rgba(240, 228, 66, 0.96)', fg: '#1c1400', accent: '#fff7bf' };
   }
@@ -121,6 +133,13 @@ export function gatePalette(gate: GateDef, hits = 0): { bg: string; fg: string; 
 }
 
 export function gateFrameColor(gate: GateDef, hits = 0): { color: string; glow: string } {
+  if (!gateColorblind) {
+    if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) return { color: '#f5c542', glow: '#f59e0b' };
+    if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') return { color: '#c4b5fd', glow: '#7c3aed' };
+    if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') return { color: '#fb7185', glow: '#e11d48' };
+    if (gate.op === 'mul') return { color: '#93c5fd', glow: '#2563eb' };
+    return { color: '#86efac', glow: '#16a34a' };
+  }
   if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) return { color: '#f0e442', glow: '#eab308' };
   if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') return { color: '#5eead4', glow: '#009e73' };
   if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') return { color: '#fdba74', glow: '#d55e00' };
@@ -183,7 +202,7 @@ function paintWeaponLabel(
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
   ctx.strokeText(name, w / 2, h * 0.74);
   ctx.fillText(name, w / 2, h * 0.74);
-  paintCue(ctx, cue, w, h, colors.fg);
+  if (gateColorblind) paintCue(ctx, cue, w, h, colors.fg);
   texture.needsUpdate = true;
 }
 

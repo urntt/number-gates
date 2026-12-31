@@ -238,7 +238,7 @@ export const LEVELS: LevelDef[] = [
     startCount: 10,
     events: [
       pair(18, add(50), mul(3)),
-      { kind: 'crowd', z: 26, x: 2.15, count: 150 },
+      { kind: 'crowd', z: 26, x: 2.15, count: 58 },
       { kind: 'crowd', z: 40, x: 0, count: 24 },
       pair(62, add(40), mul(2)),
       {
@@ -246,7 +246,7 @@ export const LEVELS: LevelDef[] = [
         z: 84,
         length: 46,
         lanes: [
-          { x: -2.7, width: 2.3, events: [{ kind: 'crowd', z: 96, x: -2.7, count: 170 }, lanePair(102, -2.7, add(30), mul(2))] },
+          { x: -2.7, width: 2.3, events: [{ kind: 'crowd', z: 96, x: -2.7, count: 72 }, lanePair(102, -2.7, add(30), mul(2))] },
           {
             x: 0,
             width: 2.3,
@@ -268,7 +268,7 @@ export const LEVELS: LevelDef[] = [
       single(212, atk(2)),
       single(236, weapon('pierce')),
       single(260, atk(1.6)),
-      { kind: 'boss', z: 286, hp: 68000, name: '双塔要塞' },
+      { kind: 'boss', z: 286, hp: 56000, name: '双塔要塞' },
       { kind: 'finish', z: 296 },
     ],
   },
@@ -304,10 +304,10 @@ export const LEVELS: LevelDef[] = [
     startCount: 14,
     events: [
       pair(18, add(20), mul(2)),
-      { kind: 'crowd', z: 26, x: 2.15, count: 140 },
+      { kind: 'crowd', z: 26, x: 2.15, count: 52 },
       { kind: 'crowd', z: 40, x: 0, count: 22 },
       pair(62, add(50), mul(2)),
-      { kind: 'crowd', z: 70, x: 2.15, count: 180 },
+      { kind: 'crowd', z: 70, x: 2.15, count: 78 },
       shootChoice(86, [-20, 0, 20, 50, 80], add(20), 7),
       {
         kind: 'fork',
@@ -347,7 +347,7 @@ export const LEVELS: LevelDef[] = [
     startCount: 16,
     events: [
       pair(18, add(52), mul(2)),
-      { kind: 'crowd', z: 26, x: 2.15, count: 150 },
+      { kind: 'crowd', z: 26, x: 2.15, count: 64 },
       shootChoice(42, [-12, -2, 8, 18, 28], add(14), 6),
       { kind: 'ranged', z: 64, x: 0, count: 7, damage: 4 },
       pair(86, add(56), mul(2)),
@@ -369,7 +369,7 @@ export const LEVELS: LevelDef[] = [
     startCount: 18,
     events: [
       pair(18, add(68), mul(2)),
-      { kind: 'crowd', z: 26, x: 2.15, count: 160 },
+      { kind: 'crowd', z: 26, x: 2.15, count: 72 },
       { kind: 'crowd', z: 40, x: 0, count: 38 },
       {
         kind: 'fork',

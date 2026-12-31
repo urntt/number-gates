@@ -1,9 +1,9 @@
 import { getLevel, LEVELS } from '../logic/levels.ts';
-import { dailyBestFor, loadSave, recordCampaignWin, recordDailyRun, recordEndlessRun, resetProgress, withSettings, writeSave } from '../logic/save.ts';
+import { dailyBestFor, loadSave, recordCampaignWin, recordDailyRun, recordEndlessRun, resetSettings, withSettings, writeSave } from '../logic/save.ts';
 import { dailySeed, localDateKey } from '../logic/daily.ts';
 import { evaluateAchievements } from '../logic/achievements.ts';
 import { achievementCopy, t, type Lang } from '../logic/i18n.ts';
-import { setGateLanguage } from './labels.ts';
+import { setGateColorblind, setGateLanguage } from './labels.ts';
 import { setWorldLanguage } from './world.ts';
 import { campaignCoins, campaignStars, endlessCoins, endlessScore } from '../logic/score.ts';
 import { buyCharacter, buyUpgrade, CHARACTERS, grantMilestoneCharacters, startingArmy, unlockCharacter } from '../logic/shop.ts';
@@ -61,6 +61,7 @@ export class Game {
     this.save = grantMilestoneCharacters(this.save);
     this.applyLanguage();
     this.applyMotion();
+    setGateColorblind(this.save.settings.colorblind);
     this.showMenu();
     this.noteAchievements();
     this.loop(this.last);
@@ -176,6 +177,7 @@ export class Game {
         this.persist();
         this.applySettings();
         this.applyMotion();
+        setGateColorblind(this.save.settings.colorblind);
         this.showSettings();
       },
       (quality: QualityId) => {
@@ -197,11 +199,12 @@ export class Game {
         this.audio.click();
         this.ui.confirmReset(
           () => {
-            this.save = resetProgress(this.save);
+            this.save = resetSettings(this.save);
             this.persist();
             this.applySettings();
             this.applyLanguage();
             this.applyMotion();
+            setGateColorblind(this.save.settings.colorblind);
             this.showSettings();
           },
           () => this.showSettings(),

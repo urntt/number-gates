@@ -187,7 +187,7 @@ export class GameUI {
 
   settings(
     save: SaveData,
-    onToggle: (key: 'sfx' | 'music' | 'vibration' | 'reducedMotion') => void,
+    onToggle: (key: 'sfx' | 'music' | 'vibration' | 'reducedMotion' | 'colorblind') => void,
     onQuality: (quality: QualityId) => void,
     onLang: (lang: Lang) => void,
     onReset: () => void,
@@ -208,6 +208,7 @@ export class GameUI {
           ${toggleRow(t(lang, 'music'), t(lang, 'musicHint'), save.settings.music, 'music', lang)}
           ${toggleRow(t(lang, 'vibration'), t(lang, 'vibrationHint'), save.settings.vibration, 'vibration', lang)}
           ${toggleRow(t(lang, 'motion'), t(lang, 'motionHint'), save.settings.reducedMotion, 'reducedMotion', lang)}
+          ${toggleRow(t(lang, 'colorblind'), t(lang, 'colorblindHint'), save.settings.colorblind, 'colorblind', lang)}
           <div class="card">
             <div class="card-copy"><b>${t(lang, 'language')}</b><small>${t(lang, 'languageHint')}</small></div>
             <div class="row quality-row">
@@ -235,7 +236,7 @@ export class GameUI {
         <p class="screen-foot">${t(lang, 'qualityFoot')}</p>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-toggle]').forEach((btn) => {
-      btn.addEventListener('click', () => onToggle(btn.dataset.toggle as 'sfx' | 'music' | 'vibration' | 'reducedMotion'));
+      btn.addEventListener('click', () => onToggle(btn.dataset.toggle as 'sfx' | 'music' | 'vibration' | 'reducedMotion' | 'colorblind'));
     });
     this.root.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((btn) => {
       btn.addEventListener('click', () => onQuality(btn.dataset.q as QualityId));
