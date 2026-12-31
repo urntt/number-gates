@@ -283,8 +283,8 @@ export class GameScene {
     }
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const targetY = 8.4 + pull * 0.28 + beat * 0.7 - (celebrating ? 1.5 : 0);
-    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 3.4 : 0);
+    const targetY = 8.4 + pull * 0.28 + beat * 0.7 - (celebrating ? 0.8 : 0);
+    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 1.6 : 0);
     const jump = Math.abs(targetZ - this.camZ) > 28 || Math.abs(focusZ - this.lookZ) > 28;
     const k = jump ? 1 : 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
     this.camX += (targetX - this.camX) * k;

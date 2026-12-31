@@ -634,7 +634,10 @@ export class World {
     const castleDown = this.bosses.length > 0 && this.bosses.every((b) => b.dead) && this.bosses.every((b) => b.collapse <= 0);
     const lastKeep = this.bosses[this.bosses.length - 1];
     if (this.mode === 'campaign' && castleDown && lastKeep && (this.z >= lastKeep.z - 2.8 || this.z >= this.finishZ)) {
-      if (this.victoryBeat <= 0 && !this.finished) this.victoryBeat = 3.4;
+      if (this.victoryBeat <= 0 && !this.finished) {
+        this.victoryBeat = 3.4;
+        for (const boss of this.bosses) boss.mesh.visible = false;
+      }
     }
     this.hidePassedProps();
     this.aura.position.set(this.x, 0.05, this.z + 1.02);
@@ -1359,7 +1362,7 @@ export class World {
             if (towerR) towerR.visible = false;
           }
           boss.mesh.scale.setScalar(1.28);
-          boss.mesh.visible = true;
+          boss.mesh.visible = boss.collapse > 0;
           boss.warn.visible = false;
           if (Math.random() < 0.7) this.particles.burst((Math.random() - 0.5) * 3.6, 1.2 + Math.random(), boss.z, '#a8a29e', 5, 2.4);
           if (Math.random() < 0.45) this.smoke.puff((Math.random() - 0.5) * 3.2, 0.8, boss.z, '#d6d3d1', 3, 1.3);
