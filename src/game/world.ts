@@ -1544,7 +1544,7 @@ export class World {
           gate.farPainted = far;
         }
         const pop = 1 + Math.sin(Math.min(1, gate.bounce) * Math.PI) * 0.16;
-        const farScale = gate.gate.shootable ? (this.view.night ? 1.12 : 1.06) : far ? (this.view.night ? 1.52 : 1.22) : 1;
+        const farScale = gate.gate.shootable ? (this.view.night ? 1.18 : 1.14) : far ? (this.view.night ? 1.58 : 1.4) : 1;
         sign.scale.setScalar((far ? farScale : 1) * pop);
       }
     }
