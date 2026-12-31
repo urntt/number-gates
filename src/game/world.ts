@@ -263,6 +263,7 @@ export class World {
   private crateMul = 1;
   private flashes: { mesh: THREE.Mesh; life: number }[] = [];
   private debris: DebrisBit[] = [];
+  private rubbleSpots: { x: number; z: number }[] = [];
   private confetti: { mesh: THREE.Mesh; vx: number; vy: number; vz: number; spin: number }[] = [];
   private victoryBeat = 0;
   private coinBursts: { x: number; y: number; z: number }[] = [];
@@ -329,7 +330,7 @@ export class World {
     );
     this.blobs = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(0.72, 0.46),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.58, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.72, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -968,25 +969,53 @@ export class World {
     gatehouse.position.set(0, 1.52, -1.15);
     gatehouse.castShadow = true;
     gatehouse.name = 'gatehouse';
-    const doorMat = new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 0.68, emissive: '#5c3a1e', emissiveIntensity: night ? 0.28 : 0.06 });
-    const opening = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.85, 0.18), doorMat);
-    opening.position.set(0, 1.02, -1.78);
+    const doorMat = new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 0.68, emissive: '#5c3a1e', emissiveIntensity: night ? 0.28 : 0.06, side: THREE.DoubleSide });
+    const opening = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.85, 0.28), doorMat);
+    opening.position.set(0, 1.02, -1.72);
+    opening.castShadow = true;
     opening.name = 'gate-door';
-    const archFill = new THREE.Mesh(new THREE.CircleGeometry(1.02, 18, 0, Math.PI), doorMat);
-    archFill.position.set(0, 1.92, -1.8);
-    archFill.rotation.y = Math.PI;
+    const archFill = new THREE.Mesh(new THREE.CircleGeometry(1.16, 24, 0, Math.PI), doorMat);
+    archFill.position.set(0, 1.86, -1.94);
     archFill.name = 'gate-door-arch';
-    const doorPlug = new THREE.Mesh(new THREE.BoxGeometry(2.15, 2.15, 0.42), paleStone);
-    doorPlug.position.set(0, 1.15, -1.42);
+    const archCap = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.42, 0.22), doorMat);
+    archCap.position.set(0, 1.92, -1.9);
+    archCap.name = 'arch-cap';
+    group.add(archCap);
+    const interiorMat = new THREE.MeshStandardMaterial({
+      color: night ? '#6b5a48' : '#8d7a64',
+      roughness: 0.88,
+      emissive: night ? '#3f3428' : '#6b5a48',
+      emissiveIntensity: night ? 0.28 : 0.16,
+      side: THREE.DoubleSide,
+    });
+    const doorPlug = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.55, 0.7), interiorMat);
+    doorPlug.position.set(0, 1.28, -1.28);
     doorPlug.name = 'door-plug';
-    doorPlug.visible = false;
+    doorPlug.castShadow = true;
+    const archLining = new THREE.Mesh(new THREE.CircleGeometry(1.12, 22, 0, Math.PI), interiorMat);
+    archLining.position.set(0, 1.92, -1.22);
+    archLining.rotation.y = Math.PI;
+    archLining.name = 'arch-lining';
     const plankMat = new THREE.MeshStandardMaterial({ color: '#5c3b22', roughness: 0.74 });
     for (let i = 0; i < 4; i += 1) {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.78, 0.04), plankMat);
-      plank.position.set(-0.72 + i * 0.48, 1.02, -1.88);
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.78, 0.1), plankMat);
+      plank.position.set(-0.72 + i * 0.48, 1.02, -1.9);
+      plank.castShadow = true;
       plank.name = `plank-${i}`;
       group.add(plank);
     }
+    const archRubble = new THREE.Group();
+    archRubble.name = 'arch-rubble';
+    archRubble.visible = false;
+    const rubbleStone = new THREE.MeshStandardMaterial({ color: '#9a9186', roughness: 0.84 });
+    for (let i = 0; i < 7; i += 1) {
+      const block = new THREE.Mesh(stoneGeometry(i + 3, i < 3), rubbleStone);
+      block.position.set(-0.7 + (i % 4) * 0.46, 0.42 + Math.floor(i / 4) * 0.55, -1.42);
+      block.rotation.set(i * 0.3, i * 0.5, i * 0.2);
+      block.castShadow = true;
+      archRubble.add(block);
+    }
+    group.add(doorPlug, archLining, archRubble);
     const arch = new THREE.Mesh(
       new THREE.TorusGeometry(1.08, 0.16, 8, 20, Math.PI),
       new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false }),
@@ -1003,46 +1032,43 @@ export class World {
     smoke.userData.keepHidden = true;
     smoke.position.set(0.4, 3.4, -0.4);
     group.add(smoke);
-    const crackMat = new THREE.MeshBasicMaterial({ color: '#fb923c', fog: false });
-    const crackEdge = new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false });
-    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.35, 0.08), crackMat);
-    crackA.position.set(-1.15, 2.15, -1.92);
-    crackA.rotation.z = 0.42;
+    const chipStone = new THREE.MeshStandardMaterial({ color: '#b7aea3', roughness: 0.78 });
+    const chipWood = new THREE.MeshStandardMaterial({ color: '#7a4e2a', roughness: 0.7 });
+    const crackA = new THREE.Mesh(stoneGeometry(1, false), chipStone);
+    crackA.position.set(-1.15, 2.15, -1.98);
+    crackA.rotation.set(0.3, 0.4, 0.2);
     crackA.name = 'crack-a';
     crackA.visible = false;
-    const crackAGlow = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.15, 0.1), crackEdge);
-    crackAGlow.position.set(0, 0, -0.05);
-    crackA.add(crackAGlow);
-    const crackB = crackA.clone();
-    crackB.position.set(1.2, 2.1, -1.92);
-    crackB.rotation.z = -0.38;
+    crackA.castShadow = true;
+    const crackB = new THREE.Mesh(stoneGeometry(2, false), chipStone);
+    crackB.position.set(1.2, 2.1, -1.98);
+    crackB.rotation.set(-0.2, 0.6, -0.3);
     crackB.name = 'crack-b';
     crackB.visible = false;
-    const crackC = crackA.clone();
-    crackC.position.set(-0.72, 2.35, -1.94);
-    crackC.rotation.z = 1.18;
-    crackC.scale.set(0.7, 0.55, 1);
+    crackB.castShadow = true;
+    const crackC = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.62, 0.14), chipWood);
+    crackC.position.set(-0.72, 2.2, -2.02);
+    crackC.rotation.set(0.2, 0.4, 0.7);
     crackC.name = 'crack-c';
     crackC.visible = false;
-    const crackD = crackA.clone();
-    crackD.position.set(0.78, 2.28, -1.94);
-    crackD.rotation.z = -1.22;
-    crackD.scale.set(0.66, 0.52, 1);
+    crackC.castShadow = true;
+    const crackD = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.54, 0.12), chipWood);
+    crackD.position.set(0.78, 2.12, -2.02);
+    crackD.rotation.set(-0.15, -0.3, -0.8);
     crackD.name = 'crack-d';
     crackD.visible = false;
-    const crackE = crackA.clone();
-    crackE.position.set(-1.55, 1.55, -1.94);
-    crackE.rotation.z = -0.95;
-    crackE.scale.set(0.62, 0.48, 1);
+    crackD.castShadow = true;
+    const crackE = new THREE.Mesh(stoneGeometry(5, false), chipStone);
+    crackE.position.set(-1.55, 1.55, -1.98);
     crackE.name = 'crack-e';
     crackE.visible = false;
-    const crackF = crackA.clone();
-    crackF.position.set(1.58, 1.5, -1.94);
-    crackF.rotation.z = 0.9;
-    crackF.scale.set(0.58, 0.46, 1);
+    crackE.castShadow = true;
+    const crackF = new THREE.Mesh(stoneGeometry(6, false), chipStone);
+    crackF.position.set(1.58, 1.5, -1.98);
     crackF.name = 'crack-f';
     crackF.visible = false;
-    const hole = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.25, 0.24), new THREE.MeshStandardMaterial({ color: '#6b4423', roughness: 0.8 }));
+    crackF.castShadow = true;
+    const hole = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.25, 0.36), new THREE.MeshStandardMaterial({ color: '#9a8b78', roughness: 0.82, emissive: '#6b5a48', emissiveIntensity: 0.16 }));
     hole.position.set(-1.7, 1.7, -1.78);
     hole.name = 'hole';
     hole.visible = false;
@@ -1100,21 +1126,21 @@ export class World {
     }
     const chunkMat = new THREE.MeshStandardMaterial({ color: palette.stone, roughness: 0.7 });
     for (let i = 0; i < 6; i += 1) {
-      const chunk = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.32), chunkMat);
+      const chunk = new THREE.Mesh(stoneGeometry(i + 1, false), chunkMat);
       chunk.name = `chunk-${i}`;
       chunk.visible = false;
       chunk.position.set((i - 2.5) * 0.7, 2.4, -1.2);
       group.add(chunk);
     }
     const warn = makeTelegraphMesh();
-    group.add(gatehouse, opening, archFill, doorPlug, arch, towerL, towerR);
+    group.add(gatehouse, opening, archFill, arch, towerL, towerR);
     group.position.set(0, 0, z);
     group.scale.setScalar(1.28);
     this.root.add(warn);
     const tag = createLabel(512, 256);
     paintBadge(tag, bossLabel(name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
-    sprite.scale.set(gateLang() === 'en' ? 2.85 : 2.2, 0.74, 1);
+    sprite.scale.set(gateLang() === 'en' ? 3.7 : 2.35, gateLang() === 'en' ? 0.92 : 0.78, 1);
     sprite.position.set(0, 5.55, 0);
     sprite.renderOrder = 2;
     group.add(sprite);
@@ -1372,7 +1398,7 @@ export class World {
           boss.collapse = Math.max(0, boss.collapse - dt);
           const t = 1 - boss.collapse / 2.15;
           this.poseFallenTowers(boss, t);
-          for (const name of ['wall', 'gatehouse', 'base', 'door-plug', 'gate-door', 'gate-door-arch', 'arch', 'smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'cannon']) {
+          for (const name of ['wall', 'gatehouse', 'base', 'door-plug', 'arch-lining', 'arch-rubble', 'gate-door', 'gate-door-arch', 'arch-cap', 'arch', 'smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'cannon']) {
             const node = boss.mesh.getObjectByName(name);
             if (node) node.visible = false;
           }
@@ -1413,7 +1439,19 @@ export class World {
           const hole = boss.mesh.getObjectByName('hole');
           if (hole) hole.visible = true;
         }
+        if (stage === 1) this.burstDoorDebris(boss, 5);
         if (stage === 2) {
+          for (const name of ['gate-door', 'gate-door-arch', 'arch-cap', 'plank-0', 'plank-1', 'plank-2', 'plank-3']) {
+            const door = boss.mesh.getObjectByName(name);
+            if (door) door.visible = false;
+          }
+          const rubble = boss.mesh.getObjectByName('arch-rubble');
+          if (rubble) rubble.visible = true;
+          const plug = boss.mesh.getObjectByName('door-plug');
+          if (plug) plug.visible = true;
+          const lining = boss.mesh.getObjectByName('arch-lining');
+          if (lining) lining.visible = true;
+          this.burstDoorDebris(boss, 8);
           const fire = boss.mesh.getObjectByName('fire');
           if (fire) fire.visible = true;
           const crackA = boss.mesh.getObjectByName('crack-a');
@@ -1719,8 +1757,25 @@ export class World {
     }
   }
 
+  private clearRubbleX(x: number, z: number): number {
+    let clear = x;
+    for (const bit of this.debris) {
+      if (!bit.settled) continue;
+      if (Math.abs(bit.mesh.position.z - z) > 0.85) continue;
+      if (Math.abs(bit.mesh.position.x - clear) < 0.62) {
+        clear += clear >= bit.mesh.position.x ? 0.55 : -0.55;
+      }
+    }
+    for (const spot of this.rubbleSpots) {
+      if (Math.abs(spot.z - z) > 0.9) continue;
+      if (Math.abs(spot.x - clear) < 0.7) clear += clear >= spot.x ? 0.5 : -0.5;
+    }
+    return THREE.MathUtils.clamp(clear, -3.6, 3.6);
+  }
+
   private float(x: number, y: number, z: number, text: string, color: string): void {
-    this.floaters.push({ x, y, z, text, color });
+    const stacked = this.floaters.filter((item) => Math.abs(item.z - z) < 2.4 && Math.abs(item.x - x) < 1.6).length;
+    this.floaters.push({ x, y: y + stacked * 0.85, z, text, color });
   }
 
   private syncVisuals(): void {
@@ -1745,7 +1800,8 @@ export class World {
       { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 5.8, depthDir: -1 },
     );
     this.hero.visible = this.army.count > 0 && !this.failed;
-    this.hero.position.set(this.x, 0, this.z + 1.02);
+    const heroBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 9.2)) * 0.1;
+    this.hero.position.set(this.x, heroBob, this.z + 1.02);
     this.hero.rotation.set(0, Math.PI, 0);
     this.hero.scale.setScalar(1.46);
     units.forEach((unit, i) => {
@@ -1755,6 +1811,7 @@ export class World {
       const place = armySlots[i];
       if (slot >= mesh.count || !place) return;
       const scale = tierScale(unit.tier);
+      const stride = Math.sin(this.time * (cheering ? 7.4 : 9.2) + i * 0.73);
       const wobble = Math.sin(this.z * 3.1 + i) * 0.03;
       const sway = Math.sin(this.z * 2.4 + i * 0.7) * 0.03;
       const beat = clashing ? Math.sin(this.z * 11 + i * 0.7) : cheering ? Math.sin(this.time * 9 + i) : 0;
@@ -1763,7 +1820,9 @@ export class World {
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
       const hop = cheering ? Math.abs(beat) * 0.62 : 0;
-      this.dummy.position.set(place.x + sway, wobble + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.08 : 0.12);
+      const clear = this.clearRubbleX(place.x + sway, place.z);
+      this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
       this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : -this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.08 + collapse * 0.2);
       this.dummy.updateMatrix();
@@ -1929,20 +1988,38 @@ export class World {
     }
   }
 
+  private burstDoorDebris(boss: LiveBoss, count: number): void {
+    const wood = new THREE.MeshStandardMaterial({ color: '#7a4e2a', roughness: 0.68 });
+    const stone = new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.8 });
+    for (let i = 0; i < count; i += 1) {
+      const splinter = i % 2 === 0;
+      const mesh = new THREE.Mesh(
+        splinter ? new THREE.BoxGeometry(0.1, 0.42 + (i % 3) * 0.08, 0.08) : stoneGeometry(i + 20, false),
+        splinter ? wood : stone,
+      );
+      mesh.castShadow = true;
+      mesh.position.set((Math.random() - 0.5) * 1.6, 1.1 + Math.random() * 1.2, boss.z - 1.6);
+      this.root.add(mesh);
+      this.debris.push({
+        mesh,
+        vx: (Math.random() - 0.5) * 4.2,
+        vy: 2.2 + Math.random() * 2.4,
+        vz: -1.2 - Math.random() * 1.6,
+        rx: (Math.random() - 0.5) * 8,
+        ry: (Math.random() - 0.5) * 8,
+        rz: (Math.random() - 0.5) * 8,
+        settled: false,
+      });
+    }
+  }
+
   private beginCollapse(boss: LiveBoss): void {
     const stone = new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.78 });
     const dark = new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.8 });
     const pale = new THREE.MeshStandardMaterial({ color: '#d6d3d1', roughness: 0.72 });
     for (let i = 0; i < 36; i += 1) {
       const large = i < 8;
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(
-          large ? 0.72 + (i % 3) * 0.18 : 0.34 + (i % 4) * 0.16,
-          large ? 0.42 + (i % 2) * 0.16 : 0.26 + (i % 3) * 0.12,
-          large ? 0.58 + (i % 4) * 0.12 : 0.3 + (i % 5) * 0.1,
-        ),
-        i % 3 === 0 ? pale : i % 2 === 0 ? stone : dark,
-      );
+      const mesh = new THREE.Mesh(stoneGeometry(i, large), i % 3 === 0 ? pale : i % 2 === 0 ? stone : dark);
       mesh.castShadow = true;
       mesh.position.set((Math.random() - 0.5) * 4.8, 1.2 + Math.random() * 3.1, boss.z + (Math.random() - 0.5) * 1.8);
       this.root.add(mesh);
@@ -1957,7 +2034,13 @@ export class World {
         settled: false,
       });
     }
-    const hideNames = ['wall', 'gatehouse', 'base', 'smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'cannon', 'gate-door', 'gate-door-arch', 'arch', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'door-plug'];
+    const hideNames = ['wall', 'gatehouse', 'base', 'smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'cannon', 'gate-door', 'gate-door-arch', 'arch-cap', 'arch', 'plank-0', 'plank-1', 'plank-2', 'plank-3'];
+    const rubble = boss.mesh.getObjectByName('arch-rubble');
+    if (rubble) rubble.visible = true;
+    const plug = boss.mesh.getObjectByName('door-plug');
+    if (plug) plug.visible = true;
+    const lining = boss.mesh.getObjectByName('arch-lining');
+    if (lining) lining.visible = true;
     for (const name of hideNames) {
       const node = boss.mesh.getObjectByName(name);
       if (node) node.visible = false;
@@ -1972,11 +2055,13 @@ export class World {
     }
     const rubbleMat = new THREE.MeshStandardMaterial({ color: '#8a847c', roughness: 0.86 });
     for (let i = 0; i < 7; i += 1) {
-      const rubble = new THREE.Mesh(new THREE.BoxGeometry(0.7 + (i % 3) * 0.35, 0.28 + (i % 2) * 0.16, 0.55 + (i % 4) * 0.12), rubbleMat);
-      rubble.position.set(-2.4 + i * 0.8, 0.18, boss.z - 0.4 + (i % 2) * 0.7);
+      const rubble = new THREE.Mesh(stoneGeometry(i + 8, i < 3), rubbleMat);
+      const side = i % 2 === 0 ? -1 : 1;
+      rubble.position.set(side * (2.55 + (i % 3) * 0.38), 0.2, boss.z - 0.4 + (i % 2) * 0.7);
       rubble.rotation.y = (i - 3) * 0.18;
       rubble.castShadow = true;
       this.root.add(rubble);
+      this.rubbleSpots.push({ x: rubble.position.x, z: rubble.position.z });
     }
     this.smoke.puff(0, 1.6, boss.z, '#f4efe8', 14, 2.1, 2.8, 2.1);
     this.smoke.puff(-1.8, 1.2, boss.z, '#e7e5e4', 8, 1.7, 2.4, 1.8);
@@ -1989,20 +2074,19 @@ export class World {
   private scatterVictoryRubble(keepZ: number): void {
     const rubbleMat = new THREE.MeshStandardMaterial({ color: '#8a847c', roughness: 0.86 });
     for (let i = 0; i < 9; i += 1) {
-      const rubble = new THREE.Mesh(
-        new THREE.BoxGeometry(0.62 + (i % 3) * 0.28, 0.24 + (i % 2) * 0.14, 0.5 + (i % 4) * 0.1),
-        rubbleMat,
-      );
-      rubble.position.set(-2.6 + (i % 5) * 1.15, 0.16, keepZ - 1.4 + Math.floor(i / 5) * 1.5 + (i % 2) * 0.45);
+      const rubble = new THREE.Mesh(stoneGeometry(i + 11, i % 3 === 0), rubbleMat);
+      const side = i % 2 === 0 ? -1 : 1;
+      rubble.position.set(side * (2.7 + (i % 3) * 0.32), 0.18, keepZ - 1.4 + Math.floor(i / 5) * 1.5 + (i % 2) * 0.45);
       rubble.rotation.y = (i - 4) * 0.16;
       rubble.castShadow = true;
       this.root.add(rubble);
+      this.rubbleSpots.push({ x: rubble.position.x, z: rubble.position.z });
     }
   }
 
   private leaveFallenKeep(boss: LiveBoss): void {
     boss.mesh.visible = true;
-    for (const name of ['wall', 'gatehouse', 'base', 'gate-door', 'gate-door-arch', 'door-plug', 'arch', 'smoke', 'hole', 'fire', 'cannon', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3']) {
+    for (const name of ['wall', 'gatehouse', 'base', 'gate-door', 'gate-door-arch', 'arch-cap', 'door-plug', 'arch-lining', 'arch-rubble', 'arch', 'smoke', 'hole', 'fire', 'cannon', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'plank-0', 'plank-1', 'plank-2', 'plank-3']) {
       const node = boss.mesh.getObjectByName(name);
       if (node) node.visible = false;
     }
@@ -2062,8 +2146,9 @@ export class World {
     if (this.reducedMotion) return;
     const palette = ['#f5c542', '#67e8f9', '#fb7185', '#fde68a', '#ffffff', '#86efac'];
     for (let i = 0; i < 36; i += 1) {
+      const spark = i % 4 === 0;
       const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.16, 0.28),
+        spark ? new THREE.SphereGeometry(0.07, 6, 5) : new THREE.PlaneGeometry(0.12 + (i % 3) * 0.04, 0.22 + (i % 2) * 0.08),
         new THREE.MeshBasicMaterial({ color: palette[i % palette.length], side: THREE.DoubleSide, fog: false, toneMapped: false }),
       );
       mesh.position.set((Math.random() - 0.5) * 5.2, 3.2 + Math.random() * 2.4, z + (Math.random() - 0.3) * 3.2);
@@ -2106,6 +2191,9 @@ export class World {
       bit.mesh.rotation.x += bit.rx * dt;
       bit.mesh.rotation.y += bit.ry * dt;
       bit.mesh.rotation.z += bit.rz * dt;
+      if (bit.settled && Math.abs(bit.mesh.position.z - this.z) < 1.4 && Math.abs(bit.mesh.position.x - this.x) < 1.5) {
+        bit.mesh.position.x += (bit.mesh.position.x >= this.x ? 1 : -1) * dt * 3.2;
+      }
       if (bit.mesh.position.y <= 0.16) {
         bit.mesh.position.y = 0.16;
         bit.vy *= -0.28;
@@ -2188,6 +2276,12 @@ const BOSS_EN: Record<string, string> = {
   余烬堡: 'Ash Keep',
   无尽前哨: 'Endless Post',
 };
+
+function stoneGeometry(seed: number, large: boolean): THREE.BufferGeometry {
+  const geo = new THREE.DodecahedronGeometry(large ? 0.46 : 0.26, 0);
+  geo.scale(0.85 + (seed % 3) * 0.16, 0.62 + (seed % 2) * 0.18, 0.78 + (seed % 4) * 0.1);
+  return geo;
+}
 
 function bossLabel(name: string): string {
   if (gateLang() !== 'en') return name;
