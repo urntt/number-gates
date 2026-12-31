@@ -55,8 +55,8 @@ export class GameScene {
 
     this.camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 220);
 
-    this.hemi = new THREE.HemisphereLight('#fff1d6', '#5b8a4a', 0.62);
-    this.sun = new THREE.DirectionalLight('#ffe2b0', 2.05);
+    this.hemi = new THREE.HemisphereLight('#fff1d6', '#5b8a4a', 0.46);
+    this.sun = new THREE.DirectionalLight('#ffe2b0', 2.4);
     this.sun.position.set(8, 18, -6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
@@ -246,10 +246,10 @@ export class GameScene {
     } else {
       this.hemi.color.set('#fff1d6');
       this.hemi.groundColor.set(theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : '#5b8a4a');
-      this.hemi.intensity = 0.62;
+      this.hemi.intensity = 0.46;
       this.sun.color.set('#ffe2b0');
-      this.sun.intensity = 2.05;
-      this.fill.intensity = 0.18;
+      this.sun.intensity = 2.4;
+      this.fill.intensity = 0.16;
       this.renderer.toneMappingExposure = 1.08;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.12;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0;
@@ -528,19 +528,19 @@ function makeRoadTexture(): THREE.CanvasTexture {
   canvas.width = 256;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#6f7680';
+  ctx.fillStyle = '#4e555e';
   ctx.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 120; i += 1) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.1)';
-    ctx.fillRect((i * 37) % 256, (i * 53) % 512, 18, 10);
+  for (let i = 0; i < 160; i += 1) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.16)';
+    ctx.fillRect((i * 37) % 256, (i * 53) % 512, 22, 12);
   }
-  ctx.fillStyle = '#f4efe4';
-  ctx.fillRect(6, 0, 16, 512);
-  ctx.fillRect(234, 0, 16, 512);
-  ctx.fillStyle = '#f0c44a';
-  for (let y = 0; y < 512; y += 64) ctx.fillRect(118, y, 20, 38);
-  ctx.fillStyle = 'rgba(28, 24, 20, 0.28)';
-  for (let i = 0; i < 22; i += 1) ctx.fillRect(30 + (i * 17) % 180, (i * 29) % 512, 26, 4);
+  ctx.fillStyle = '#f7f1e4';
+  ctx.fillRect(6, 0, 18, 512);
+  ctx.fillRect(232, 0, 18, 512);
+  ctx.fillStyle = '#f6c445';
+  for (let y = 0; y < 512; y += 64) ctx.fillRect(116, y, 24, 40);
+  ctx.fillStyle = 'rgba(18, 16, 14, 0.38)';
+  for (let i = 0; i < 28; i += 1) ctx.fillRect(30 + (i * 17) % 180, (i * 29) % 512, 30, 5);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
