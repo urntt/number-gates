@@ -46,7 +46,7 @@ export class GameScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
 
@@ -55,18 +55,19 @@ export class GameScene {
 
     this.camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 220);
 
-    this.hemi = new THREE.HemisphereLight('#fff1d6', '#5b8a4a', 0.92);
-    this.sun = new THREE.DirectionalLight('#ffe2b0', 1.58);
+    this.hemi = new THREE.HemisphereLight('#fff1d6', '#5b8a4a', 0.62);
+    this.sun = new THREE.DirectionalLight('#ffe2b0', 2.05);
     this.sun.position.set(8, 18, -6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 56;
-    this.sun.shadow.camera.left = -18;
-    this.sun.shadow.camera.right = 18;
-    this.sun.shadow.camera.top = 18;
-    this.sun.shadow.camera.bottom = -18;
-    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.camera.far = 48;
+    this.sun.shadow.camera.left = -14;
+    this.sun.shadow.camera.right = 14;
+    this.sun.shadow.camera.top = 16;
+    this.sun.shadow.camera.bottom = -12;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.radius = 2.4;
     this.fill = new THREE.DirectionalLight('#9ecbff', 0.32);
     this.fill.position.set(-8, 8, 4);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.fill);
@@ -245,10 +246,10 @@ export class GameScene {
     } else {
       this.hemi.color.set('#fff1d6');
       this.hemi.groundColor.set(theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : '#5b8a4a');
-      this.hemi.intensity = 0.92;
+      this.hemi.intensity = 0.62;
       this.sun.color.set('#ffe2b0');
-      this.sun.intensity = 1.58;
-      this.fill.intensity = 0.26;
+      this.sun.intensity = 2.05;
+      this.fill.intensity = 0.18;
       this.renderer.toneMappingExposure = 1.08;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.12;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0;
@@ -527,19 +528,19 @@ function makeRoadTexture(): THREE.CanvasTexture {
   canvas.width = 256;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#8b919a';
+  ctx.fillStyle = '#6f7680';
   ctx.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 90; i += 1) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.05)';
+  for (let i = 0; i < 120; i += 1) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.1)';
     ctx.fillRect((i * 37) % 256, (i * 53) % 512, 18, 10);
   }
-  ctx.fillStyle = '#f7f1e4';
-  ctx.fillRect(8, 0, 12, 512);
-  ctx.fillRect(236, 0, 12, 512);
-  ctx.fillStyle = '#f6d36b';
-  for (let y = 0; y < 512; y += 64) ctx.fillRect(120, y, 16, 36);
-  ctx.fillStyle = 'rgba(40, 36, 32, 0.18)';
-  for (let i = 0; i < 18; i += 1) ctx.fillRect(30 + (i * 17) % 180, (i * 29) % 512, 22, 3);
+  ctx.fillStyle = '#f4efe4';
+  ctx.fillRect(6, 0, 16, 512);
+  ctx.fillRect(234, 0, 16, 512);
+  ctx.fillStyle = '#f0c44a';
+  for (let y = 0; y < 512; y += 64) ctx.fillRect(118, y, 20, 38);
+  ctx.fillStyle = 'rgba(28, 24, 20, 0.28)';
+  for (let i = 0; i < 22; i += 1) ctx.fillRect(30 + (i * 17) % 180, (i * 29) % 512, 26, 4);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;

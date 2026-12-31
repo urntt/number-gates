@@ -13,6 +13,7 @@ export class GameUI {
   readonly root: HTMLElement;
   private floatLayer: HTMLElement | null = null;
   private lang: Lang = 'zh';
+  private reducedMotion = false;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -21,6 +22,10 @@ export class GameUI {
   setLang(lang: Lang): void {
     this.lang = lang;
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+  }
+
+  setReducedMotion(on: boolean): void {
+    this.reducedMotion = on;
   }
 
   clear(): void {
@@ -296,9 +301,14 @@ export class GameUI {
           <div class="card-copy">
             <b>${t(lang, 'dailyDate')} ${dateKey}</b>
             <small>${t(lang, 'dailyLead')}</small>
-            <small>${t(lang, 'dailySeed')} ${seed}</small>
-            <small>${t(lang, 'dailyBestLine')} ${dailyBestFor(save)}</small>
           </div>
+        </div>
+        <div class="daily-board">
+          <div class="daily-stat"><span>${t(lang, 'dailySeed')}</span><b>${seed}</b></div>
+          <div class="daily-stat"><span>${t(lang, 'dailyBestLine')}</span><b>${dailyBestFor(save)}</b></div>
+          <div class="daily-stat"><span>${t(lang, 'dailyRuleRoad')}</span><b>${t(lang, 'dailyRuleSame')}</b></div>
+          <div class="daily-stat"><span>${t(lang, 'dailyRuleScore')}</span><b>${t(lang, 'dailyRuleKeep')}</b></div>
+          <div class="card"><div class="card-copy"><b>${t(lang, 'dailyHow')}</b><small>${t(lang, 'dailyHowBody')}</small></div></div>
         </div>
         <div class="stack" style="margin-top:16px">
           <button data-act="start">${t(lang, 'dailyStart')}</button>
@@ -334,22 +344,45 @@ export class GameUI {
   }
 
   flyCoin(x: number, y: number): void {
-    const host = this.root.querySelector('.hud') ?? this.root;
+    const host = (this.root.querySelector('.hud') ?? this.root) as HTMLElement;
+    const chip = document.getElementById('hud-coins-chip');
+    const bump = () => {
+      if (!chip) return;
+      chip.classList.remove('coin-bump');
+      void chip.offsetWidth;
+      chip.classList.add('coin-bump');
+    };
+    if (this.reducedMotion) {
+      bump();
+      return;
+    }
     const coin = document.createElement('div');
     coin.className = 'coin-fly';
     coin.style.left = `${x}px`;
     coin.style.top = `${y}px`;
     host.appendChild(coin);
-    const target = document.getElementById('hud-count');
-    const rect = target?.getBoundingClientRect();
-    const hostRect = (host as HTMLElement).getBoundingClientRect();
-    const dx = rect ? rect.left + rect.width / 2 - hostRect.left - x : 0;
-    const dy = rect ? rect.top + rect.height / 2 - hostRect.top - y : -80;
-    requestAnimationFrame(() => {
-      coin.style.transform = `translate(${dx}px, ${dy}px) scale(0.4)`;
-      coin.style.opacity = '0.15';
-    });
-    window.setTimeout(() => coin.remove(), 580);
+    const rect = chip?.getBoundingClientRect();
+    const hostRect = host.getBoundingClientRect();
+    const tx = rect ? rect.left + rect.width / 2 - hostRect.left : x;
+    const ty = rect ? rect.top + rect.height / 2 - hostRect.top : y - 80;
+    const cx = (x + tx) / 2 + (tx >= x ? 36 : -36);
+    const cy = Math.min(y, ty) - 70;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 560);
+      const u = 1 - t;
+      const px = u * u * x + 2 * u * t * cx + t * t * tx;
+      const py = u * u * y + 2 * u * t * cy + t * t * ty;
+      coin.style.left = `${px}px`;
+      coin.style.top = `${py}px`;
+      coin.style.transform = `scale(${1 - t * 0.35})`;
+      if (t < 1) requestAnimationFrame(step);
+      else {
+        coin.remove();
+        bump();
+      }
+    };
+    requestAnimationFrame(step);
   }
 
   private pumpToasts(): void {
@@ -416,6 +449,7 @@ export class GameUI {
           </div>
         </div>
         <div class="hud-bottom">
+          <div class="hud-coins" id="hud-coins-chip"><span>${t(lang, 'coins')}</span><b id="hud-coins">0</b></div>
           <div class="progress"><span id="hud-bar"></span></div>
           <p class="hint" id="hud-extra">${t(lang, 'moving')}</p>
         </div>
@@ -458,6 +492,7 @@ export class GameUI {
     setText('hud-rate', snap.army.fireRate.toFixed(1));
     setText('hud-wep', weaponLabel(snap.army.weapon, lang));
     setText('hud-power-label', `${t(lang, 'power')} ${formatPower(armyDps(snap.army))}`);
+    setText('hud-coins', String(snap.coins));
     fitHudText();
     const bar = document.getElementById('hud-bar');
     if (bar) {
@@ -489,8 +524,14 @@ export class GameUI {
     const el = document.createElement('div');
     el.className = 'floater';
     el.textContent = text;
+    let top = y;
+    for (const other of this.floatLayer.querySelectorAll<HTMLElement>('.floater')) {
+      const ox = Number.parseFloat(other.style.left);
+      const oy = Number.parseFloat(other.style.top);
+      if (Math.abs(ox - x) < 72 && Math.abs(oy - top) < 28) top -= 30;
+    }
     el.style.left = `${x}px`;
-    el.style.top = `${y}px`;
+    el.style.top = `${top}px`;
     el.style.color = color;
     this.floatLayer.appendChild(el);
     window.setTimeout(() => el.remove(), 800);

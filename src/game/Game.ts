@@ -252,6 +252,7 @@ export class Game {
   private applyMotion(): void {
     document.body.classList.toggle('reduced-motion', this.save.settings.reducedMotion);
     this.scene.reducedMotion = this.save.settings.reducedMotion;
+    this.ui.setReducedMotion(this.save.settings.reducedMotion);
     this.world?.setReducedMotion(this.save.settings.reducedMotion);
   }
 
@@ -563,6 +564,30 @@ export class Game {
           this.world.update(1 / 60, 0, false, 0);
         }
         return this.world.snapshot();
+      },
+      step: (frames = 30) => {
+        if (!this.world) return null;
+        this.paused = true;
+        this.world.autoplay = true;
+        const count = Math.max(1, Math.min(600, Math.floor(frames)));
+        for (let i = 0; i < count; i += 1) {
+          if (this.world.finished || this.world.failed) break;
+          this.world.update(1 / 60, 0, false, 0);
+        }
+        const snap = this.world.snapshot();
+        this.ui.updateHud(snap);
+        const rect = this.stage.getBoundingClientRect();
+        for (const floater of this.world.takeFloaters()) {
+          const p = this.scene.project(floater.x, floater.y, floater.z, rect.width, rect.height);
+          this.ui.floater(p.x, p.y, floater.text, floater.color);
+        }
+        for (const coin of this.world.takeCoins()) {
+          const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
+          this.ui.flyCoin(p.x, p.y);
+        }
+        this.scene.follow(this.world.x, this.world.z, 1 / 20, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing());
+        this.scene.render();
+        return snap;
       },
       pause: () => this.pause(),
       resume: () => this.resume(),

@@ -139,6 +139,12 @@ const ZH: Record<string, string> = {
   privacy: '进度只保存在这台设备的浏览器里，不会上传。',
   privacyTitle: '隐私',
   dailyWin: '今日挑战完成',
+  dailyRuleRoad: '今日路线',
+  dailyRuleSame: '全员相同',
+  dailyRuleScore: '计分',
+  dailyRuleKeep: '单独记录',
+  dailyHow: '怎么玩',
+  dailyHowBody: '从 8 人出发，沿今天的固定路线前进。分数等于距离加击破数，今日最高分不会改写无尽最高分。',
   logoMark: '门',
 };
 
@@ -277,6 +283,12 @@ const EN: Record<string, string> = {
   privacy: 'Progress stays in this browser on this device. Nothing is uploaded.',
   privacyTitle: 'Privacy',
   dailyWin: 'Daily Complete',
+  dailyRuleRoad: 'Today’s road',
+  dailyRuleSame: 'Same for all',
+  dailyRuleScore: 'Scoring',
+  dailyRuleKeep: 'Kept apart',
+  dailyHow: 'How it works',
+  dailyHowBody: 'Start with 8 troops on today’s fixed road. Score is distance plus kills, and the daily best stays apart from the endless best.',
   logoMark: 'NG',
 };
 

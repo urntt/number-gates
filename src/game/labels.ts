@@ -217,21 +217,27 @@ function paintWeaponLabel(
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
   ctx.fillStyle = colors.fg;
-  ctx.fillRect(w * 0.22, h * 0.28, w * 0.4, h * 0.1);
-  ctx.fillRect(w * 0.58, h * 0.24, w * 0.16, h * 0.18);
+  const iconY = h * 0.34;
+  ctx.fillRect(w * 0.28, iconY - 10, w * 0.28, 18);
+  ctx.fillRect(w * 0.54, iconY - 18, w * 0.12, 34);
   ctx.beginPath();
-  ctx.moveTo(w * 0.3, h * 0.38);
-  ctx.lineTo(w * 0.4, h * 0.54);
-  ctx.lineTo(w * 0.24, h * 0.54);
+  ctx.moveTo(w * 0.34, iconY + 8);
+  ctx.lineTo(w * 0.44, iconY + 36);
+  ctx.lineTo(w * 0.26, iconY + 36);
   ctx.closePath();
   ctx.fill();
-  ctx.font = 'bold 168px "Noto Sans SC", sans-serif';
+  let nameSize = name.length > 4 ? 92 : 118;
+  ctx.font = `bold ${nameSize}px "Noto Sans SC", sans-serif`;
+  while (nameSize > 56 && ctx.measureText(name).width > w - 96) {
+    nameSize -= 2;
+    ctx.font = `bold ${nameSize}px "Noto Sans SC", sans-serif`;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 16;
+  ctx.lineWidth = 14;
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
-  ctx.strokeText(name, w / 2, h * 0.74);
-  ctx.fillText(name, w / 2, h * 0.74);
+  ctx.strokeText(name, w / 2, h * 0.72);
+  ctx.fillText(name, w / 2, h * 0.72);
   if (gateColorblind) paintCue(ctx, cue, w, h, colors.fg, far);
   texture.needsUpdate = true;
 }
@@ -264,10 +270,10 @@ function paintCue(ctx: CanvasRenderingContext2D, cue: 'good' | 'bad' | 'power' |
     ctx.strokeRect(w * 0.16, h * 0.12, w * 0.2 * s, 22 * s);
   } else if (cue === 'power') {
     ctx.beginPath();
-    ctx.moveTo(w * 0.5, h * 0.08);
-    ctx.lineTo(w * 0.5 + 0.1 * w * s, h * 0.18);
-    ctx.lineTo(w * 0.5, h * 0.18 + 0.1 * h * s);
-    ctx.lineTo(w * 0.5 - 0.1 * w * s, h * 0.18);
+    ctx.moveTo(w * 0.5, h * 0.14);
+    ctx.lineTo(w * 0.5 + 0.08 * w * s, h * 0.22);
+    ctx.lineTo(w * 0.5, h * 0.22 + 0.08 * h * s);
+    ctx.lineTo(w * 0.5 - 0.08 * w * s, h * 0.22);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
