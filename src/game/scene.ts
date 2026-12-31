@@ -9,6 +9,7 @@ export class GameScene {
   readonly sun: THREE.DirectionalLight;
   night = false;
   shake = 0;
+  reducedMotion = false;
   private hemi: THREE.HemisphereLight;
   private fill: THREE.DirectionalLight;
   private lampLights: THREE.PointLight[] = [];
@@ -271,8 +272,9 @@ export class GameScene {
 
   follow(x: number, z: number, dt: number, armyCount: number, focusZ = z + 10, intro = 0): void {
     this.shake = Math.max(0, this.shake - dt * 3.2);
-    const jx = (Math.random() - 0.5) * this.shake * 0.22;
-    const jy = (Math.random() - 0.5) * this.shake * 0.14;
+    const shake = this.reducedMotion ? 0 : this.shake;
+    const jx = (Math.random() - 0.5) * shake * 0.22;
+    const jy = (Math.random() - 0.5) * shake * 0.14;
     const pull = Math.min(12.5, Math.log2(Math.max(1, armyCount)) * 1.25);
     const fov = 50 + Math.min(8, pull * 0.5);
     if (Math.abs(this.camera.fov - fov) > 0.05) {

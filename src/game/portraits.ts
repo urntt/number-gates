@@ -93,7 +93,8 @@ export class PortraitPreview {
 
   tick(time: number): void {
     if (!this.scene || !this.camera || !this.hero) return;
-    this.hero.rotation.y = Math.PI + Math.sin(time * 0.55) * 0.22;
+    const spin = document.body.classList.contains('reduced-motion') ? 0 : Math.sin(time * 0.55) * 0.22;
+    this.hero.rotation.y = Math.PI + spin;
     this.renderer.render(this.scene, this.camera);
   }
 

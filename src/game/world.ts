@@ -3,13 +3,14 @@ import { bulletHitsBoss } from '../logic/aim.ts';
 import { clashRate, clashTick } from '../logic/clash.ts';
 import { applyArmyDamage, bossStrikeDamage, resolveBossHit, shotDamage, volleySize, weaponFireMultiplier, weaponShotCount } from '../logic/combat.ts';
 import { ENDLESS_LOOKAHEAD, generateEndlessSegment } from '../logic/endless.ts';
-import { applyGate, resolvedGate } from '../logic/gates.ts';
+import { applyGate, resolvedGate, weaponLabel } from '../logic/gates.ts';
+import { t, type Lang } from '../logic/i18n.ts';
 import { layoutArmy, layoutCrowd } from '../logic/formation.ts';
 import { enemyDisplayCount, enemyShowsElite, visualComposition } from '../logic/merge.ts';
 import { chooseGateIndex } from '../logic/pick.ts';
 import { applySteer, sweptOverlap } from '../logic/steer.ts';
 import type { ArmyStats, GateDef, LevelDef, Reward, TierId, WeaponId, WorldEvent } from '../logic/types.ts';
-import { CHARACTER_SKINS, TEAM_SKIN, heroGeometry, soldierGeometry, tierScale } from './characters.ts';
+import { TEAM_SKIN, heroGeometry, soldierGeometry, tierScale } from './characters.ts';
 import { CHARACTERS } from '../logic/shop.ts';
 import {
   ARMY_SPEED,
@@ -334,12 +335,12 @@ export class World {
       this.particles.mesh,
       this.smoke.mesh,
     );
-    const auraColor = CHARACTER_SKINS[characterId]?.body ?? '#93c5fd';
     this.aura = new THREE.Mesh(
-      new THREE.RingGeometry(1.15, 1.45, 28),
-      new THREE.MeshBasicMaterial({ color: auraColor, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false, fog: false }),
+      new THREE.RingGeometry(1.05, 1.38, 4),
+      new THREE.MeshBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, fog: false }),
     );
     this.aura.rotation.x = -Math.PI / 2;
+    this.aura.rotation.z = Math.PI / 4;
     this.aura.position.y = 0.05;
     this.root.add(this.aura);
 
@@ -424,6 +425,8 @@ export class World {
     const gate = this.gates
       .filter((g) => !g.used && g.z > this.z && g.z < this.z + 18)
       .sort((a, b) => a.z - b.z)[0];
+    const sidePack = this.foes.find((f) => f.count > 0 && !f.ranged && Math.abs(f.x) >= 1.8 && f.z > this.z && f.z < this.z + 16 && Math.abs(f.x - this.x) < 2.05);
+    if (sidePack && (!gate || sidePack.z <= gate.z)) return sidePack.x;
     if (gate) {
       const row = this.gates.filter((g) => g.row === gate.row && !g.used);
       const best = this.chooseGate(row);
@@ -431,7 +434,8 @@ export class World {
     }
     const threat = this.foes.find((f) => f.count > 0 && f.ranged && f.z > this.z && f.z < this.z + 14);
     if (threat) return threat.x > 0 ? -2.2 : 2.2;
-    const pack = this.foes.find((f) => f.count > 0 && !f.ranged && f.z > this.z && f.z < this.z + 12);
+    if (sidePack) return sidePack.x;
+    const pack = this.foes.find((f) => f.count > 0 && !f.ranged && f.z > this.z && f.z < this.z + 12 && Math.abs(f.x) < 1.8);
     if (pack) return pack.x;
     const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 22);
     if (boss) return 0;
@@ -459,7 +463,10 @@ export class World {
     if (bossSoon && (live.op === 'atk' || live.op === 'rate' || live.op === 'weapon')) {
       return 80000 + preview.damage * 100 + preview.count;
     }
-    return preview.count * 10 + preview.damage * 140 + preview.fireRate * 30;
+    const sideCrowd = this.foes
+      .filter((foe) => foe.count > 0 && !foe.ranged && foe.z > gate.z && foe.z < gate.z + 16 && Math.abs(foe.x - gate.x) < 1.9)
+      .reduce((sum, foe) => sum + foe.count, 0);
+    return preview.count * 10 + preview.damage * 140 + preview.fireRate * 30 - sideCrowd * 14;
   }
 
   private pickLane(fork: LiveFork): { x: number; width: number } | undefined {
@@ -579,7 +586,7 @@ export class World {
     }
     this.hidePassedProps();
     this.aura.position.set(this.x, 0.05, this.z + 1.02);
-    this.aura.scale.setScalar(1.35);
+    this.aura.scale.setScalar(1.55);
     this.aura.visible = this.army.count > 0;
     this.syncVisuals();
     this.layoutBadges();
@@ -989,17 +996,18 @@ export class World {
       group.add(chunk);
     }
     const warn = new THREE.Mesh(
-      new THREE.RingGeometry(2.6, 3.15, 24),
-      new THREE.MeshBasicMaterial({ color: '#fb7185', transparent: true, opacity: 0, side: THREE.DoubleSide }),
+      new THREE.RingGeometry(2.6, 3.15, 28),
+      new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, depthTest: false, fog: false }),
     );
     warn.rotation.x = -Math.PI / 2;
-    warn.position.y = 0.06;
+    warn.position.y = 0.09;
+    warn.renderOrder = 3;
     warn.name = 'telegraph';
     group.add(gatehouse, opening, archFill, arch, towerL, towerR, capL, capR, slitL, slitR, warn);
     group.position.set(0, 0, z);
     group.scale.setScalar(1.28);
     const tag = createLabel(512, 256);
-    paintBadge(tag, name, { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
+    paintBadge(tag, bossLabel(name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
     sprite.scale.set(2.2, 0.7, 1);
     sprite.position.set(0, 5.55, 0);
@@ -1121,7 +1129,7 @@ export class World {
           this.rescued.push(rescue.characterId);
           this.army.count += 4;
           this.peak = Math.max(this.peak, this.army.count);
-          this.float(rescue.x, 2, rescue.z, '救援成功', '#f5c542');
+          this.float(rescue.x, 2, rescue.z, t(gateLang(), 'rescued'), '#f5c542');
           this.particles.burst(rescue.x, 1, rescue.z, '#f5c542', 16, 2.6);
         }
       }
@@ -1198,7 +1206,7 @@ export class World {
           this.kills += 10;
           this.coins += 12;
           if (this.mode === 'endless') this.miniBosses += 1;
-          this.float(0, 3, boss.z, '城堡击破', '#f5c542');
+          this.float(0, 3, boss.z, t(gateLang(), 'castleDown'), '#f5c542');
           this.particles.burst(0, 1.8, boss.z, '#f5c542', 24, 3.2);
           this.sfx.push('explode');
           this.view.addShake(0.28);
@@ -1317,7 +1325,7 @@ export class World {
         boss.introduced = true;
         this.bossIntro = 2.8;
         this.view.addShake(0.08);
-        this.float(0, 3.4, boss.z, boss.name, '#ffe4e6');
+        this.float(0, 3.4, boss.z, bossLabel(boss.name), '#ffe4e6');
       }
       if (boss.z - this.z < 10) {
         boss.cooldown -= dt;
@@ -1327,9 +1335,10 @@ export class World {
         boss.mesh.scale.setScalar(pulse);
         const warn = boss.mesh.getObjectByName('telegraph');
         if (warn instanceof THREE.Mesh && warn.material instanceof THREE.MeshBasicMaterial) {
-          warn.material.opacity = boss.telegraph ? 0.45 + Math.abs(Math.sin(this.time * 10)) * 0.45 : 0.08;
-          warn.material.color.set(boss.style % 3 === 0 ? '#fb7185' : boss.style % 3 === 1 ? '#fbbf24' : '#c4b5fd');
-          warn.position.set(this.x, 0.06, this.z - boss.z + 1.6);
+          warn.material.opacity = boss.telegraph ? 0.78 + Math.abs(Math.sin(this.time * 10)) * 0.2 : 0.42;
+          warn.material.color.set('#ef4444');
+          warn.material.color.set('#ef4444');
+          warn.position.set(this.x, 0.09, this.z - boss.z + 1.6);
         }
         const cannon = boss.mesh.getObjectByName('cannon');
         if (cannon) cannon.rotation.z = boss.telegraph ? Math.sin(this.time * 16) * 0.2 : 0;
@@ -1496,10 +1505,10 @@ export class World {
       this.float(x, 2, z, weaponName(reward.weapon), '#c4b5fd');
     } else if (reward.type === 'atk') {
       this.army.damage += reward.value;
-      this.float(x, 2, z, `攻击+${reward.value.toFixed(1)}`, '#c4b5fd');
+      this.float(x, 2, z, `${t(gateLang(), 'powerShort')}+${reward.value.toFixed(1)}`, '#c4b5fd');
     } else if (reward.type === 'rate') {
       this.army.fireRate += reward.value;
-      this.float(x, 2, z, `射速+${reward.value.toFixed(1)}`, '#c4b5fd');
+      this.float(x, 2, z, `${t(gateLang(), 'rateShort')}+${reward.value.toFixed(1)}`, '#c4b5fd');
     } else if (reward.type === 'coins') {
       this.coins += reward.value;
     } else if (reward.type === 'character') {
@@ -1513,7 +1522,7 @@ export class World {
     if (this.shield > 0) {
       this.shield -= 1;
       this.hurtCd = 0.38;
-      this.float(this.x, 2.2, this.z, '护盾', '#fde68a');
+      this.float(this.x, 2.2, this.z, t(gateLang(), 'shield'), '#fde68a');
       this.particles.burst(this.x, 1.1, this.z, '#f5c542', 10, 2.2);
       this.sfx.push('shield');
       return;
@@ -1790,9 +1799,9 @@ function formatGatePass(gate: GateDef, delta: number): string {
   if (gate.op === 'add' || gate.op === 'sub' || gate.op === 'mul' || gate.op === 'div') {
     return delta >= 0 ? `+${delta}` : `${delta}`;
   }
-  if (gate.op === 'atk') return '攻击提升';
-  if (gate.op === 'rate') return '射速提升';
-  return '武器升级';
+  if (gate.op === 'atk') return t(gateLang(), 'atkUp');
+  if (gate.op === 'rate') return t(gateLang(), 'rateUp');
+  return t(gateLang(), 'weaponUp');
 }
 
 function weaponShotColor(weapon: WeaponId): { core: string; trail: string } {
@@ -1803,10 +1812,38 @@ function weaponShotColor(weapon: WeaponId): { core: string; trail: string } {
   return { core: '#f59e0b', trail: '#d97706' };
 }
 
+let activeLang: Lang = 'zh';
+
+export function setWorldLanguage(lang: Lang): void {
+  activeLang = lang;
+}
+
+function gateLang(): Lang {
+  return activeLang;
+}
+
+const BOSS_EN: Record<string, string> = {
+  前哨木堡: 'Outpost Keep',
+  石墙哨站: 'Stone Post',
+  铁皮碉堡: 'Iron Bunker',
+  峡谷关隘: 'Canyon Gate',
+  弩炮塔: 'Ballista Tower',
+  金库外堡: 'Vault Keep',
+  装甲仓库: 'Armor Depot',
+  双塔要塞: 'Twin Towers',
+  夜袭指挥部: 'Night HQ',
+  终焉城堡: 'Final Keep',
+  余烬堡: 'Ash Keep',
+  无尽前哨: 'Endless Post',
+};
+
+function bossLabel(name: string): string {
+  if (gateLang() !== 'en') return name;
+  if (BOSS_EN[name]) return BOSS_EN[name]!;
+  const mini = name.match(/^迷你首领\s+(\d+)$/);
+  return mini ? `${t('en', 'miniBoss')} ${mini[1]}` : name;
+}
+
 function weaponName(weapon: WeaponId): string {
-  if (weapon === 'spread') return '双持';
-  if (weapon === 'mg') return '机枪';
-  if (weapon === 'pierce') return '激光';
-  if (weapon === 'blast') return '火箭';
-  return '步枪';
+  return weaponLabel(weapon, activeLang);
 }

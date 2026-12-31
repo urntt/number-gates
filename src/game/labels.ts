@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { formatGateLabel, isCountReducingGate, shootableProgress } from '../logic/gates.ts';
+import { t, type Lang } from '../logic/i18n.ts';
 import type { GateDef } from '../logic/types.ts';
+
+let gateLang: Lang = 'zh';
+
+export function setGateLanguage(lang: Lang): void {
+  gateLang = lang;
+}
 
 export interface LabelTexture {
   texture: THREE.CanvasTexture;
@@ -50,7 +57,7 @@ export function paintBadge(
 export function paintLabel(
   label: LabelTexture,
   text: string,
-  opts: { bg: string; fg: string; sub?: string; progress?: number; accent?: string },
+  opts: { bg: string; fg: string; sub?: string; progress?: number; accent?: string; cue?: 'good' | 'bad' | 'power' | 'gold' },
 ): void {
   const { ctx, canvas, texture } = label;
   const w = canvas.width;
@@ -59,6 +66,7 @@ export function paintLabel(
   ctx.fillStyle = opts.bg;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.fill();
+  if (opts.cue === 'bad') paintStripes(ctx, w, h);
   ctx.lineWidth = 18;
   ctx.strokeStyle = opts.accent ?? 'rgba(255,255,255,0.7)';
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
@@ -92,42 +100,52 @@ export function paintLabel(
     roundRect(ctx, 70, h - 92, (w - 140) * Math.max(0, Math.min(1, opts.progress)), 28, 14);
     ctx.fill();
   }
+  if (opts.cue) paintCue(ctx, opts.cue, w, h, opts.fg);
   texture.needsUpdate = true;
 }
 
 export function gatePalette(gate: GateDef, hits = 0): { bg: string; fg: string; accent: string } {
   if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) {
-    return { bg: 'rgba(245, 190, 55, 0.94)', fg: '#3a2500', accent: '#fff6d0' };
+    return { bg: 'rgba(240, 228, 66, 0.96)', fg: '#1c1400', accent: '#fff7bf' };
   }
   if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') {
-    return { bg: 'rgba(109, 62, 216, 0.94)', fg: '#ffffff', accent: '#efe7ff' };
+    return { bg: 'rgba(0, 158, 115, 0.96)', fg: '#ffffff', accent: '#d1fae5' };
   }
   if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') {
-    return { bg: 'rgba(220, 48, 68, 0.94)', fg: '#ffffff', accent: '#ffd6dc' };
+    return { bg: 'rgba(213, 94, 0, 0.96)', fg: '#ffffff', accent: '#ffedd5' };
   }
   if (gate.op === 'mul') {
-    return { bg: 'rgba(37, 99, 235, 0.94)', fg: '#ffffff', accent: '#dbeafe' };
+    return { bg: 'rgba(86, 180, 233, 0.96)', fg: '#082033', accent: '#e0f2fe' };
   }
-  return { bg: 'rgba(16, 150, 86, 0.94)', fg: '#ffffff', accent: '#d9ffe9' };
+  return { bg: 'rgba(0, 114, 178, 0.96)', fg: '#ffffff', accent: '#dbeafe' };
 }
 
 export function gateFrameColor(gate: GateDef, hits = 0): { color: string; glow: string } {
-  if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) return { color: '#f5c542', glow: '#f59e0b' };
-  if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') return { color: '#c4b5fd', glow: '#7c3aed' };
-  if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') return { color: '#fb7185', glow: '#e11d48' };
-  if (gate.op === 'mul') return { color: '#93c5fd', glow: '#2563eb' };
-  return { color: '#86efac', glow: '#16a34a' };
+  if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) return { color: '#f0e442', glow: '#eab308' };
+  if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') return { color: '#5eead4', glow: '#009e73' };
+  if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') return { color: '#fdba74', glow: '#d55e00' };
+  if (gate.op === 'mul') return { color: '#7dd3fc', glow: '#0284c7' };
+  return { color: '#93c5fd', glow: '#0072b2' };
+}
+
+export function gateCue(gate: GateDef, hits = 0): 'good' | 'bad' | 'power' | 'gold' {
+  if (gate.golden || (gate.op === 'mul' && gate.value >= 4)) return 'gold';
+  if (gate.op === 'atk' || gate.op === 'rate' || gate.op === 'weapon') return 'power';
+  if (isCountReducingGate(gate, hits) || gate.op === 'sub' || gate.op === 'div') return 'bad';
+  return 'good';
 }
 
 export function paintGate(label: LabelTexture, gate: GateDef, hits: number): void {
   const colors = gatePalette(gate, hits);
+  const cue = gateCue(gate, hits);
   if (gate.op === 'weapon') {
-    paintWeaponLabel(label, formatGateLabel(gate, hits), colors);
+    paintWeaponLabel(label, formatGateLabel(gate, hits, gateLang), colors, cue);
     return;
   }
-  paintLabel(label, formatGateLabel(gate, hits), {
+  paintLabel(label, formatGateLabel(gate, hits, gateLang), {
     ...colors,
-    sub: gate.shootable ? '射击升级' : gate.golden ? '黄金增益' : undefined,
+    cue,
+    sub: gate.shootable ? t(gateLang, 'shootUp') : gate.golden ? t(gateLang, 'goldGate') : undefined,
     progress: gate.shootable ? shootableProgress(gate, hits) : undefined,
   });
 }
@@ -136,6 +154,7 @@ function paintWeaponLabel(
   label: LabelTexture,
   name: string,
   colors: { bg: string; fg: string; accent: string },
+  cue: 'good' | 'bad' | 'power' | 'gold',
 ): void {
   const { ctx, canvas, texture } = label;
   const w = canvas.width;
@@ -164,7 +183,56 @@ function paintWeaponLabel(
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
   ctx.strokeText(name, w / 2, h * 0.74);
   ctx.fillText(name, w / 2, h * 0.74);
+  paintCue(ctx, cue, w, h, colors.fg);
   texture.needsUpdate = true;
+}
+
+function paintStripes(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  ctx.save();
+  roundRect(ctx, 16, 16, w - 32, h - 32, 48);
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 16;
+  for (let x = -h; x < w + h; x += 46) {
+    ctx.beginPath();
+    ctx.moveTo(x, h);
+    ctx.lineTo(x + h, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function paintCue(ctx: CanvasRenderingContext2D, cue: 'good' | 'bad' | 'power' | 'gold', w: number, h: number, color: string): void {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+  ctx.lineWidth = 8;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  if (cue === 'bad') {
+    ctx.fillRect(w * 0.18, h * 0.14, w * 0.16, 18);
+    ctx.strokeRect(w * 0.18, h * 0.14, w * 0.16, 18);
+  } else if (cue === 'power') {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * 0.1);
+    ctx.lineTo(w * 0.58, h * 0.18);
+    ctx.lineTo(w * 0.5, h * 0.26);
+    ctx.lineTo(w * 0.42, h * 0.18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.2, h * 0.24);
+    ctx.lineTo(w * 0.28, h * 0.12);
+    ctx.lineTo(w * 0.36, h * 0.24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillRect(w * 0.255, h * 0.2, w * 0.05, h * 0.1);
+    ctx.fillRect(w * 0.22, h * 0.235, w * 0.12, 16);
+  }
+  ctx.restore();
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
