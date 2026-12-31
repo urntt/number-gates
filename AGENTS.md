@@ -46,14 +46,18 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Most shootable gates sit beside an alternative gate
 - The equipped character is one hero leading a blue army; troops do not all turn gold
 - Character collection shows 3D portraits for 8 heroes unlocked by coins, stars, rescues, or endless score, and each hero keeps a distinct hat, pack, weapon, or cape
-- The level map draws each biome as an illustrated scene with a visible path and round level nodes
+- The level map draws each biome as an illustrated scene with a visible path and round level nodes, and level captions sit below the nodes so the path stays visible
+- Gate signs use a colorblind-safe palette and a shape cue: an up arrow on bonus gates, stripes and a minus on penalty gates
+- The hero aura is a cyan diamond ring, and the castle strike warning is a red circle
+- UI defaults to Chinese and can switch to English; reduced motion, progress reset, credits, daily challenge, and achievements stay in the local save
 - Rifle shots stay small and warm gold, with tone mapping disabled so they do not wash out to white
 - The first level 1 run shows a skippable coach for moving, gates, crates, and shootable gates
 - Endless generation must stay seedable: same seed + index => same segment
 - Keep endless multiply gates sparse, cap late expected army size, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts
 - Prefer data edits in level/endless tables over scattering magic numbers through the renderer
-- UI copy is Chinese-first, with a short English subtitle where useful
+- UI copy is Chinese-first, with an English toggle in settings
+- Always-multiply must fail levels 8, 10, 11, and 12 on fresh, upgraded, and maxed saves, without lowering the fresh optimal finish on levels 11 and 12
 
 ## Debug
 
-The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `getState`, `setArmyX`, `setAutoplay`, `setStrategy`, `runToEnd`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing. `setStrategy` accepts `optimal`, `add`, `mul`, or `random`.
+The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `startDaily`, `getState`, `setArmyX`, `setAutoplay`, `setStrategy`, `runToEnd`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing. `setStrategy` accepts `optimal`, `add`, `mul`, or `random`. Do not add a deploy workflow unless the owner asks.
