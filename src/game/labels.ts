@@ -32,6 +32,38 @@ export function createLabel(width = 512, height = 512): LabelTexture {
   return { texture, canvas, ctx };
 }
 
+export function paintKeepBadge(
+  label: LabelTexture,
+  text: string,
+  opts: { bg: string; fg: string; accent?: string },
+): void {
+  const { ctx, canvas, texture } = label;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = opts.bg;
+  roundRect(ctx, 10, 18, w - 20, h - 36, 42);
+  ctx.fill();
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = opts.accent ?? 'rgba(255,255,255,0.82)';
+  roundRect(ctx, 10, 18, w - 20, h - 36, 42);
+  ctx.stroke();
+  ctx.fillStyle = opts.fg;
+  let size = text.length > 8 ? 78 : text.length > 4 ? 96 : 118;
+  ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
+  while (size > 48 && ctx.measureText(text).width > w - 48) {
+    size -= 2;
+    ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+  ctx.strokeText(text, w / 2, h / 2);
+  ctx.fillText(text, w / 2, h / 2);
+  texture.needsUpdate = true;
+}
+
 export function paintBadge(
   label: LabelTexture,
   text: string,
@@ -216,29 +248,42 @@ function paintWeaponLabel(
   ctx.strokeStyle = colors.accent;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
+  ctx.save();
+  roundRect(ctx, 16, 16, w - 32, h - 32, 48);
+  ctx.clip();
   ctx.fillStyle = colors.fg;
-  const iconY = h * 0.34;
-  ctx.fillRect(w * 0.28, iconY - 10, w * 0.28, 18);
-  ctx.fillRect(w * 0.54, iconY - 18, w * 0.12, 34);
+  if (gateColorblind && cue === 'power') {
+    const cueW = far ? 28 : 22;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, h * 0.2);
+    ctx.lineTo(w * 0.5 + cueW, h * 0.255);
+    ctx.lineTo(w * 0.5, h * 0.31);
+    ctx.lineTo(w * 0.5 - cueW, h * 0.255);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const iconY = h * 0.46;
+  ctx.fillRect(w * 0.3, iconY - 8, w * 0.26, 16);
+  ctx.fillRect(w * 0.54, iconY - 14, w * 0.1, 28);
   ctx.beginPath();
-  ctx.moveTo(w * 0.34, iconY + 8);
-  ctx.lineTo(w * 0.44, iconY + 36);
-  ctx.lineTo(w * 0.26, iconY + 36);
+  ctx.moveTo(w * 0.35, iconY + 8);
+  ctx.lineTo(w * 0.43, iconY + 30);
+  ctx.lineTo(w * 0.27, iconY + 30);
   ctx.closePath();
   ctx.fill();
-  let nameSize = name.length > 4 ? 92 : 118;
+  let nameSize = name.length > 4 ? 84 : 108;
   ctx.font = `bold ${nameSize}px "Noto Sans SC", sans-serif`;
-  while (nameSize > 56 && ctx.measureText(name).width > w - 96) {
+  while (nameSize > 52 && ctx.measureText(name).width > w - 96) {
     nameSize -= 2;
     ctx.font = `bold ${nameSize}px "Noto Sans SC", sans-serif`;
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 14;
+  ctx.lineWidth = 12;
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
-  ctx.strokeText(name, w / 2, h * 0.72);
-  ctx.fillText(name, w / 2, h * 0.72);
-  if (gateColorblind) paintCue(ctx, cue, w, h, colors.fg, far);
+  ctx.strokeText(name, w / 2, h * 0.7);
+  ctx.fillText(name, w / 2, h * 0.7);
+  ctx.restore();
   texture.needsUpdate = true;
 }
 

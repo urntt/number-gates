@@ -413,11 +413,13 @@ html[lang="en"] .char-card small.effect-line span:not(:last-child)::after { cont
   color: #fff7d6; pointer-events: none;
 }
 .coin-fly {
-  position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff3bf, #f5c542 55%, #b45309);
-  box-shadow: 0 0 0 2px rgba(255, 243, 191, 0.45);
+  position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff8d6, #f5c542 52%, #b45309);
+  border: 2px solid #7c2d12;
+  box-shadow: 0 0 0 2px rgba(255, 243, 191, 0.7), 0 4px 10px rgba(0, 0, 0, 0.35);
   pointer-events: none; z-index: 7;
 }
+body.reduced-motion .coin-fly { display: none; }
 .hud-coins {
   width: fit-content;
   min-width: 78px;

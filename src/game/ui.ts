@@ -358,30 +358,33 @@ export class GameUI {
     }
     const coin = document.createElement('div');
     coin.className = 'coin-fly';
-    coin.style.left = `${x}px`;
-    coin.style.top = `${y}px`;
     host.appendChild(coin);
     const rect = chip?.getBoundingClientRect();
     const hostRect = host.getBoundingClientRect();
-    const tx = rect ? rect.left + rect.width / 2 - hostRect.left : x;
-    const ty = rect ? rect.top + rect.height / 2 - hostRect.top : y - 80;
-    const cx = (x + tx) / 2 + (tx >= x ? 36 : -36);
-    const cy = Math.min(y, ty) - 70;
+    const sx = x;
+    const sy = y - 18;
+    const tx = rect ? rect.left + rect.width / 2 - hostRect.left : sx;
+    const ty = rect ? rect.top + rect.height / 2 - hostRect.top : sy - 80;
+    const cx = (sx + tx) / 2 + (tx >= sx ? 42 : -42);
+    const cy = Math.min(sy, ty) - 120;
     const start = performance.now();
     const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 560);
+      const t = Math.min(1, (now - start) / 880);
       const u = 1 - t;
-      const px = u * u * x + 2 * u * t * cx + t * t * tx;
-      const py = u * u * y + 2 * u * t * cy + t * t * ty;
+      const px = u * u * sx + 2 * u * t * cx + t * t * tx;
+      const py = u * u * sy + 2 * u * t * cy + t * t * ty;
       coin.style.left = `${px}px`;
       coin.style.top = `${py}px`;
-      coin.style.transform = `scale(${1 - t * 0.35})`;
+      coin.style.transform = `scale(${1.05 - t * 0.4})`;
+      coin.style.opacity = `${1 - t * 0.35}`;
       if (t < 1) requestAnimationFrame(step);
       else {
         coin.remove();
         bump();
       }
     };
+    coin.style.left = `${sx}px`;
+    coin.style.top = `${sy}px`;
     requestAnimationFrame(step);
   }
 

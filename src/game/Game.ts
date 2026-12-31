@@ -475,7 +475,6 @@ export class Game {
         this.save = grantMilestoneCharacters(this.save);
         if (this.save.unlockedLevel > beforeUnlock) this.pendingUnlock = this.save.unlockedLevel;
         this.persist();
-        this.noteAchievements();
         this.audio.win();
         const lang = this.save.settings.lang;
         this.ui.result({
@@ -487,6 +486,7 @@ export class Game {
           onPrimary: () => (this.levelId < LEVELS.length ? this.startCampaign(this.levelId + 1) : this.showMenu()),
           onMenu: () => this.showMenu(),
         });
+        this.noteAchievements();
       } else {
         this.save = noteRunStats(this.save, snap.peak, snap.army.weapon);
         this.persist();
@@ -510,7 +510,6 @@ export class Game {
     if (this.dailyRun) {
       this.save = grantMilestoneCharacters(noteRunStats(recordDailyRun(this.save, score, coins), snap.peak, snap.army.weapon));
       this.persist();
-      this.noteAchievements(true);
       this.audio.win();
       this.ui.result({
         win: true,
@@ -520,11 +519,11 @@ export class Game {
         onPrimary: () => this.startDaily(),
         onMenu: () => this.showMenu(),
       });
+      this.noteAchievements(true);
       return;
     }
     this.save = grantMilestoneCharacters(noteRunStats(recordEndlessRun(this.save, score, coins), snap.peak, snap.army.weapon));
     this.persist();
-    this.noteAchievements();
     this.audio.lose();
     this.ui.result({
       win: false,
@@ -534,6 +533,7 @@ export class Game {
       onPrimary: () => this.startEndless(this.endlessSeed),
       onMenu: () => this.showMenu(),
     });
+    this.noteAchievements();
   }
 
   private exposeDebug(): void {

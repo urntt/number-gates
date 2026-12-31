@@ -25,7 +25,7 @@ import {
   MAX_SOLDIERS,
   ROAD_HALF,
 } from './config.ts';
-import { createLabel, gateFrameColor, paintBadge, paintGate, type LabelTexture } from './labels.ts';
+import { createLabel, gateFrameColor, paintBadge, paintGate, paintKeepBadge, type LabelTexture } from './labels.ts';
 import { ParticleSystem } from './particles.ts';
 import { makeAuraMesh, makeBlobTexture, makeTelegraphMesh } from './rings.ts';
 import { animatedSoldierMaterial, bindHeroPose, bindPoseAttributes, markPoseDirty, setPose, setPoseTime } from './pose.ts';
@@ -981,21 +981,19 @@ export class World {
     archCap.position.set(0, 1.92, -1.9);
     archCap.name = 'arch-cap';
     group.add(archCap);
-    const interiorMat = new THREE.MeshStandardMaterial({
-      color: night ? '#6b5a48' : '#8d7a64',
-      roughness: 0.88,
-      emissive: night ? '#3f3428' : '#6b5a48',
-      emissiveIntensity: night ? 0.28 : 0.16,
+    const interiorMat = new THREE.MeshBasicMaterial({
+      color: night ? '#8a735c' : '#c4b09a',
       side: THREE.DoubleSide,
+      fog: false,
     });
-    const doorPlug = new THREE.Mesh(new THREE.BoxGeometry(2.35, 2.55, 0.7), interiorMat);
-    doorPlug.position.set(0, 1.28, -1.28);
+    const doorPlug = new THREE.Mesh(new THREE.BoxGeometry(2.15, 1.92, 0.12), interiorMat);
+    doorPlug.position.set(0, 1.04, -1.7);
     doorPlug.name = 'door-plug';
-    doorPlug.castShadow = true;
-    const archLining = new THREE.Mesh(new THREE.CircleGeometry(1.12, 22, 0, Math.PI), interiorMat);
-    archLining.position.set(0, 1.92, -1.22);
-    archLining.rotation.y = Math.PI;
+    doorPlug.visible = false;
+    const archLining = new THREE.Mesh(new THREE.CircleGeometry(1.08, 24, 0, Math.PI), interiorMat);
+    archLining.position.set(0, 1.88, -1.84);
     archLining.name = 'arch-lining';
+    archLining.visible = false;
     const plankMat = new THREE.MeshStandardMaterial({ color: '#5c3b22', roughness: 0.74 });
     for (let i = 0; i < 4; i += 1) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.78, 0.1), plankMat);
@@ -1010,7 +1008,7 @@ export class World {
     const rubbleStone = new THREE.MeshStandardMaterial({ color: '#9a9186', roughness: 0.84 });
     for (let i = 0; i < 7; i += 1) {
       const block = new THREE.Mesh(stoneGeometry(i + 3, i < 3), rubbleStone);
-      block.position.set(-0.7 + (i % 4) * 0.46, 0.42 + Math.floor(i / 4) * 0.55, -1.42);
+      block.position.set(-0.7 + (i % 4) * 0.46, 0.42 + Math.floor(i / 4) * 0.55, -1.9);
       block.rotation.set(i * 0.3, i * 0.5, i * 0.2);
       block.castShadow = true;
       archRubble.add(block);
@@ -1107,10 +1105,15 @@ export class World {
     const towerL = makeTower(-1, 'tower-l');
     const towerR = makeTower(1, 'tower-r');
     if (style % 4 === 1) {
-      const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.3, 8), new THREE.MeshStandardMaterial({ color: '#44403c', metalness: 0.4, roughness: 0.35 }));
-      cannon.rotation.x = Math.PI / 2;
-      cannon.position.set(0, 2.55, -1.85);
+      const cannon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.3, 8), new THREE.MeshStandardMaterial({ color: '#57534e', metalness: 0.4, roughness: 0.35 }));
+      cannon.rotation.x = Math.PI / 2.4;
+      cannon.position.set(0.72, 3.38, -1.35);
       cannon.name = 'cannon';
+      cannon.castShadow = true;
+      const muzzle = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.045, 6, 12), new THREE.MeshStandardMaterial({ color: '#d6d3d1', metalness: 0.35, roughness: 0.4 }));
+      muzzle.position.set(0, 0.62, 0);
+      muzzle.rotation.x = Math.PI / 2;
+      cannon.add(muzzle);
       group.add(cannon);
     }
     const bannerMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.42, emissive: palette.banner, emissiveIntensity: night ? 1.05 : 0.28 });
@@ -1138,10 +1141,10 @@ export class World {
     group.scale.setScalar(1.28);
     this.root.add(warn);
     const tag = createLabel(512, 256);
-    paintBadge(tag, bossLabel(name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
+    paintKeepBadge(tag, bossLabel(name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
-    sprite.scale.set(gateLang() === 'en' ? 3.7 : 2.35, gateLang() === 'en' ? 0.92 : 0.78, 1);
-    sprite.position.set(0, 5.55, 0);
+    sprite.scale.set(gateLang() === 'en' ? 4.8 : 3.15, gateLang() === 'en' ? 1.28 : 1.12, 1);
+    sprite.position.set(0, 5.72, 0);
     sprite.renderOrder = 2;
     group.add(sprite);
     this.root.add(group);
@@ -1335,9 +1338,10 @@ export class World {
         boss.hp = resolveBossHit(boss.hp, bullet.damage);
         bullet.hitIds.add(boss.mesh.id);
         bullet.pierce -= 1;
-        paintBadge(boss.tag, bossLabel(boss.name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
+        paintKeepBadge(boss.tag, bossLabel(boss.name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
         const impactZ = bullet.blast ? boss.z - 2.05 : boss.z;
         this.particles.burst(bullet.x, 1.6, impactZ, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 36 : 4, bullet.blast ? 5.4 : 1.6, bullet.blast ? 4.0 : 1);
+        if (!bullet.blast && this.debris.length < 28) this.burstDoorDebris(boss, 2);
         if (bullet.blast) this.particles.burst(bullet.x, 1.9, impactZ, '#fff7ed', 18, 4.2, 3.2);
         if (bullet.blast) {
           this.smoke.puff(bullet.x, 1.5, impactZ, '#a8a29e', 8, 1.6);
@@ -1994,7 +1998,7 @@ export class World {
     for (let i = 0; i < count; i += 1) {
       const splinter = i % 2 === 0;
       const mesh = new THREE.Mesh(
-        splinter ? new THREE.BoxGeometry(0.1, 0.42 + (i % 3) * 0.08, 0.08) : stoneGeometry(i + 20, false),
+        splinter ? new THREE.BoxGeometry(0.16, 0.48 + (i % 3) * 0.1, 0.14) : stoneGeometry(i + 20, true),
         splinter ? wood : stone,
       );
       mesh.castShadow = true;
@@ -2146,9 +2150,9 @@ export class World {
     if (this.reducedMotion) return;
     const palette = ['#f5c542', '#67e8f9', '#fb7185', '#fde68a', '#ffffff', '#86efac'];
     for (let i = 0; i < 36; i += 1) {
-      const spark = i % 4 === 0;
+      const spark = i % 3 === 0;
       const mesh = new THREE.Mesh(
-        spark ? new THREE.SphereGeometry(0.07, 6, 5) : new THREE.PlaneGeometry(0.12 + (i % 3) * 0.04, 0.22 + (i % 2) * 0.08),
+        spark ? new THREE.SphereGeometry(0.055, 6, 5) : new THREE.BoxGeometry(0.16 + (i % 3) * 0.03, 0.018, 0.07 + (i % 2) * 0.03),
         new THREE.MeshBasicMaterial({ color: palette[i % palette.length], side: THREE.DoubleSide, fog: false, toneMapped: false }),
       );
       mesh.position.set((Math.random() - 0.5) * 5.2, 3.2 + Math.random() * 2.4, z + (Math.random() - 0.3) * 3.2);
@@ -2173,7 +2177,8 @@ export class World {
       bit.mesh.position.y += bit.vy * dt;
       bit.mesh.position.z += bit.vz * dt;
       bit.mesh.rotation.z += bit.spin * dt;
-      bit.mesh.rotation.x += bit.spin * 0.4 * dt;
+      bit.mesh.rotation.x += bit.spin * 0.7 * dt;
+      bit.mesh.rotation.y += bit.spin * 1.1 * dt;
       if (bit.mesh.position.y < 0.2) {
         bit.mesh.position.y = 3.6 + Math.random();
         bit.vy = 0.3 + Math.random();
@@ -2183,7 +2188,13 @@ export class World {
 
   private updateDebris(dt: number): void {
     for (const bit of this.debris) {
-      if (bit.settled) continue;
+      if (bit.settled) {
+        if (Math.abs(bit.mesh.position.z - this.z) < 1.6 && Math.abs(bit.mesh.position.x - this.x) < 1.7) {
+          const side = bit.mesh.position.x >= this.x ? 1 : -1;
+          bit.mesh.position.x = THREE.MathUtils.clamp(bit.mesh.position.x + side * dt * 4.4, -4.2, 4.2);
+        }
+        continue;
+      }
       bit.vy -= 14 * dt;
       bit.mesh.position.x += bit.vx * dt;
       bit.mesh.position.y += bit.vy * dt;
@@ -2191,9 +2202,6 @@ export class World {
       bit.mesh.rotation.x += bit.rx * dt;
       bit.mesh.rotation.y += bit.ry * dt;
       bit.mesh.rotation.z += bit.rz * dt;
-      if (bit.settled && Math.abs(bit.mesh.position.z - this.z) < 1.4 && Math.abs(bit.mesh.position.x - this.x) < 1.5) {
-        bit.mesh.position.x += (bit.mesh.position.x >= this.x ? 1 : -1) * dt * 3.2;
-      }
       if (bit.mesh.position.y <= 0.16) {
         bit.mesh.position.y = 0.16;
         bit.vy *= -0.28;
