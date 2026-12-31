@@ -146,6 +146,7 @@ interface LiveBoss {
   tag: LabelTexture;
   sprite: THREE.Sprite;
   dead: boolean;
+  warn: THREE.Mesh;
 }
 
 interface DebrisBit {
@@ -384,11 +385,9 @@ export class World {
     const clash = this.foes.find((f) => f.clashing && f.count > 0);
     if (clash) return this.z + 1.4;
     const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 28);
-    if (this.victoryBeat > 0) return this.z + 5.2;
+    if (this.victoryBeat > 0) return this.z + 3.4;
     if (boss && this.bossIntro > 0) return boss.z;
     if (boss && boss.z - this.z < 24) return boss.z - 1.5;
-    const collapsing = this.bosses.find((b) => b.dead && b.collapse > 0);
-    if (collapsing) return collapsing.z - 0.4;
     return this.z + 8.5;
   }
 
@@ -580,8 +579,9 @@ export class World {
       return;
     }
     const livingBoss = this.bosses.find((b) => !b.dead);
+    const collapsing = this.bosses.find((b) => b.dead && b.collapse > 0);
     const blocked = Boolean(livingBoss && this.z >= livingBoss.z - 2.6);
-    if (!blocked) this.z += ARMY_SPEED * dt;
+    if (!collapsing && !blocked) this.z += ARMY_SPEED * dt;
 
     let targetNx = pointerNx;
     let active = pointerActive;
@@ -626,7 +626,7 @@ export class World {
       this.failed = true;
     }
     if (this.mode === 'campaign' && this.z >= this.finishZ && this.bosses.every((b) => b.dead) && this.bosses.every((b) => b.collapse <= 0)) {
-      if (this.victoryBeat <= 0 && !this.finished) this.victoryBeat = 2.6;
+      if (this.victoryBeat <= 0 && !this.finished) this.victoryBeat = 3.4;
     }
     this.hidePassedProps();
     this.aura.position.set(this.x, 0.05, this.z + 1.02);
@@ -934,12 +934,14 @@ export class World {
     const gatehouse = new THREE.Mesh(new THREE.BoxGeometry(2.85, 3.05, 1.15), paleStone);
     gatehouse.position.set(0, 1.52, -1.15);
     gatehouse.castShadow = true;
-    const ink = new THREE.MeshBasicMaterial({ color: '#0c0a09' });
+    const ink = new THREE.MeshStandardMaterial({ color: '#3f3a36', roughness: 0.7 });
     const opening = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.85, 0.2), ink);
     opening.position.set(0, 1.02, -1.78);
+    opening.name = 'gate-void';
     const archFill = new THREE.Mesh(new THREE.CircleGeometry(1.02, 18, 0, Math.PI), ink);
     archFill.position.set(0, 1.92, -1.8);
     archFill.rotation.y = Math.PI;
+    archFill.name = 'gate-void-arch';
     const arch = new THREE.Mesh(
       new THREE.TorusGeometry(1.08, 0.16, 8, 20, Math.PI),
       new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false }),
@@ -952,11 +954,12 @@ export class World {
     );
     smoke.name = 'smoke';
     smoke.visible = false;
+    smoke.userData.keepHidden = true;
     smoke.position.set(0.4, 3.4, -0.4);
     group.add(smoke);
     const crackMat = new THREE.MeshBasicMaterial({ color: '#fb923c', fog: false });
     const crackEdge = new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false });
-    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.35, 0.18), crackMat);
+    const crackA = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.35, 0.08), crackMat);
     crackA.position.set(-1.15, 2.15, -1.92);
     crackA.rotation.z = 0.42;
     crackA.name = 'crack-a';
@@ -1049,9 +1052,10 @@ export class World {
       group.add(chunk);
     }
     const warn = makeTelegraphMesh();
-    group.add(gatehouse, opening, archFill, arch, towerL, towerR, capL, capR, slitL, slitR, warn);
+    group.add(gatehouse, opening, archFill, arch, towerL, towerR, capL, capR, slitL, slitR);
     group.position.set(0, 0, z);
     group.scale.setScalar(1.28);
+    this.root.add(warn);
     const tag = createLabel(512, 256);
     paintBadge(tag, bossLabel(name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tag.texture, transparent: true, depthTest: false, fog: false }));
@@ -1060,7 +1064,7 @@ export class World {
     sprite.renderOrder = 2;
     group.add(sprite);
     this.root.add(group);
-    this.bosses.push({ z, hp, maxHp: hp, name, cooldown: 1.6, telegraph: 0, style, introduced: false, collapse: 0, stage: 0, mesh: group, tag, sprite, dead: false });
+    this.bosses.push({ z, hp, maxHp: hp, name, cooldown: 1.6, telegraph: 0, style, introduced: false, collapse: 0, stage: 0, mesh: group, tag, sprite, dead: false, warn });
     this.levelLength = Math.max(this.levelLength, z + 8);
   }
 
@@ -1322,13 +1326,20 @@ export class World {
             towerR.rotation.z = -t * 1.2;
             towerR.position.y = Math.max(0.4, towerR.position.y - dt * 1.7);
           }
+          for (const name of ['gate-void', 'gate-void-arch', 'smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f']) {
+            const node = boss.mesh.getObjectByName(name);
+            if (node) node.visible = false;
+          }
           boss.mesh.traverse((obj) => {
-            if (obj.name === 'telegraph' || obj === towerL || obj === towerR) return;
-            if (obj instanceof THREE.Sprite) obj.visible = t < 0.35;
+            if (obj === towerL || obj === towerR) return;
+            if (obj instanceof THREE.Sprite) obj.visible = t < 0.28;
+            if (obj instanceof THREE.Mesh && obj !== towerL && obj !== towerR && t > 0.18) obj.visible = false;
           });
-          const wallFade = Math.max(0, 1 - t * 1.15);
-          boss.mesh.scale.setScalar(1.28 * Math.max(0.18, wallFade));
-          boss.mesh.visible = t < 0.92;
+          if (towerL) towerL.visible = true;
+          if (towerR) towerR.visible = true;
+          boss.mesh.scale.setScalar(1.28);
+          boss.mesh.visible = true;
+          boss.warn.visible = false;
           if (Math.random() < 0.7) this.particles.burst((Math.random() - 0.5) * 3.6, 1.2 + Math.random(), boss.z, '#a8a29e', 5, 2.4);
           if (Math.random() < 0.45) this.smoke.puff((Math.random() - 0.5) * 3.2, 0.8, boss.z, '#d6d3d1', 3, 1.3);
         } else {
@@ -1374,7 +1385,7 @@ export class World {
         const merlonB = boss.mesh.getObjectByName(stage === 1 ? 'merlon-2' : 'merlon-4');
         if (merlonB) merlonB.visible = false;
         const smoke = boss.mesh.getObjectByName('smoke');
-        if (smoke) smoke.visible = true;
+        if (smoke) smoke.visible = false;
         for (let i = 0; i < 3; i += 1) {
           const chunk = boss.mesh.getObjectByName(`chunk-${stage === 1 ? i : i + 3}`);
           if (!chunk) continue;
@@ -1397,18 +1408,20 @@ export class World {
         this.view.addShake(0.08);
         this.float(0, 3.4, boss.z, bossLabel(boss.name), '#ffe4e6');
       }
+      if (boss.z - this.z >= 10) boss.warn.visible = false;
       if (boss.z - this.z < 10) {
         boss.cooldown -= dt;
         boss.telegraph = boss.cooldown < 0.7 ? 1 : 0;
         if (boss.telegraph) this.bossIntro = Math.max(this.bossIntro, 0.45);
         const pulse = boss.telegraph && !this.reducedMotion ? 1 + Math.sin(this.time * 10) * 0.03 : 1;
         boss.mesh.scale.setScalar(1.28 * pulse);
-        const warn = boss.mesh.getObjectByName('telegraph');
-        if (warn instanceof THREE.Mesh && warn.material instanceof THREE.MeshBasicMaterial) {
-          const grow = boss.telegraph ? 0.92 + (this.reducedMotion ? 0 : Math.sin(this.time * 8) * 0.08) : 0.78;
-          warn.material.opacity = boss.telegraph ? 0.52 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7)) * 0.16) : 0.22;
+        const warn = boss.warn;
+        if (warn.material instanceof THREE.MeshBasicMaterial) {
+          const grow = boss.telegraph ? 1.05 + (this.reducedMotion ? 0 : Math.sin(this.time * 8) * 0.1) : 0.92;
+          warn.visible = true;
+          warn.material.opacity = boss.telegraph ? 0.72 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7)) * 0.16) : 0.38;
           warn.scale.setScalar(grow);
-          warn.position.set(this.x, 0.12, this.z - boss.z + 1.15);
+          warn.position.set(this.x, 0.14, this.z + 1.05);
         }
         const cannon = boss.mesh.getObjectByName('cannon');
         if (cannon) cannon.rotation.z = boss.telegraph ? Math.sin(this.time * 16) * 0.2 : 0;
@@ -1881,16 +1894,23 @@ export class World {
         settled: false,
       });
     }
-    const hideNames = ['smoke', 'hole', 'fire'];
+    const hideNames = ['smoke', 'hole', 'fire', 'gate-void', 'gate-void-arch', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f'];
     for (const name of hideNames) {
       const node = boss.mesh.getObjectByName(name);
       if (node) node.visible = false;
     }
     boss.mesh.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial && obj.material.color.getHex() === 0x0c0a09) {
-        obj.visible = false;
-      }
+      if (!(obj instanceof THREE.Mesh) || !(obj.material instanceof THREE.MeshBasicMaterial)) return;
+      const c = obj.material.color;
+      if (c.r + c.g + c.b < 0.2) obj.visible = false;
     });
+    const rubble = new THREE.Mesh(
+      new THREE.BoxGeometry(5.4, 0.42, 2.2),
+      new THREE.MeshStandardMaterial({ color: '#8a847c', roughness: 0.86 }),
+    );
+    rubble.position.set(0, 0.22, boss.z);
+    rubble.castShadow = true;
+    this.root.add(rubble);
   }
 
   private updateDebris(dt: number): void {

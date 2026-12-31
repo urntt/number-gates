@@ -48,15 +48,17 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Character collection shows 3D portraits for 8 heroes unlocked by coins, stars, rescues, or endless score, and each hero keeps a distinct hat, pack, weapon, or cape
 - The level map draws each biome as an illustrated scene with a visible path and round level nodes, and level captions sit below the nodes so the path stays visible
 - Gate signs use a colorblind-safe palette and a shape cue: an up arrow on bonus gates, stripes and a minus on penalty gates. The color-assist toggle defaults on
-- The hero aura is a cyan diamond ring, and the castle strike warning is a red circle
+- The hero aura is a soft cyan diamond glow, and the castle strike warning is a translucent pulsing red ring drawn above the army
+- The boss HP bar sits below the HUD chips and must not cover them
+- Castle collapse uses 3D stone debris, dust, and falling towers, then a short victory beat before the win sheet
 - UI defaults to Chinese and can switch to English; reduced motion, settings reset, credits, daily challenge, and achievements stay in the local save
 - Rifle shots stay small and warm gold, with tone mapping disabled so they do not wash out to white
 - The first level 1 run shows a skippable coach for moving, gates, crates, and shootable gates
 - Endless generation must stay seedable: same seed + index => same segment
-- Keep endless multiply gates sparse, cap late expected army size, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts
+- Keep endless multiply gates sparse, cap late expected army size, and raise crowds and miniboss HP with the expected army so late runs stay tense without runaway troop counts. After the army cap, crowds and miniboss HP keep rising with distance
 - Prefer data edits in level/endless tables over scattering magic numbers through the renderer
 - UI copy is Chinese-first, with an English toggle in settings
-- Always-multiply should still fail levels 8, 10, 11, and 12 on a fresh save, and a maxed shop save should still clear those late levels. Fresh optimal finishes on levels 11 and 12 stay near 62 and 90
+- Always-multiply should still fail levels 8, 10, 11, and 12 on a fresh save. A fully maxed shop save may clear those late levels on always-multiply, because upgrades should feel powerful. Fresh optimal finishes on levels 11 and 12 stay near 62 and 90
 
 ## Debug
 

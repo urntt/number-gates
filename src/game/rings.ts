@@ -26,7 +26,7 @@ export function makeTelegraphMesh(): THREE.Mesh {
     new THREE.MeshBasicMaterial({
       map: makeTelegraphTexture(),
       transparent: true,
-      opacity: 0,
+      opacity: 0.001,
       depthWrite: false,
       depthTest: false,
       side: THREE.DoubleSide,
@@ -38,6 +38,7 @@ export function makeTelegraphMesh(): THREE.Mesh {
   mesh.position.y = 0.11;
   mesh.renderOrder = 8;
   mesh.name = 'telegraph';
+  mesh.visible = false;
   return mesh;
 }
 
