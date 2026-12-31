@@ -36,7 +36,9 @@ describe('late campaign multiply tax', () => {
     const twelve = simulateLateLevel(12, 'optimal', false);
     expect(eleven.win).toBe(true);
     expect(twelve.win).toBe(true);
-    expect(eleven.count).toBeGreaterThan(40);
-    expect(twelve.count).toBeGreaterThan(40);
+    expect(eleven.count).toBeGreaterThanOrEqual(48);
+    expect(eleven.count).toBeLessThanOrEqual(74);
+    expect(twelve.count).toBeGreaterThanOrEqual(78);
+    expect(twelve.count).toBeLessThanOrEqual(118);
   });
 });

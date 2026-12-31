@@ -7,13 +7,25 @@ export interface BossFightResult {
   seconds: number;
 }
 
-/** Headless castle fight using opening DPS and periodic strike damage. */
-export function simulateBossFight(army: ArmyStats, bossHp: number, strikeEvery = 2): BossFightResult {
-  const count = Math.max(0, Math.floor(army.count));
-  const dps = armyDps({ ...army, count });
-  if (count <= 0 || dps <= 0) return { win: false, remaining: 0, seconds: 0 };
-  const seconds = Math.max(0, bossHp) / dps;
-  const strikes = Math.max(0, Math.floor(seconds / Math.max(0.4, strikeEvery)));
-  const remaining = Math.max(0, count - strikes * bossStrikeDamage(bossHp));
-  return { win: remaining > 0 && bossHp > 0, remaining, seconds };
+/** Headless castle fight that spends DPS as the army shrinks under strikes. */
+export function simulateBossFight(army: ArmyStats, bossHp: number, strikeEvery = 2.28): BossFightResult {
+  let count = Math.max(0, Math.floor(army.count));
+  let hp = Math.max(0, bossHp);
+  if (count <= 0 || hp <= 0) return { win: false, remaining: 0, seconds: 0 };
+  const step = 0.2;
+  const every = Math.max(0.4, strikeEvery);
+  let seconds = 0;
+  let untilStrike = every;
+  while (hp > 0 && count > 0 && seconds < 90) {
+    const dps = armyDps({ ...army, count });
+    if (dps <= 0) break;
+    hp -= dps * step;
+    seconds += step;
+    untilStrike -= step;
+    if (untilStrike <= 0) {
+      count = Math.max(0, count - bossStrikeDamage(bossHp));
+      untilStrike += every;
+    }
+  }
+  return { win: hp <= 0 && count > 0, remaining: hp <= 0 ? count : 0, seconds };
 }
