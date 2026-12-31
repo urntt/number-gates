@@ -27,6 +27,7 @@ import {
 } from './config.ts';
 import { createLabel, gateFrameColor, paintBadge, paintGate, type LabelTexture } from './labels.ts';
 import { ParticleSystem } from './particles.ts';
+import { makeAuraMesh, makeBlobTexture, makeTelegraphMesh } from './rings.ts';
 import { animatedSoldierMaterial, bindHeroPose, bindPoseAttributes, markPoseDirty, setPose, setPoseTime } from './pose.ts';
 import type { GameScene } from './scene.ts';
 
@@ -63,6 +64,8 @@ export interface WorldSnapshot {
   gatesPassed: number;
   shootHits: number;
   shield: number;
+  celebrating: boolean;
+  coinsEarned: number;
 }
 
 interface LiveGate {
@@ -77,6 +80,8 @@ interface LiveGate {
   mesh: THREE.Group;
   panel: THREE.MeshBasicMaterial;
   label: LabelTexture;
+  bounce: number;
+  farPainted: boolean;
 }
 
 interface LiveFoe {
@@ -141,6 +146,17 @@ interface LiveBoss {
   tag: LabelTexture;
   sprite: THREE.Sprite;
   dead: boolean;
+}
+
+interface DebrisBit {
+  mesh: THREE.Mesh;
+  vx: number;
+  vy: number;
+  vz: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  settled: boolean;
 }
 
 interface DyingUnit {
@@ -245,6 +261,10 @@ export class World {
   private hero: THREE.Mesh;
   private crateMul = 1;
   private flashes: { mesh: THREE.Mesh; life: number }[] = [];
+  private debris: DebrisBit[] = [];
+  private victoryBeat = 0;
+  private coinBursts: { x: number; y: number; z: number }[] = [];
+  private reducedMotion = false;
 
   constructor(view: GameScene, stats: ArmyStats, mode: RunMode, campaign?: LevelDef, seed = 1, characterId = 'recruit') {
     this.view = view;
@@ -306,9 +326,9 @@ export class World {
       80,
     );
     this.blobs = new THREE.InstancedMesh(
-      new THREE.CircleGeometry(0.28, 10),
-      new THREE.MeshBasicMaterial({ color: '#1f2933', transparent: true, opacity: 0.28 }),
-      MAX_SOLDIERS + 40,
+      new THREE.PlaneGeometry(0.72, 0.46),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.7, depthWrite: false }),
+      MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
     this.playerCores.frustumCulled = false;
@@ -335,13 +355,7 @@ export class World {
       this.particles.mesh,
       this.smoke.mesh,
     );
-    this.aura = new THREE.Mesh(
-      new THREE.RingGeometry(1.05, 1.38, 4),
-      new THREE.MeshBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, fog: false }),
-    );
-    this.aura.rotation.x = -Math.PI / 2;
-    this.aura.rotation.z = Math.PI / 4;
-    this.aura.position.y = 0.05;
+    this.aura = makeAuraMesh();
     this.root.add(this.aura);
 
     if (mode === 'campaign' && campaign) {
@@ -356,12 +370,25 @@ export class World {
     this.particleBudget = count;
   }
 
+  setReducedMotion(on: boolean): void {
+    this.reducedMotion = on;
+  }
+
+  takeCoins(): { x: number; y: number; z: number }[] {
+    const out = this.coinBursts;
+    this.coinBursts = [];
+    return out;
+  }
+
   focusZ(): number {
     const clash = this.foes.find((f) => f.clashing && f.count > 0);
     if (clash) return this.z + 1.4;
     const boss = this.bosses.find((b) => !b.dead && b.z - this.z < 28);
+    if (this.victoryBeat > 0) return this.z + 5.2;
     if (boss && this.bossIntro > 0) return boss.z;
     if (boss && boss.z - this.z < 24) return boss.z - 1.5;
+    const collapsing = this.bosses.find((b) => b.dead && b.collapse > 0);
+    if (collapsing) return collapsing.z - 0.4;
     return this.z + 8.5;
   }
 
@@ -391,6 +418,8 @@ export class World {
       gatesPassed: this.gatesPassed,
       shootHits: this.shootHits,
       shield: this.shield,
+      celebrating: this.victoryBeat > 0,
+      coinsEarned: this.coins,
     };
   }
 
@@ -535,6 +564,21 @@ export class World {
     this.bossIntro = Math.max(0, this.bossIntro - dt);
     for (const corpse of this.deaths) corpse.age += dt;
     this.deaths = this.deaths.filter((corpse) => corpse.age < corpse.life);
+    this.updateDebris(dt);
+    if (this.victoryBeat > 0) {
+      this.victoryBeat = Math.max(0, this.victoryBeat - dt);
+      this.z += ARMY_SPEED * 0.72 * dt;
+      if (!this.reducedMotion && Math.random() < 0.45) {
+        this.particles.burst(this.x + (Math.random() - 0.5) * 3.2, 2.4, this.z + 2, Math.random() > 0.5 ? '#f5c542' : '#67e8f9', 6, 2.4, 1.4);
+      }
+      if (this.victoryBeat <= 0) this.finished = true;
+      this.aura.position.set(this.x, 0.05, this.z + 1.02);
+      this.aura.scale.setScalar(1.7 + Math.sin(this.time * 4) * 0.06);
+      this.aura.visible = this.army.count > 0;
+      this.syncVisuals();
+      this.layoutBadges();
+      return;
+    }
     const livingBoss = this.bosses.find((b) => !b.dead);
     const blocked = Boolean(livingBoss && this.z >= livingBoss.z - 2.6);
     if (!blocked) this.z += ARMY_SPEED * dt;
@@ -581,12 +625,14 @@ export class World {
       this.army.count = 0;
       this.failed = true;
     }
-    if (this.mode === 'campaign' && this.z >= this.finishZ && this.bosses.every((b) => b.dead)) {
-      this.finished = true;
+    if (this.mode === 'campaign' && this.z >= this.finishZ && this.bosses.every((b) => b.dead) && this.bosses.every((b) => b.collapse <= 0)) {
+      if (this.victoryBeat <= 0 && !this.finished) this.victoryBeat = 2.6;
     }
     this.hidePassedProps();
     this.aura.position.set(this.x, 0.05, this.z + 1.02);
-    this.aura.scale.setScalar(1.55);
+    const auraPulse = this.reducedMotion ? 1.62 : 1.62 + Math.sin(this.time * 3.4) * 0.08;
+    this.aura.scale.setScalar(auraPulse);
+    this.aura.rotation.z = this.reducedMotion ? 0 : this.time * 0.35;
     this.aura.visible = this.army.count > 0;
     this.syncVisuals();
     this.layoutBadges();
@@ -619,6 +665,11 @@ export class World {
       if (flash.mesh.material instanceof THREE.Material) flash.mesh.material.dispose();
     }
     this.flashes = [];
+    for (const bit of this.debris) {
+      bit.mesh.geometry.dispose();
+      if (bit.mesh.material instanceof THREE.Material) bit.mesh.material.dispose();
+    }
+    this.debris = [];
     this.particles.dispose();
     this.smoke.dispose();
     this.view.scene.remove(this.root);
@@ -765,7 +816,7 @@ export class World {
     group.add(beam, lintel);
     group.position.set(x, 0, z);
     this.root.add(group);
-    this.gates.push({ id: nextId++, row, z, x, width, gate, hits: 0, used: false, mesh: group, panel, label });
+    this.gates.push({ id: nextId++, row, z, x, width, gate, hits: 0, used: false, mesh: group, panel, label, bounce: 0, farPainted: false });
   }
 
   private spawnFoe(z: number, x: number, count: number, ranged: boolean, damage: number): void {
@@ -958,8 +1009,10 @@ export class World {
     const towerL = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.86, towerH, 10), darkStone);
     towerL.position.set(-3.05, towerH / 2, 0.35);
     towerL.castShadow = true;
+    towerL.name = 'tower-l';
     const towerR = towerL.clone();
     towerR.position.x = 3.05;
+    towerR.name = 'tower-r';
     const capMat = new THREE.MeshStandardMaterial({ color: palette.banner, roughness: 0.34, emissive: palette.banner, emissiveIntensity: night ? 0.85 : 0.2 });
     const capL = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.25, 8), capMat);
     capL.position.set(-3.05, towerH + 0.62, 0.35);
@@ -995,14 +1048,7 @@ export class World {
       chunk.position.set((i - 2.5) * 0.7, 2.4, -1.2);
       group.add(chunk);
     }
-    const warn = new THREE.Mesh(
-      new THREE.RingGeometry(2.6, 3.15, 28),
-      new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, depthTest: false, fog: false }),
-    );
-    warn.rotation.x = -Math.PI / 2;
-    warn.position.y = 0.09;
-    warn.renderOrder = 3;
-    warn.name = 'telegraph';
+    const warn = makeTelegraphMesh();
     group.add(gatehouse, opening, archFill, arch, towerL, towerR, capL, capR, slitL, slitR, warn);
     group.position.set(0, 0, z);
     group.scale.setScalar(1.28);
@@ -1097,12 +1143,19 @@ export class World {
     for (const gate of this.gates) {
       if (gate.used || !gate.gate.shootable || bullet.hitIds.has(gate.id)) continue;
       if (sweptOverlap(bullet.prevZ, bullet.z, gate.z, 0.4) && Math.abs(bullet.x - gate.x) < gate.width / 2) {
+        const before = resolvedGate(gate.gate, gate.hits);
         gate.hits += 1;
         this.shootHits += 1;
         bullet.hitIds.add(gate.id);
         bullet.pierce -= 1;
-        paintGate(gate.label, gate.gate, gate.hits);
-        this.particles.burst(gate.x, 1.6, gate.z, '#ffe08a', 4, 1.4);
+        paintGate(gate.label, gate.gate, gate.hits, gate.farPainted);
+        const after = resolvedGate(gate.gate, gate.hits);
+        if (after.value !== before.value || after.op !== before.op) {
+          gate.bounce = 1;
+          this.view.addShake(0.06);
+        }
+        this.particles.burst(gate.x, 1.6, gate.z, '#ffe08a', 8, 1.8);
+        this.particles.burst(gate.x, 4.8, gate.z, '#fff7d6', 6, 1.4);
       }
     }
     for (const crate of this.cratesLive) {
@@ -1139,7 +1192,8 @@ export class World {
   private hitFoes(bullet: LiveBullet): void {
     for (const foe of this.foes) {
       if (foe.count <= 0 || bullet.hitIds.has(foe.id)) continue;
-      if (foe.z - this.z > (foe.ranged ? 12 : 7.1)) continue;
+      const meleeReach = !foe.ranged && foe.startCount <= 16 ? 5.35 : foe.ranged ? 12 : 7.1;
+      if (foe.z - this.z > meleeReach) continue;
       const radius = bullet.blast ? 2.1 : 1.55;
       if (sweptOverlap(bullet.prevZ, bullet.z, foe.z, 0.7) && Math.abs(bullet.x - foe.x) < radius) {
         const armor = !foe.ranged && foe.startCount >= 80 ? 0.34 : 1;
@@ -1152,14 +1206,19 @@ export class World {
         paintBadge(foe.tag, String(foe.count), { bg: foe.ranged ? '#5b21b6' : '#9f1239', fg: '#ffffff', accent: '#ffe4e6' });
         this.float(foe.x, 2.2, foe.z, `-${before - foe.count}`, '#ffd0d0');
         this.sfx.push('hit');
-        this.particles.burst(foe.x, 0.9, foe.z, '#fb7185', 6, 2);
+        this.particles.burst(foe.x, 0.9, foe.z, '#fb7185', 8, 2.2);
+        this.particles.burst(bullet.x, 1.05, foe.z, '#fff7d6', 5, 2.6);
+        this.smoke.puff(foe.x, 0.7, foe.z, '#fecdd3', 3, 1.1);
+        this.view.addShake(0.04);
         this.fitBadge(foe.label, foe.count);
         if (!foe.clashing) this.spawnDeath(foe.x, foe.z, true, foe.ranged ? 1.28 : 1.32);
         if (foe.count <= 0) {
           foe.label.visible = false;
           this.coins += 1;
           this.sfx.push('coin');
-          this.particles.burst(foe.x, 0.8, foe.z, '#fecdd3', 12, 2.4);
+          this.coinBursts.push({ x: foe.x, y: 1.4, z: foe.z });
+          this.particles.burst(foe.x, 0.8, foe.z, '#fecdd3', 14, 2.6);
+          this.smoke.puff(foe.x, 0.6, foe.z, '#e7e5e4', 6, 1.4);
         }
         if (bullet.blast) {
           this.particles.burst(bullet.x, 1.1, foe.z, '#fb923c', 42, 5.6, 3.1);
@@ -1202,12 +1261,15 @@ export class World {
         }
         if (boss.hp <= 0) {
           boss.dead = true;
-          boss.collapse = 1.7;
+          boss.collapse = 2.15;
+          this.beginCollapse(boss);
           this.kills += 10;
           this.coins += 12;
+          this.coinBursts.push({ x: 0, y: 2.2, z: boss.z });
           if (this.mode === 'endless') this.miniBosses += 1;
           this.float(0, 3, boss.z, t(gateLang(), 'castleDown'), '#f5c542');
-          this.particles.burst(0, 1.8, boss.z, '#f5c542', 24, 3.2);
+          this.particles.burst(0, 1.8, boss.z, '#f5c542', 28, 3.4);
+          this.smoke.puff(0, 1.6, boss.z, '#d6d3d1', 16, 2.2);
           this.sfx.push('explode');
           this.view.addShake(0.28);
         }
@@ -1249,20 +1311,28 @@ export class World {
       if (boss.dead) {
         if (boss.collapse > 0) {
           boss.collapse = Math.max(0, boss.collapse - dt);
-          const t = 1 - boss.collapse / 1.7;
-          boss.mesh.visible = boss.collapse > 0;
-          boss.mesh.position.y = -t * 1.6;
-          boss.mesh.rotation.z = t * 0.18;
-          boss.mesh.scale.set(1 + t * 0.08, Math.max(0.15, 1 - t * 0.85), 1 + t * 0.05);
-          for (let i = 0; i < 6; i += 1) {
-            const chunk = boss.mesh.getObjectByName(`chunk-${i}`);
-            if (!chunk) continue;
-            chunk.visible = true;
-            chunk.position.y -= 0.08 + i * 0.01;
-            chunk.rotation.z += 0.12;
-            chunk.position.x += (i % 2 === 0 ? -1 : 1) * 0.03;
+          const t = 1 - boss.collapse / 2.15;
+          const towerL = boss.mesh.getObjectByName('tower-l');
+          const towerR = boss.mesh.getObjectByName('tower-r');
+          if (towerL) {
+            towerL.rotation.z = t * 1.15;
+            towerL.position.y = Math.max(0.4, towerL.position.y - dt * 1.8);
           }
-          if (Math.random() < 0.55) this.particles.burst((Math.random() - 0.5) * 3.4, 1.4, boss.z, '#a8a29e', 4, 2.2);
+          if (towerR) {
+            towerR.rotation.z = -t * 1.2;
+            towerR.position.y = Math.max(0.4, towerR.position.y - dt * 1.7);
+          }
+          boss.mesh.traverse((obj) => {
+            if (obj.name === 'telegraph' || obj === towerL || obj === towerR) return;
+            if (obj instanceof THREE.Sprite) obj.visible = t < 0.35;
+          });
+          const wallFade = Math.max(0, 1 - t * 1.15);
+          boss.mesh.scale.setScalar(1.28 * Math.max(0.18, wallFade));
+          boss.mesh.visible = t < 0.92;
+          if (Math.random() < 0.7) this.particles.burst((Math.random() - 0.5) * 3.6, 1.2 + Math.random(), boss.z, '#a8a29e', 5, 2.4);
+          if (Math.random() < 0.45) this.smoke.puff((Math.random() - 0.5) * 3.2, 0.8, boss.z, '#d6d3d1', 3, 1.3);
+        } else {
+          boss.mesh.visible = false;
         }
         continue;
       }
@@ -1331,14 +1401,14 @@ export class World {
         boss.cooldown -= dt;
         boss.telegraph = boss.cooldown < 0.7 ? 1 : 0;
         if (boss.telegraph) this.bossIntro = Math.max(this.bossIntro, 0.45);
-        const pulse = boss.telegraph ? 1 + Math.sin(this.time * 14) * 0.04 : 1;
-        boss.mesh.scale.setScalar(pulse);
+        const pulse = boss.telegraph && !this.reducedMotion ? 1 + Math.sin(this.time * 10) * 0.03 : 1;
+        boss.mesh.scale.setScalar(1.28 * pulse);
         const warn = boss.mesh.getObjectByName('telegraph');
         if (warn instanceof THREE.Mesh && warn.material instanceof THREE.MeshBasicMaterial) {
-          warn.material.opacity = boss.telegraph ? 0.78 + Math.abs(Math.sin(this.time * 10)) * 0.2 : 0.42;
-          warn.material.color.set('#ef4444');
-          warn.material.color.set('#ef4444');
-          warn.position.set(this.x, 0.09, this.z - boss.z + 1.6);
+          const grow = boss.telegraph ? 0.92 + (this.reducedMotion ? 0 : Math.sin(this.time * 8) * 0.08) : 0.78;
+          warn.material.opacity = boss.telegraph ? 0.52 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7)) * 0.16) : 0.22;
+          warn.scale.setScalar(grow);
+          warn.position.set(this.x, 0.12, this.z - boss.z + 1.15);
         }
         const cannon = boss.mesh.getObjectByName('cannon');
         if (cannon) cannon.rotation.z = boss.telegraph ? Math.sin(this.time * 16) * 0.2 : 0;
@@ -1367,10 +1437,16 @@ export class World {
       const dist = gate.z - this.z;
       gate.panel.opacity = 1;
       gate.mesh.visible = dist > 0.2 && visible.has(gate.z);
+      gate.bounce = Math.max(0, gate.bounce - 0.08);
       const sign = gate.mesh.children[0];
       if (sign) {
         const far = gate.z === second;
-        sign.scale.setScalar(far ? (this.view.night ? 1.52 : 1.22) : 1);
+        if (gate.farPainted !== far) {
+          paintGate(gate.label, gate.gate, gate.hits, far);
+          gate.farPainted = far;
+        }
+        const pop = 1 + Math.sin(Math.min(1, gate.bounce) * Math.PI) * 0.16;
+        sign.scale.setScalar((far ? (this.view.night ? 1.52 : 1.22) : 1) * pop);
       }
     }
   }
@@ -1424,6 +1500,7 @@ export class World {
       this.sfx.push(`gate:${live.op}`);
       this.particles.burst(chosen.x, 1.6, chosen.z, chosen.gate.golden ? '#f5c542' : '#86efac', 22, 3.1);
       this.view.addShake(0.12);
+      chosen.bounce = 1;
     }
   }
 
@@ -1481,6 +1558,8 @@ export class World {
         foe.label.visible = false;
         foe.clashing = false;
         this.coins += 1;
+        this.coinBursts.push({ x: foe.x, y: 1.3, z: foe.z });
+        this.smoke.puff(foe.x, 0.6, foe.z, '#e7e5e4', 5, 1.3);
       }
       if (this.army.count <= 0) break;
     }
@@ -1493,6 +1572,7 @@ export class World {
     this.coins += 6;
     this.applyReward(crate.reward, crate.x, crate.z);
     this.particles.burst(crate.x, 0.9, crate.z, '#fbbf24', 16, 2.8);
+    this.coinBursts.push({ x: crate.x, y: 1.5, z: crate.z });
     this.view.addShake(0.16);
   }
 
@@ -1585,6 +1665,7 @@ export class World {
     const buckets: Record<TierId, number> = { basic: 0, heavy: 0, mech: 0, giant: 0 };
     let blob = 0;
     const clashing = this.foes.some((foe) => foe.clashing && foe.count > 0);
+    const cheering = this.victoryBeat > 0;
     const fork = this.forks.find((item) => this.z >= item.z && this.z <= item.z + item.length);
     const lane = fork?.lanes.find((item) => Math.abs(this.x - item.x) <= item.width / 2 + 0.05);
     const armySlots = layoutArmy(
@@ -1606,20 +1687,21 @@ export class World {
       const scale = tierScale(unit.tier);
       const wobble = Math.sin(this.z * 3.1 + i) * 0.03;
       const sway = Math.sin(this.z * 2.4 + i * 0.7) * 0.03;
-      const beat = clashing ? Math.sin(this.z * 11 + i * 0.7) : 0;
+      const beat = clashing ? Math.sin(this.z * 11 + i * 0.7) : cheering ? Math.sin(this.time * 9 + i) : 0;
       const front = place.z > this.z - 0.35;
       const collapse = clashing && front ? this.clashPulse : 0;
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
-      this.dummy.position.set(place.x + sway, wobble + Math.abs(beat) * 0.05 - collapse * 0.16, place.z + lunge - recoil - collapse * 0.12);
-      this.dummy.scale.setScalar(scale * (clashing ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
+      const hop = cheering ? Math.abs(beat) * 0.22 : 0;
+      this.dummy.position.set(place.x + sway, wobble + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
+      this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
       this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : -this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.08 + collapse * 0.2);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(slot, this.dummy.matrix);
       setPose(mesh, slot, i * 0.73, clashing ? 0.35 : 1, this.recoil, 0);
-      this.dummy.position.y = 0.03;
-      this.dummy.scale.setScalar(scale * 0.9);
-      this.dummy.rotation.x = -Math.PI / 2;
+      this.dummy.position.y = 0.035;
+      this.dummy.scale.set(scale * 1.15, scale * 0.85, 1);
+      this.dummy.rotation.set(-Math.PI / 2, 0, 0);
       this.dummy.updateMatrix();
       if (blob < this.blobs.count) {
         this.blobs.setMatrixAt(blob, this.dummy.matrix);
@@ -1725,8 +1807,8 @@ export class World {
       if (this.army.weapon === 'pierce') continue;
       const rocket = this.army.weapon === 'blast';
       const rifle = this.army.weapon === 'rifle';
-      const fat = rocket ? 2.4 : this.army.weapon === 'mg' ? 1.15 : this.army.weapon === 'spread' ? 1.2 : rifle ? 1.05 : 1.05;
-      const trail = rocket ? 1.55 : this.army.weapon === 'mg' ? 0.85 : rifle ? 0.78 : 0.8;
+      const fat = rocket ? 2.55 : this.army.weapon === 'mg' ? 1.22 : this.army.weapon === 'spread' ? 1.28 : rifle ? 1.16 : 1.12;
+      const trail = rocket ? 1.62 : this.army.weapon === 'mg' ? 0.92 : rifle ? 0.86 : 0.88;
       this.dummy.scale.set(fat, fat, trail);
       this.dummy.position.set(bullet.x, rocket ? 1.05 : 0.95, bullet.z - 0.16);
       this.dummy.updateMatrix();
@@ -1740,6 +1822,15 @@ export class World {
     this.hideRest(this.playerShots, pi);
     this.hideRest(this.playerCores, pi);
     this.hideRest(this.enemyShots, ei);
+    for (const foe of this.foes) {
+      if (foe.count <= 0 || blob >= this.blobs.count) continue;
+      this.dummy.position.set(foe.x, 0.03, foe.z);
+      this.dummy.scale.set(1.8, 1.2, 1);
+      this.dummy.rotation.set(-Math.PI / 2, 0, 0);
+      this.dummy.updateMatrix();
+      this.blobs.setMatrixAt(blob, this.dummy.matrix);
+      blob += 1;
+    }
     this.hideRest(this.blobs, blob);
     this.syncBeam();
   }
@@ -1765,6 +1856,64 @@ export class World {
       mesh.position.set(this.x, 1.35, mid);
       mesh.rotation.set(0, 0, 0);
       mesh.scale.set(1, 1, len);
+    }
+  }
+
+  private beginCollapse(boss: LiveBoss): void {
+    const stone = new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.78 });
+    const dark = new THREE.MeshStandardMaterial({ color: '#78716c', roughness: 0.8 });
+    for (let i = 0; i < 22; i += 1) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28 + (i % 4) * 0.12, 0.22 + (i % 3) * 0.1, 0.26 + (i % 5) * 0.08),
+        i % 2 === 0 ? stone : dark,
+      );
+      mesh.castShadow = true;
+      mesh.position.set((Math.random() - 0.5) * 4.2, 1.2 + Math.random() * 2.4, boss.z + (Math.random() - 0.5) * 1.4);
+      this.root.add(mesh);
+      this.debris.push({
+        mesh,
+        vx: (Math.random() - 0.5) * 5.4,
+        vy: 3.2 + Math.random() * 3.4,
+        vz: (Math.random() - 0.5) * 3.2,
+        rx: (Math.random() - 0.5) * 6,
+        ry: (Math.random() - 0.5) * 6,
+        rz: (Math.random() - 0.5) * 6,
+        settled: false,
+      });
+    }
+    const hideNames = ['smoke', 'hole', 'fire'];
+    for (const name of hideNames) {
+      const node = boss.mesh.getObjectByName(name);
+      if (node) node.visible = false;
+    }
+    boss.mesh.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshBasicMaterial && obj.material.color.getHex() === 0x0c0a09) {
+        obj.visible = false;
+      }
+    });
+  }
+
+  private updateDebris(dt: number): void {
+    for (const bit of this.debris) {
+      if (bit.settled) continue;
+      bit.vy -= 14 * dt;
+      bit.mesh.position.x += bit.vx * dt;
+      bit.mesh.position.y += bit.vy * dt;
+      bit.mesh.position.z += bit.vz * dt;
+      bit.mesh.rotation.x += bit.rx * dt;
+      bit.mesh.rotation.y += bit.ry * dt;
+      bit.mesh.rotation.z += bit.rz * dt;
+      if (bit.mesh.position.y <= 0.16) {
+        bit.mesh.position.y = 0.16;
+        bit.vy *= -0.28;
+        bit.vx *= 0.62;
+        bit.vz *= 0.62;
+        if (Math.abs(bit.vy) < 0.55) {
+          bit.settled = true;
+          bit.mesh.rotation.x = 0.1;
+          bit.mesh.rotation.z = (Math.random() - 0.5) * 0.4;
+        }
+      }
     }
   }
 

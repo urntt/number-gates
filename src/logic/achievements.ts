@@ -28,6 +28,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'full-roster', titleZh: '全员集结', titleEn: 'Full Roster', hintZh: '收集全部 8 名角色', hintEn: 'Collect all 8 heroes' },
   { id: 'shop-max', titleZh: '满级军需', titleEn: 'Max Supply', hintZh: '任意商店升级达到满级', hintEn: 'Max any shop upgrade' },
   { id: 'ace', titleZh: '王牌入列', titleEn: 'Ace Recruited', hintZh: '解锁王牌射手', hintEn: 'Unlock the ace' },
+  { id: 'twin', titleZh: '双持上手', titleEn: 'Twin Guns', hintZh: '装备过双持', hintEn: 'Reach the twin guns' },
+  { id: 'rocket', titleZh: '火箭齐射', titleEn: 'Rocket Volley', hintZh: '装备过火箭', hintEn: 'Reach the rocket launcher' },
+  { id: 'army-200', titleZh: '两百大军', titleEn: 'Army of 200', hintZh: '单局兵力达到 200', hintEn: 'Reach 200 troops in one run' },
+  { id: 'army-1200', titleZh: '千军万马', titleEn: 'Army of 1200', hintZh: '单局兵力达到 1200', hintEn: 'Reach 1200 troops in one run' },
 ];
 
 function cleared(save: SaveData, id: number): boolean {
@@ -61,6 +65,10 @@ export function evaluateAchievements(save: SaveData, dailyFinished = false): { s
   grant('full-roster', save.characters.length >= 8);
   grant('shop-max', save.upgrades.startCount >= 8 || save.upgrades.damage >= 8 || save.upgrades.fireRate >= 8);
   grant('ace', save.characters.includes('ace'));
+  grant('twin', save.bestWeapon === 'spread' || save.bestWeapon === 'mg' || save.bestWeapon === 'pierce' || save.bestWeapon === 'blast');
+  grant('rocket', save.bestWeapon === 'blast');
+  grant('army-200', save.peakArmy >= 200);
+  grant('army-1200', save.peakArmy >= 1200);
   if (unlocked.length === 0) return { save, unlocked };
   return { save: { ...save, achievements: [...owned] }, unlocked };
 }

@@ -1,4 +1,4 @@
-const CACHE = 'number-gates-v2';
+const CACHE = 'number-gates-v3';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -9,6 +9,7 @@ self.addEventListener('install', (event) => {
       './favicon.svg',
       './icon-192.png',
       './icon-512.png',
+      './splash-1170.png',
       './fonts/NotoSansSC-subset.woff2',
     ])),
   );

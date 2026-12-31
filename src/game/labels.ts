@@ -62,7 +62,7 @@ export function paintBadge(
 export function paintLabel(
   label: LabelTexture,
   text: string,
-  opts: { bg: string; fg: string; sub?: string; progress?: number; accent?: string; cue?: 'good' | 'bad' | 'power' | 'gold' },
+  opts: { bg: string; fg: string; sub?: string; progress?: number; accent?: string; cue?: 'good' | 'bad' | 'power' | 'gold'; far?: boolean },
 ): void {
   const { ctx, canvas, texture } = label;
   const w = canvas.width;
@@ -83,29 +83,33 @@ export function paintLabel(
   roundRect(ctx, 28, 28, w - 56, h * 0.38, 36);
   ctx.fill();
   ctx.fillStyle = opts.fg;
-  const size = text.length > 5 ? 118 : text.length > 3 ? 156 : 196;
+  const shootable = Boolean(opts.sub || opts.progress !== undefined);
+  const size = text.length > 5 ? 108 : text.length > 3 ? 142 : shootable ? 168 : 196;
   ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 16;
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
-  ctx.strokeText(text, w / 2, opts.sub ? h * 0.42 : h * 0.5);
-  ctx.fillText(text, w / 2, opts.sub ? h * 0.42 : h * 0.5);
-  if (opts.sub) {
-    ctx.font = 'bold 48px "Noto Sans SC", sans-serif';
-    ctx.lineWidth = 8;
-    ctx.strokeText(opts.sub, w / 2, h * 0.68);
-    ctx.fillText(opts.sub, w / 2, h * 0.68);
-  }
+  const textY = shootable ? h * 0.38 : h * 0.5;
+  ctx.strokeText(text, w / 2, textY);
+  ctx.fillText(text, w / 2, textY);
   if (opts.progress !== undefined) {
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    roundRect(ctx, 70, h - 92, w - 140, 28, 14);
+    const barY = h * 0.62;
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    roundRect(ctx, 78, barY, w - 156, 26, 13);
     ctx.fill();
     ctx.fillStyle = '#fff4c2';
-    roundRect(ctx, 70, h - 92, (w - 140) * Math.max(0, Math.min(1, opts.progress)), 28, 14);
+    roundRect(ctx, 78, barY, (w - 156) * Math.max(0, Math.min(1, opts.progress)), 26, 13);
     ctx.fill();
   }
-  if (opts.cue && gateColorblind) paintCue(ctx, opts.cue, w, h, opts.fg);
+  if (opts.sub) {
+    const subSize = opts.sub.length > 8 ? 36 : 42;
+    ctx.font = `bold ${subSize}px "Noto Sans SC", sans-serif`;
+    ctx.lineWidth = 7;
+    ctx.strokeText(opts.sub, w / 2, h * 0.8);
+    ctx.fillText(opts.sub, w / 2, h * 0.8);
+  }
+  if (opts.cue && gateColorblind) paintCue(ctx, opts.cue, w, h, opts.fg, Boolean(opts.far));
   texture.needsUpdate = true;
 }
 
@@ -154,16 +158,17 @@ export function gateCue(gate: GateDef, hits = 0): 'good' | 'bad' | 'power' | 'go
   return 'good';
 }
 
-export function paintGate(label: LabelTexture, gate: GateDef, hits: number): void {
+export function paintGate(label: LabelTexture, gate: GateDef, hits: number, far = false): void {
   const colors = gatePalette(gate, hits);
   const cue = gateCue(gate, hits);
   if (gate.op === 'weapon') {
-    paintWeaponLabel(label, formatGateLabel(gate, hits, gateLang), colors, cue);
+    paintWeaponLabel(label, formatGateLabel(gate, hits, gateLang), colors, cue, far);
     return;
   }
   paintLabel(label, formatGateLabel(gate, hits, gateLang), {
     ...colors,
     cue,
+    far,
     sub: gate.shootable ? t(gateLang, 'shootUp') : gate.golden ? t(gateLang, 'goldGate') : undefined,
     progress: gate.shootable ? shootableProgress(gate, hits) : undefined,
   });
@@ -174,6 +179,7 @@ function paintWeaponLabel(
   name: string,
   colors: { bg: string; fg: string; accent: string },
   cue: 'good' | 'bad' | 'power' | 'gold',
+  far = false,
 ): void {
   const { ctx, canvas, texture } = label;
   const w = canvas.width;
@@ -202,7 +208,7 @@ function paintWeaponLabel(
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
   ctx.strokeText(name, w / 2, h * 0.74);
   ctx.fillText(name, w / 2, h * 0.74);
-  if (gateColorblind) paintCue(ctx, cue, w, h, colors.fg);
+  if (gateColorblind) paintCue(ctx, cue, w, h, colors.fg, far);
   texture.needsUpdate = true;
 }
 
@@ -221,35 +227,36 @@ function paintStripes(ctx: CanvasRenderingContext2D, w: number, h: number): void
   ctx.restore();
 }
 
-function paintCue(ctx: CanvasRenderingContext2D, cue: 'good' | 'bad' | 'power' | 'gold', w: number, h: number, color: string): void {
+function paintCue(ctx: CanvasRenderingContext2D, cue: 'good' | 'bad' | 'power' | 'gold', w: number, h: number, color: string, far: boolean): void {
   ctx.save();
   ctx.fillStyle = color;
   ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-  ctx.lineWidth = 8;
+  ctx.lineWidth = far ? 12 : 8;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  const s = far ? 1.45 : 1;
   if (cue === 'bad') {
-    ctx.fillRect(w * 0.18, h * 0.14, w * 0.16, 18);
-    ctx.strokeRect(w * 0.18, h * 0.14, w * 0.16, 18);
+    ctx.fillRect(w * 0.16, h * 0.12, w * 0.2 * s, 22 * s);
+    ctx.strokeRect(w * 0.16, h * 0.12, w * 0.2 * s, 22 * s);
   } else if (cue === 'power') {
     ctx.beginPath();
-    ctx.moveTo(w * 0.5, h * 0.1);
-    ctx.lineTo(w * 0.58, h * 0.18);
-    ctx.lineTo(w * 0.5, h * 0.26);
-    ctx.lineTo(w * 0.42, h * 0.18);
+    ctx.moveTo(w * 0.5, h * 0.08);
+    ctx.lineTo(w * 0.5 + 0.1 * w * s, h * 0.18);
+    ctx.lineTo(w * 0.5, h * 0.18 + 0.1 * h * s);
+    ctx.lineTo(w * 0.5 - 0.1 * w * s, h * 0.18);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   } else {
     ctx.beginPath();
-    ctx.moveTo(w * 0.2, h * 0.24);
-    ctx.lineTo(w * 0.28, h * 0.12);
-    ctx.lineTo(w * 0.36, h * 0.24);
+    ctx.moveTo(w * 0.18, h * 0.26);
+    ctx.lineTo(w * 0.28, h * 0.1);
+    ctx.lineTo(w * 0.38, h * 0.26);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillRect(w * 0.255, h * 0.2, w * 0.05, h * 0.1);
-    ctx.fillRect(w * 0.22, h * 0.235, w * 0.12, 16);
+    ctx.fillRect(w * 0.25, h * 0.22, w * 0.06 * s, h * 0.12 * s);
+    ctx.fillRect(w * 0.2, h * 0.25, w * 0.16 * s, 18 * s);
   }
   ctx.restore();
 }

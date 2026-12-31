@@ -113,6 +113,8 @@ export interface SaveData {
   endlessBest: number;
   dailyBest: number;
   dailyDate: string;
+  peakArmy: number;
+  bestWeapon: WeaponId;
   achievements: string[];
   muted: boolean;
   settings: GameSettings;

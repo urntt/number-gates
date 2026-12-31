@@ -64,7 +64,8 @@ function crowdCount(index: number): number {
   const pressure = 0.55 + Math.min(1.35, index * 0.02);
   const opening = index < 4 ? 0.72 : 1;
   const surge = 1 + Math.max(0, index - 14) * 0.07;
-  return Math.min(480, Math.max(4, Math.round((par * pressure + index * 1.4) * opening * surge)));
+  const capped = expectedArmy(index) >= 1800 ? 1 + Math.max(0, index - 200) * 0.02 : 1;
+  return Math.min(640, Math.max(4, Math.round((par * pressure + index * 1.4) * opening * surge * capped)));
 }
 
 function crateHp(index: number): number {
@@ -79,7 +80,7 @@ function bossHp(index: number): number {
   const threat = index < 20 ? par : Math.max(par, Math.round(36 + index * index * 0.85));
   const body = index < 12 ? Math.max(32, par * 0.62) : threat * (1.05 + Math.min(1.4, late * 0.03));
   const seconds = index < 12 ? 4.8 : 6.6 + Math.min(7, late * 0.09);
-  const surge = 1 + late * 0.04;
+  const surge = 1 + late * 0.04 + (par >= 1800 ? Math.max(0, index - 200) * 0.025 : 0);
   const damageScale = 1 + Math.min(6, Math.max(0, index - 3) * 0.14);
   return Math.round(body * 3.2 * seconds * surge * damageScale);
 }

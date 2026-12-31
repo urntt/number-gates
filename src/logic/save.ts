@@ -1,6 +1,6 @@
 import { localDateKey } from './daily.ts';
 import { grantMilestoneCharacters } from './shop.ts';
-import type { GameSettings, LangId, QualityId, SaveData } from './types.ts';
+import type { GameSettings, LangId, QualityId, SaveData, WeaponId } from './types.ts';
 
 export const SAVE_KEY = 'number-gates-save-v2';
 export const LEGACY_SAVE_KEY = 'number-gates-save-v1';
@@ -20,6 +20,8 @@ export function defaultSave(): SaveData {
     endlessBest: 0,
     dailyBest: 0,
     dailyDate: '',
+    peakArmy: 0,
+    bestWeapon: 'rifle',
     achievements: [],
     muted: false,
     settings: defaultSettings(),
@@ -33,6 +35,21 @@ function asQuality(value: unknown): QualityId {
 
 function asLang(value: unknown): LangId {
   return value === 'en' ? 'en' : 'zh';
+}
+
+const WEAPON_RANK: Record<string, number> = { rifle: 0, spread: 1, mg: 2, pierce: 3, blast: 4 };
+
+function asWeapon(value: unknown): WeaponId {
+  return value === 'spread' || value === 'mg' || value === 'pierce' || value === 'blast' || value === 'rifle' ? value : 'rifle';
+}
+
+export function noteRunStats(save: SaveData, peak: number, weapon: WeaponId): SaveData {
+  const bestWeapon = (WEAPON_RANK[weapon] ?? 0) >= (WEAPON_RANK[save.bestWeapon] ?? 0) ? weapon : save.bestWeapon;
+  return {
+    ...save,
+    peakArmy: Math.max(save.peakArmy, Math.max(0, Math.floor(peak))),
+    bestWeapon,
+  };
 }
 
 export function parseSave(raw: string | null): SaveData {
@@ -63,6 +80,8 @@ export function parseSave(raw: string | null): SaveData {
       endlessBest: Math.max(0, Math.floor(Number(data.endlessBest) || 0)),
       dailyBest: Math.max(0, Math.floor(Number(data.dailyBest) || 0)),
       dailyDate: typeof data.dailyDate === 'string' ? data.dailyDate : '',
+      peakArmy: Math.max(0, Math.floor(Number(data.peakArmy) || 0)),
+      bestWeapon: asWeapon(data.bestWeapon),
       achievements: Array.isArray(data.achievements) ? data.achievements.filter((id) => typeof id === 'string') : [],
       muted: !settings.sfx && !settings.music,
       settings,

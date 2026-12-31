@@ -20,11 +20,16 @@ describe('daily challenge and achievements', () => {
   });
 
   it('unlocks achievements from campaign progress and resets settings only', () => {
-    expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(15);
+    expect(ACHIEVEMENTS.length).toBeGreaterThanOrEqual(18);
+    expect(ACHIEVEMENTS.length).toBeLessThanOrEqual(24);
     const won = evaluateAchievements({ ...defaultSave(), stars: { 1: 3 }, characters: ['recruit', 'captain'] });
     expect(won.unlocked).toContain('first-win');
     expect(won.unlocked).toContain('rescue');
     expect(won.unlocked).toContain('three-star');
+    const geared = evaluateAchievements({ ...defaultSave(), peakArmy: 240, bestWeapon: 'blast' });
+    expect(geared.unlocked).toContain('army-200');
+    expect(geared.unlocked).toContain('rocket');
+    expect(geared.unlocked).toContain('twin');
     const reset = resetSettings({ ...won.save, coins: 40, settings: { ...won.save.settings, lang: 'en', reducedMotion: true, colorblind: false } });
     expect(reset.coins).toBe(40);
     expect(reset.stars['1']).toBe(3);

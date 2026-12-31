@@ -1,5 +1,5 @@
 import { getLevel, LEVELS } from '../logic/levels.ts';
-import { dailyBestFor, loadSave, recordCampaignWin, recordDailyRun, recordEndlessRun, resetSettings, withSettings, writeSave } from '../logic/save.ts';
+import { dailyBestFor, loadSave, noteRunStats, recordCampaignWin, recordDailyRun, recordEndlessRun, resetSettings, withSettings, writeSave } from '../logic/save.ts';
 import { dailySeed, localDateKey } from '../logic/daily.ts';
 import { evaluateAchievements } from '../logic/achievements.ts';
 import { achievementCopy, t, type Lang } from '../logic/i18n.ts';
@@ -38,6 +38,7 @@ export class Game {
   private previewFrame = 0;
   private pendingUnlock = 0;
   private coachHold = 0;
+  private installReady = false;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, stage: HTMLElement) {
     this.stage = stage;
@@ -66,6 +67,7 @@ export class Game {
     this.noteAchievements();
     this.loop(this.last);
     this.exposeDebug();
+    this.watchInstall();
   }
 
   private applySettings(): void {
@@ -74,6 +76,7 @@ export class Game {
     const quality = this.runtimeQuality ?? this.save.settings.quality;
     this.scene.setQuality(quality);
     this.world?.setParticleBudget(quality === 'low' ? 60 : quality === 'medium' ? 120 : 220);
+    this.world?.setReducedMotion(this.save.settings.reducedMotion);
   }
 
   private resize(): void {
@@ -101,11 +104,27 @@ export class Game {
         this.ui.levels(this.save, (id) => this.startCampaign(id), () => this.showMenu(), unlock);
       },
       endless: () => { this.audio.click(); this.startEndless(); },
-      daily: () => { this.audio.click(); this.startDaily(); },
+      daily: () => { this.audio.click(); this.showDaily(); },
       shop: () => { this.audio.click(); this.showShop(); },
       chars: () => { this.audio.click(); this.showChars(); },
       awards: () => { this.audio.click(); this.showAwards(); },
       settings: () => { this.audio.click(); this.showSettings(); },
+    }, this.installReady);
+  }
+
+  private showDaily(): void {
+    this.stopPreview();
+    const dateKey = localDateKey();
+    this.ui.daily(this.save, dateKey, dailySeed(dateKey), () => this.startDaily(), () => this.showMenu());
+  }
+
+  private watchInstall(): void {
+    if (!('serviceWorker' in navigator)) return;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+    if (standalone) return;
+    void navigator.serviceWorker.ready.then(() => {
+      this.installReady = true;
+      if (this.mode === 'menu') this.showMenu();
     });
   }
 
@@ -233,6 +252,7 @@ export class Game {
   private applyMotion(): void {
     document.body.classList.toggle('reduced-motion', this.save.settings.reducedMotion);
     this.scene.reducedMotion = this.save.settings.reducedMotion;
+    this.world?.setReducedMotion(this.save.settings.reducedMotion);
   }
 
   private noteAchievements(dailyFinished = false): void {
@@ -350,6 +370,10 @@ export class Game {
         const p = this.scene.project(floater.x, floater.y, floater.z, rect.width, rect.height);
         this.ui.floater(p.x, p.y, floater.text, floater.color);
       }
+      for (const coin of this.world.takeCoins()) {
+        const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
+        this.ui.flyCoin(p.x, p.y);
+      }
       for (const cue of this.world.takeSfx()) this.playCue(cue);
       this.audio.setMood(snap.bossHp !== null ? 'boss' : 'fight');
       this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ(), snap.bossIntro);
@@ -445,7 +469,7 @@ export class Game {
         const coinBonus = character?.coinBonus ?? 0;
         const coins = campaignCoins(snap.kills, snap.crates, stars, this.levelId, coinBonus);
         const beforeUnlock = this.save.unlockedLevel;
-        this.save = recordCampaignWin(this.save, this.levelId, stars, coins, LEVELS.length);
+        this.save = noteRunStats(recordCampaignWin(this.save, this.levelId, stars, coins, LEVELS.length), snap.peak, snap.army.weapon);
         for (const id of snap.rescued) this.save = unlockCharacter(this.save, id);
         this.save = grantMilestoneCharacters(this.save);
         if (this.save.unlockedLevel > beforeUnlock) this.pendingUnlock = this.save.unlockedLevel;
@@ -463,6 +487,8 @@ export class Game {
           onMenu: () => this.showMenu(),
         });
       } else {
+        this.save = noteRunStats(this.save, snap.peak, snap.army.weapon);
+        this.persist();
         this.audio.lose();
         const lang = this.save.settings.lang;
         this.ui.result({
@@ -481,13 +507,13 @@ export class Game {
     const coins = endlessCoins(snap.z, snap.kills, snap.miniBosses);
     const lang = this.save.settings.lang;
     if (this.dailyRun) {
-      this.save = grantMilestoneCharacters(recordDailyRun(this.save, score, coins));
+      this.save = grantMilestoneCharacters(noteRunStats(recordDailyRun(this.save, score, coins), snap.peak, snap.army.weapon));
       this.persist();
       this.noteAchievements(true);
-      this.audio.lose();
+      this.audio.win();
       this.ui.result({
-        win: false,
-        title: t(lang, 'dailyOver'),
+        win: true,
+        title: t(lang, 'dailyWin'),
         lines: [`${t(lang, 'score')} ${score}`, `${t(lang, 'dailyBestLine')} ${dailyBestFor(this.save)}`, `${t(lang, 'distance')} ${Math.floor(snap.z)} · ${t(lang, 'kills')} ${snap.kills}`, `${t(lang, 'gained')} ${coins}`],
         primary: t(lang, 'again'),
         onPrimary: () => this.startDaily(),
@@ -495,7 +521,7 @@ export class Game {
       });
       return;
     }
-    this.save = grantMilestoneCharacters(recordEndlessRun(this.save, score, coins));
+    this.save = grantMilestoneCharacters(noteRunStats(recordEndlessRun(this.save, score, coins), snap.peak, snap.army.weapon));
     this.persist();
     this.noteAchievements();
     this.audio.lose();

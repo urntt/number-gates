@@ -131,6 +131,15 @@ const ZH: Record<string, string> = {
   castleDown: '城堡击破',
   shield: '护盾',
   miniBoss: '迷你首领',
+  installHint: '可以安装到主屏幕，之后离线也能打开。',
+  dailyTitle: '每日挑战',
+  dailyStart: '开始今日挑战',
+  dailyDate: '日期',
+  dailySeed: '种子',
+  privacy: '进度只保存在这台设备的浏览器里，不会上传。',
+  privacyTitle: '隐私',
+  dailyWin: '今日挑战完成',
+  logoMark: '门',
 };
 
 const EN: Record<string, string> = {
@@ -260,6 +269,15 @@ const EN: Record<string, string> = {
   castleDown: 'Keep broken',
   shield: 'Shield',
   miniBoss: 'Mini boss',
+  installHint: 'Install to the home screen to play offline later.',
+  dailyTitle: 'Daily Challenge',
+  dailyStart: 'Start today',
+  dailyDate: 'Date',
+  dailySeed: 'Seed',
+  privacy: 'Progress stays in this browser on this device. Nothing is uploaded.',
+  privacyTitle: 'Privacy',
+  dailyWin: 'Daily Complete',
+  logoMark: 'NG',
 };
 
 const WEAPONS: Record<Lang, Record<WeaponId, string>> = {

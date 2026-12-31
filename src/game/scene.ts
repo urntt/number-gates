@@ -55,8 +55,8 @@ export class GameScene {
 
     this.camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 220);
 
-    this.hemi = new THREE.HemisphereLight('#fff7e8', '#6aa35a', 1.05);
-    this.sun = new THREE.DirectionalLight('#fff4d2', 1.35);
+    this.hemi = new THREE.HemisphereLight('#fff1d6', '#5b8a4a', 0.92);
+    this.sun = new THREE.DirectionalLight('#ffe2b0', 1.58);
     this.sun.position.set(8, 18, -6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
@@ -243,13 +243,13 @@ export class GameScene {
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0.85;
       (this.signs.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.1;
     } else {
-      this.hemi.color.set('#fff7e8');
-      this.hemi.groundColor.set(theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : '#6aa35a');
-      this.hemi.intensity = 1.05;
-      this.sun.color.set('#fff4d2');
-      this.sun.intensity = 1.35;
-      this.fill.intensity = 0.32;
-      this.renderer.toneMappingExposure = 1.12;
+      this.hemi.color.set('#fff1d6');
+      this.hemi.groundColor.set(theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : '#5b8a4a');
+      this.hemi.intensity = 0.92;
+      this.sun.color.set('#ffe2b0');
+      this.sun.intensity = 1.58;
+      this.fill.intensity = 0.26;
+      this.renderer.toneMappingExposure = 1.08;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.12;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0;
       (this.signs.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.08;

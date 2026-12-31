@@ -31,18 +31,21 @@ export class GameUI {
   menu(
     save: SaveData,
     handlers: { campaign: () => void; endless: () => void; daily: () => void; shop: () => void; chars: () => void; awards: () => void; settings: () => void },
+    installReady = false,
   ): void {
     this.clear();
     const lang = this.lang;
+    const assist = save.settings.colorblind ? ' assist' : '';
+    const mark = lang === 'en' ? 'NG' : '门';
     this.root.innerHTML = `
       <div class="screen menu interactive">
         <div class="menu-stage" aria-hidden="true">
-          <div class="menu-gate left">×3</div>
-          <div class="menu-gate right">+50</div>
-          <div class="menu-gate mid">+18</div>
+          <div class="menu-gate left${assist}"><span class="cue">▲</span>×3</div>
+          <div class="menu-gate right${assist}"><span class="cue">▲</span>+50</div>
+          <div class="menu-gate mid${assist}"><span class="cue">▲</span>+18</div>
         </div>
         <div class="menu-hero">
-          <div class="logo-mark"><span>门</span></div>
+          <div class="logo-mark"><span>${mark}</span></div>
           <h1 class="title">${t(lang, 'title')}</h1>
           <p class="subtitle">${t(lang, 'subtitle')}</p>
           <p class="menu-en">NUMBER GATES</p>
@@ -66,6 +69,7 @@ export class GameUI {
             </div>
           </div>
           <p class="hint">${t(lang, 'hint')}</p>
+          ${installReady ? `<p class="install-hint">${t(lang, 'installHint')}</p>` : ''}
         </div>
       </div>`;
     this.bind(handlers);
@@ -277,9 +281,32 @@ export class GameUI {
           <div class="card"><div class="card-copy"><b>Noto Sans SC</b><small>${t(lang, 'fontCredit')}</small></div></div>
           <div class="card"><div class="card-copy"><b>Three.js</b><small>${t(lang, 'threeCredit')}</small></div></div>
           <div class="card"><div class="card-copy"><b>Vite</b><small>${t(lang, 'viteCredit')}</small></div></div>
+          <div class="card"><div class="card-copy"><b>${t(lang, 'privacyTitle')}</b><small>${t(lang, 'privacy')}</small></div></div>
         </div>
       </div>`;
     this.bind({ back: onBack });
+  }
+
+  daily(save: SaveData, dateKey: string, seed: number, onStart: () => void, onBack: () => void): void {
+    this.clear();
+    const lang = this.lang;
+    this.root.innerHTML = `
+      <div class="screen solid interactive screen-in">
+        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>${t(lang, 'dailyTitle')}</h2><span></span></header>
+        <div class="card daily-card">
+          <div class="card-copy">
+            <b>${t(lang, 'dailyDate')} ${dateKey}</b>
+            <small>${t(lang, 'dailyLead')}</small>
+            <small>${t(lang, 'dailySeed')} ${seed}</small>
+            <small>${t(lang, 'dailyBestLine')} ${dailyBestFor(save)}</small>
+          </div>
+        </div>
+        <div class="stack" style="margin-top:16px">
+          <button data-act="start">${t(lang, 'dailyStart')}</button>
+        </div>
+        <p class="screen-foot">${t(lang, 'privacy')}</p>
+      </div>`;
+    this.bind({ back: onBack, start: onStart });
   }
 
   awards(save: SaveData, onBack: () => void): void {
@@ -299,12 +326,53 @@ export class GameUI {
     this.bind({ back: onBack });
   }
 
+  private toastQueue: string[] = [];
+  private toastBusy = false;
+
   toast(text: string): void {
+    this.toastQueue.push(text);
+    this.pumpToasts();
+  }
+
+  flyCoin(x: number, y: number): void {
+    const host = this.root.querySelector('.hud') ?? this.root;
+    const coin = document.createElement('div');
+    coin.className = 'coin-fly';
+    coin.style.left = `${x}px`;
+    coin.style.top = `${y}px`;
+    host.appendChild(coin);
+    const target = document.getElementById('hud-count');
+    const rect = target?.getBoundingClientRect();
+    const hostRect = (host as HTMLElement).getBoundingClientRect();
+    const dx = rect ? rect.left + rect.width / 2 - hostRect.left - x : 0;
+    const dy = rect ? rect.top + rect.height / 2 - hostRect.top - y : -80;
+    requestAnimationFrame(() => {
+      coin.style.transform = `translate(${dx}px, ${dy}px) scale(0.4)`;
+      coin.style.opacity = '0.15';
+    });
+    window.setTimeout(() => coin.remove(), 580);
+  }
+
+  private pumpToasts(): void {
+    if (this.toastBusy) return;
+    const text = this.toastQueue.shift();
+    if (!text) return;
+    this.toastBusy = true;
+    let layer = this.root.querySelector('.toasts');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'toasts';
+      this.root.appendChild(layer);
+    }
     const el = document.createElement('div');
     el.className = 'toast';
     el.textContent = text;
-    this.root.appendChild(el);
-    window.setTimeout(() => el.remove(), 2200);
+    layer.appendChild(el);
+    window.setTimeout(() => {
+      el.remove();
+      this.toastBusy = false;
+      this.pumpToasts();
+    }, 1800);
   }
 
   coach(step: string, onSkip: () => void): void {
@@ -335,16 +403,18 @@ export class GameUI {
     const lang = this.lang;
     this.root.innerHTML = `
       <div class="hud">
-        <div class="hud-top">
-          <div class="chip"><span>${t(lang, 'troops')}</span><b id="hud-count">1</b></div>
-          <div class="chip"><span id="hud-dmg-label">${t(lang, 'damage')} 1.0</span><b id="hud-power-label">${t(lang, 'power')} 32</b></div>
-          <div class="chip"><span>${t(lang, 'fireRate')}</span><b id="hud-rate">3.2</b></div>
-          <div class="chip"><span>${t(lang, 'weapon')}</span><b id="hud-wep">${weaponLabel('rifle', lang)}</b></div>
-          <button class="hud-btn" data-act="pause" aria-label="${t(lang, 'pause')}">II</button>
-        </div>
-        <div class="boss-wrap hidden" id="boss-wrap">
-          <div class="boss-name" id="boss-name">${t(lang, 'castle')}</div>
-          <div class="progress boss"><span id="boss-bar"></span></div>
+        <div class="hud-stack">
+          <div class="hud-top">
+            <div class="chip"><span>${t(lang, 'troops')}</span><b id="hud-count">1</b></div>
+            <div class="chip"><span id="hud-dmg-label">${t(lang, 'damage')} 1.0</span><b id="hud-power-label">${t(lang, 'power')} 32</b></div>
+            <div class="chip"><span>${t(lang, 'fireRate')}</span><b id="hud-rate">3.2</b></div>
+            <div class="chip"><span>${t(lang, 'weapon')}</span><b id="hud-wep">${weaponLabel('rifle', lang)}</b></div>
+            <button class="hud-btn" data-act="pause" aria-label="${t(lang, 'pause')}">II</button>
+          </div>
+          <div class="boss-wrap hidden" id="boss-wrap">
+            <div class="boss-name" id="boss-name">${t(lang, 'castle')}</div>
+            <div class="progress boss"><span id="boss-bar"></span></div>
+          </div>
         </div>
         <div class="hud-bottom">
           <div class="progress"><span id="hud-bar"></span></div>
@@ -363,7 +433,7 @@ export class GameUI {
     sheet.id = 'pause-sheet';
     sheet.innerHTML = `
       <div class="sheet meta-sheet">
-        <div class="logo-mark small"><span>门</span></div>
+        <div class="logo-mark small"><span>${this.lang === 'en' ? 'NG' : '门'}</span></div>
         <h2>${t(lang, 'pause')}</h2>
         <p class="subtitle">${t(lang, 'paused')}</p>
         <div class="stack">

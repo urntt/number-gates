@@ -50,6 +50,23 @@ describe('endless generator', () => {
     expect(expectedArmy(400)).toBeLessThanOrEqual(1800);
   });
 
+  it('keeps late endless tense after the army cap', () => {
+    const capped = generateEndlessSegment(3, 201);
+    const later = generateEndlessSegment(3, 225);
+    const crowd = (segment: typeof capped) =>
+      segment.events.filter((event) => event.kind === 'crowd').reduce((sum, event) => sum + (event.kind === 'crowd' ? event.count : 0), 0);
+    const boss = (segment: typeof capped) => segment.events.find((event) => event.kind === 'boss');
+    expect(expectedArmy(200)).toBe(1800);
+    if (crowd(capped) > 0 && crowd(later) > 0) expect(crowd(later)).toBeGreaterThanOrEqual(crowd(capped));
+    const earlyBoss = generateEndlessSegment(3, 207);
+    const lateBoss = generateEndlessSegment(3, 231);
+    const earlyHp = boss(earlyBoss);
+    const lateHp = boss(lateBoss);
+    if (earlyHp && earlyHp.kind === 'boss' && lateHp && lateHp.kind === 'boss') {
+      expect(lateHp.hp).toBeGreaterThan(earlyHp.hp);
+    }
+  });
+
   it('offers multiply gates sparingly after the opening', () => {
     expect(offersEndlessMultiply(0)).toBe(true);
     expect(offersEndlessMultiply(4)).toBe(false);
