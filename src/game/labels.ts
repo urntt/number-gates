@@ -49,7 +49,12 @@ export function paintBadge(
   roundRect(ctx, 28, 64, w - 56, h - 128, 56);
   ctx.stroke();
   ctx.fillStyle = opts.fg;
-  ctx.font = `bold ${text.length > 3 ? 92 : 120}px "Noto Sans SC", sans-serif`;
+  let size = text.length > 3 ? 92 : 120;
+  ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
+  while (size > 42 && ctx.measureText(text).width > w - 96) {
+    size -= 4;
+    ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
+  }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 8;

@@ -42,7 +42,6 @@ export class GameUI {
         <div class="menu-stage" aria-hidden="true">
           <div class="menu-gate left${assist}"><span class="cue">▲</span>×3</div>
           <div class="menu-gate right${assist}"><span class="cue">▲</span>+50</div>
-          <div class="menu-gate mid${assist}"><span class="cue">▲</span>+18</div>
         </div>
         <div class="menu-hero">
           <div class="logo-mark"><span>${mark}</span></div>
