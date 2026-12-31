@@ -101,19 +101,24 @@ export function paintLabel(
   if (opts.progress !== undefined) {
     const barY = h * 0.50;
     const barH = 46;
-    ctx.fillStyle = 'rgba(0,0,0,0.42)';
-    roundRect(ctx, 64, barY, w - 128, barH, 22);
+    const barX = 64;
+    const barW = w - 128;
+    ctx.fillStyle = 'rgba(12, 16, 24, 0.92)';
+    roundRect(ctx, barX - 5, barY - 5, barW + 10, barH + 10, 26);
     ctx.fill();
-    ctx.lineWidth = 4;
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    roundRect(ctx, 64, barY, w - 128, barH, 22);
-    ctx.stroke();
+    ctx.fillStyle = '#fff7d6';
+    roundRect(ctx, barX, barY, barW, barH, 22);
+    ctx.fill();
     const fill = Math.max(0, Math.min(1, opts.progress));
     if (fill > 0.02) {
-      ctx.fillStyle = '#fff4c2';
-      roundRect(ctx, 64, barY, Math.max(barH, (w - 128) * fill), barH, 22);
+      ctx.fillStyle = '#f5c542';
+      roundRect(ctx, barX, barY, Math.max(barH, barW * fill), barH, 22);
       ctx.fill();
     }
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    roundRect(ctx, barX, barY, barW, barH, 22);
+    ctx.stroke();
   }
   if (opts.sub) {
     let subSize = opts.sub.length > 8 ? 62 : 74;
