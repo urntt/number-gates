@@ -82,20 +82,20 @@ export class ParticleSystem {
     }
   }
 
-  puff(x: number, y: number, z: number, color: string, count: number, speed = 0.8): void {
+  puff(x: number, y: number, z: number, color: string, count: number, speed = 0.8, scale = 1, lifeMul = 1): void {
     let spawned = 0;
     for (const p of this.pool) {
       if (p.alive) continue;
       p.alive = true;
-      p.x = x + (Math.random() - 0.5) * 0.22;
-      p.y = y + Math.random() * 0.12;
-      p.z = z + (Math.random() - 0.5) * 0.18;
+      p.x = x + (Math.random() - 0.5) * 0.22 * scale;
+      p.y = y + Math.random() * 0.12 * scale;
+      p.z = z + (Math.random() - 0.5) * 0.18 * scale;
       p.vx = (Math.random() - 0.5) * speed * 0.45;
       p.vy = 0.35 + Math.random() * speed * 0.4;
       p.vz = -0.4 - Math.random() * speed * 0.35;
-      p.life = 0.55 + Math.random() * 0.45;
+      p.life = (0.55 + Math.random() * 0.45) * lifeMul;
       p.maxLife = p.life;
-      p.scale = 0.42 + Math.random() * 0.28;
+      p.scale = (0.42 + Math.random() * 0.28) * scale;
       p.color.set(color);
       spawned += 1;
       if (spawned >= count) break;
