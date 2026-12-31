@@ -121,7 +121,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
   } else if (cycle === 1) {
     kind = 'crowd';
     events.push(singleGate(zStart + 8, { op: 'add', value: Math.max(4, Math.round(expectedArmy(i) * 0.12)) }));
-    events.push({ kind: 'crowd', z: zStart + 20, x: pick(rng, [-1.6, 0, 1.6]), count: crowdCount(i) + 2 });
+    events.push({ kind: 'crowd', z: zStart + 20, x: pick(rng, [-1.6, 0, 1.6]), count: Math.min(640, crowdCount(i) + 2) });
   } else if (cycle === 2) {
     kind = 'shootable';
     events.push(pairRow(
@@ -167,7 +167,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
           x: 0,
           width: 2.3,
           events: [
-            { kind: 'crowd', z: zStart + 14, x: 0, count: crowdCount(i) + 8 },
+            { kind: 'crowd', z: zStart + 14, x: 0, count: Math.min(640, crowdCount(i) + 8) },
             i === 4
               ? singleGate(zStart + 24, { op: 'mul', value: 2, golden: true }, 0, 2.34)
               : singleGate(zStart + 24, { op: 'add', value: Math.max(12, Math.round(expectedArmy(i) * 0.32)) }, 0, 2.34),

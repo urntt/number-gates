@@ -62,4 +62,4 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 
 ## Debug
 
-The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `startDaily`, `getState`, `setArmyX`, `setAutoplay`, `setStrategy`, `runToEnd`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing. `setStrategy` accepts `optimal`, `add`, `mul`, or `random`. Do not add a deploy workflow unless the owner asks.
+The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `startDaily`, `getState`, `setArmyX`, `setAutoplay`, `setStrategy`, `runToEnd`, `step`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing. `setStrategy` accepts `optimal`, `add`, `mul`, or `random`. `step` advances a fixed number of frames for capture. Do not add a deploy workflow unless the owner asks.

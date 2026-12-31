@@ -114,6 +114,28 @@ describe('endless generator', () => {
     }
   });
 
+  it('stays tense past the army cap without runaway crowds', () => {
+    let peakCrowd = 0;
+    let peakBoss = 0;
+    for (let index = 200; index <= 280; index += 1) {
+      const segment = generateEndlessSegment(11, index);
+      expect(expectedArmy(index)).toBe(1800);
+      for (const event of segment.events) {
+        if (event.kind === 'crowd') peakCrowd = Math.max(peakCrowd, event.count);
+        if (event.kind === 'boss') peakBoss = Math.max(peakBoss, event.hp);
+        if (event.kind === 'gateRow') {
+          for (const gate of event.gates) {
+            if (gate.gate.op === 'mul') expect(index).toBeLessThan(1);
+            if (gate.gate.op === 'add') expect(gate.gate.value).toBeLessThan(900);
+          }
+        }
+      }
+    }
+    expect(peakCrowd).toBeGreaterThan(80);
+    expect(peakCrowd).toBeLessThanOrEqual(640);
+    expect(peakBoss).toBeGreaterThan(1000);
+  });
+
   it('is stable per index regardless of generation order', () => {
     const direct = generateEndlessSegment(55, 11);
     const fromRun = generateEndlessRun(55, 12)[11];
