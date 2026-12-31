@@ -87,11 +87,15 @@ export interface EndlessSegment {
 
 export type QualityId = 'low' | 'medium' | 'high';
 
+export type LangId = 'zh' | 'en';
+
 export interface GameSettings {
   sfx: boolean;
   music: boolean;
   vibration: boolean;
   quality: QualityId;
+  lang: LangId;
+  reducedMotion: boolean;
 }
 
 export interface SaveData {
@@ -106,6 +110,9 @@ export interface SaveData {
   characters: string[];
   selectedCharacter: string;
   endlessBest: number;
+  dailyBest: number;
+  dailyDate: string;
+  achievements: string[];
   muted: boolean;
   settings: GameSettings;
   tutorialDone: boolean;

@@ -91,7 +91,7 @@ export function applyGate(stats: ArmyStats, gate: GateDef, hits = 0): ArmyStats 
   return next;
 }
 
-export function formatGateLabel(gate: GateDef, hits = 0): string {
+export function formatGateLabel(gate: GateDef, hits = 0, lang: 'zh' | 'en' = 'zh'): string {
   const live = resolvedGate(gate, hits);
   switch (live.op) {
     case 'add':
@@ -103,11 +103,11 @@ export function formatGateLabel(gate: GateDef, hits = 0): string {
     case 'div':
       return `÷${live.value}`;
     case 'atk':
-      return `攻+${formatStat(live.value)}`;
+      return `${lang === 'en' ? 'ATK' : '攻'}+${formatStat(live.value)}`;
     case 'rate':
-      return `速+${formatStat(live.value)}`;
+      return `${lang === 'en' ? 'SPD' : '速'}+${formatStat(live.value)}`;
     case 'weapon':
-      return weaponLabel(live.weapon ?? 'spread');
+      return weaponLabel(live.weapon ?? 'spread', lang);
     default:
       return '?';
   }
@@ -118,7 +118,21 @@ function formatStat(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-export function weaponLabel(weapon: WeaponId): string {
+export function weaponLabel(weapon: WeaponId, lang: 'zh' | 'en' = 'zh'): string {
+  if (lang === 'en') {
+    switch (weapon) {
+      case 'spread':
+        return 'Twin';
+      case 'mg':
+        return 'MG';
+      case 'pierce':
+        return 'Laser';
+      case 'blast':
+        return 'Rocket';
+      default:
+        return 'Rifle';
+    }
+  }
   switch (weapon) {
     case 'spread':
       return '双持';

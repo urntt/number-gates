@@ -1,11 +1,12 @@
+import { localDateKey } from './daily.ts';
 import { grantMilestoneCharacters } from './shop.ts';
-import type { GameSettings, QualityId, SaveData } from './types.ts';
+import type { GameSettings, LangId, QualityId, SaveData } from './types.ts';
 
 export const SAVE_KEY = 'number-gates-save-v2';
 export const LEGACY_SAVE_KEY = 'number-gates-save-v1';
 
 export function defaultSettings(): GameSettings {
-  return { sfx: true, music: true, vibration: true, quality: 'high' };
+  return { sfx: true, music: true, vibration: true, quality: 'high', lang: 'zh', reducedMotion: false };
 }
 
 export function defaultSave(): SaveData {
@@ -17,6 +18,9 @@ export function defaultSave(): SaveData {
     characters: ['recruit'],
     selectedCharacter: 'recruit',
     endlessBest: 0,
+    dailyBest: 0,
+    dailyDate: '',
+    achievements: [],
     muted: false,
     settings: defaultSettings(),
     tutorialDone: false,
@@ -25,6 +29,10 @@ export function defaultSave(): SaveData {
 
 function asQuality(value: unknown): QualityId {
   return value === 'low' || value === 'medium' || value === 'high' ? value : 'high';
+}
+
+function asLang(value: unknown): LangId {
+  return value === 'en' ? 'en' : 'zh';
 }
 
 export function parseSave(raw: string | null): SaveData {
@@ -37,6 +45,8 @@ export function parseSave(raw: string | null): SaveData {
       music: data.settings?.music ?? (data.muted ? false : true),
       vibration: data.settings?.vibration ?? true,
       quality: asQuality(data.settings?.quality),
+      lang: asLang(data.settings?.lang),
+      reducedMotion: Boolean(data.settings?.reducedMotion),
     };
     return {
       coins: Math.max(0, Math.floor(Number(data.coins) || 0)),
@@ -50,6 +60,9 @@ export function parseSave(raw: string | null): SaveData {
       characters: Array.isArray(data.characters) && data.characters.length > 0 ? data.characters : ['recruit'],
       selectedCharacter: typeof data.selectedCharacter === 'string' ? data.selectedCharacter : 'recruit',
       endlessBest: Math.max(0, Math.floor(Number(data.endlessBest) || 0)),
+      dailyBest: Math.max(0, Math.floor(Number(data.dailyBest) || 0)),
+      dailyDate: typeof data.dailyDate === 'string' ? data.dailyDate : '',
+      achievements: Array.isArray(data.achievements) ? data.achievements.filter((id) => typeof id === 'string') : [],
       muted: !settings.sfx && !settings.music,
       settings,
       tutorialDone: Boolean(data.tutorialDone),
@@ -96,6 +109,26 @@ export function recordEndlessRun(save: SaveData, score: number, coins: number): 
     coins: save.coins + Math.max(0, coins),
     endlessBest: Math.max(save.endlessBest, Math.max(0, Math.floor(score))),
   };
+}
+
+export function recordDailyRun(save: SaveData, score: number, coins: number, dateKey = localDateKey()): SaveData {
+  const sameDay = save.dailyDate === dateKey;
+  const best = Math.max(0, Math.floor(score));
+  return {
+    ...save,
+    coins: save.coins + Math.max(0, coins),
+    dailyDate: dateKey,
+    dailyBest: sameDay ? Math.max(save.dailyBest, best) : best,
+  };
+}
+
+export function dailyBestFor(save: SaveData, dateKey = localDateKey()): number {
+  return save.dailyDate === dateKey ? save.dailyBest : 0;
+}
+
+export function resetProgress(save: SaveData): SaveData {
+  const fresh = defaultSave();
+  return { ...fresh, settings: { ...save.settings }, muted: save.muted };
 }
 
 export function withSettings(save: SaveData, patch: Partial<GameSettings>): SaveData {
