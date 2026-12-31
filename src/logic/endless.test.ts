@@ -42,7 +42,9 @@ describe('endless generator', () => {
     const late = scaledMathPair(30, rng);
     expect(early.add.op).toBe('add');
     expect(early.mul.op).toBe('mul');
-    expect(late.add.value).toBeGreaterThan(early.add.value);
+    expect(early.add.value).toBeGreaterThanOrEqual(6);
+    expect(late.add.value).toBeGreaterThanOrEqual(6);
+    expect(late.add.value).toBeLessThan(40);
     expect(late.mul.value).toBe(2);
     expect(scaledMathPair(20, rng).mul.value).toBe(2);
     expect(expectedArmy(24)).toBeGreaterThan(expectedArmy(8));
@@ -126,7 +128,7 @@ describe('endless generator', () => {
         if (event.kind === 'gateRow') {
           for (const gate of event.gates) {
             if (gate.gate.op === 'mul') expect(index).toBeLessThan(1);
-            if (gate.gate.op === 'add') expect(gate.gate.value).toBeLessThan(900);
+            if (gate.gate.op === 'add') expect(gate.gate.value).toBeLessThan(40);
           }
         }
       }
@@ -134,6 +136,50 @@ describe('endless generator', () => {
     expect(peakCrowd).toBeGreaterThan(80);
     expect(peakCrowd).toBeLessThanOrEqual(640);
     expect(peakBoss).toBeGreaterThan(1000);
+    let greedy = 1800;
+    for (let index = 200; index <= 260; index += 1) {
+      const segment = generateEndlessSegment(11, index);
+      for (const event of segment.events) {
+        const rows = event.kind === 'gateRow' ? [event] : event.kind === 'fork' ? event.lanes.flatMap((lane) => lane.events.filter((item) => item.kind === 'gateRow')) : [];
+        for (const row of rows) {
+          if (row.kind !== 'gateRow') continue;
+          const add = Math.max(0, ...row.gates.map((gate) => (gate.gate.op === 'add' ? gate.gate.value : 0)));
+          greedy += add;
+        }
+      }
+    }
+    expect(greedy).toBeLessThan(1800 + 900);
+    let soaked = 8;
+    let peakBossHp = 0;
+    for (let index = 0; index <= 280; index += 1) {
+      const segment = generateEndlessSegment(11, index);
+      for (const event of segment.events) {
+        if (event.kind === 'gateRow') {
+          const mul = event.gates.find((gate) => gate.gate.op === 'mul');
+          const add = Math.max(0, ...event.gates.map((gate) => (gate.gate.op === 'add' ? gate.gate.value : 0)));
+          soaked = mul && soaked * mul.gate.value > soaked + add ? Math.floor(soaked * mul.gate.value) : soaked + add;
+        }
+        if (event.kind === 'fork') {
+          let best = 0;
+          for (const lane of event.lanes) {
+            let gain = 0;
+            for (const item of lane.events) {
+              if (item.kind !== 'gateRow') continue;
+              const mul = item.gates.find((gate) => gate.gate.op === 'mul');
+              const add = Math.max(0, ...item.gates.map((gate) => (gate.gate.op === 'add' ? gate.gate.value : 0)));
+              gain += mul ? soaked : add;
+            }
+            best = Math.max(best, gain);
+          }
+          soaked += best;
+        }
+        if (event.kind === 'crate' && event.reward.type === 'soldiers') soaked += event.reward.value;
+        if (event.kind === 'boss') peakBossHp = Math.max(peakBossHp, event.hp);
+      }
+    }
+    expect(soaked).toBeLessThan(3200);
+    expect(peakBossHp).toBeGreaterThan(1000);
+    expect(peakBossHp).toBeLessThan(500000);
   });
 
   it('is stable per index regardless of generation order', () => {

@@ -22,11 +22,19 @@ export function expectedArmy(index: number): number {
   return Math.min(ENDLESS_ARMY_CAP, raw);
 }
 
+/** Troop gain offered by one endless segment, sized to the expected-army step. */
+export function segmentTroopGain(index: number): number {
+  const i = Math.max(0, Math.floor(index));
+  if (expectedArmy(i) >= ENDLESS_ARMY_CAP) return 6;
+  const prev = expectedArmy(Math.max(0, i - 1));
+  const step = Math.max(6, expectedArmy(i) - prev);
+  const cushion = i < 8 ? 6 : i < 28 ? 4 : 2;
+  return step + cushion;
+}
+
 export function scaledMathPair(index: number, rng: () => number): { add: GateDef; mul: GateDef } {
-  const army = expectedArmy(index);
   const mulValue = 2;
-  const lateScale = index < 16 ? 1 : Math.max(0.42, 1 - (index - 16) * 0.01);
-  const addValue = Math.max(6, Math.round(army * 0.2 * (0.88 + rng() * 0.24) * lateScale));
+  const addValue = Math.max(6, Math.round(segmentTroopGain(index) * (0.92 + rng() * 0.16)));
   return {
     add: { op: 'add', value: addValue },
     mul: { op: 'mul', value: mulValue, golden: mulValue >= 3 },
@@ -54,9 +62,8 @@ function singleGate(z: number, gate: GateDef, x = 0, width = 8.6): WorldEvent {
 }
 
 function shootableStages(index: number): number[] {
-  const army = expectedArmy(index);
-  const step = Math.max(4, Math.round(army * 0.1));
-  return [-step, 0, step, Math.round(step * 2.1), Math.round(step * 3.2)];
+  const step = Math.max(4, Math.round(segmentTroopGain(index) * 0.72));
+  return [-step, 0, step, Math.round(step * 1.55), Math.round(step * 2.15)];
 }
 
 function crowdCount(index: number): number {
@@ -77,12 +84,11 @@ function bossHp(index: number): number {
   const par = expectedArmy(index);
   // Opening miniboss must be killable by a modest army; later castles track the par curve.
   const late = Math.max(0, index - 18);
-  const threat = index < 20 ? par : Math.max(par, Math.round(36 + index * index * 0.85));
-  const body = index < 12 ? Math.max(32, par * 0.62) : threat * (1.05 + Math.min(1.4, late * 0.03));
-  const seconds = index < 12 ? 4.8 : 6.6 + Math.min(7, late * 0.09);
-  const surge = 1 + late * 0.04 + (par >= 1800 ? Math.max(0, index - 200) * 0.025 : 0);
   const damageScale = 1 + Math.min(6, Math.max(0, index - 3) * 0.14);
-  return Math.round(body * 3.2 * seconds * surge * damageScale);
+  const seconds = index < 12 ? 4.6 : 6.2 + Math.min(4.2, late * 0.045);
+  const body = index < 12 ? Math.max(28, par * 0.7) : par * (1.12 + Math.min(0.48, late * 0.007));
+  const surge = 1 + Math.min(0.7, late * 0.01) + (par >= ENDLESS_ARMY_CAP ? Math.min(0.4, Math.max(0, index - 200) * 0.005) : 0);
+  return Math.round(body * damageScale * seconds * surge);
 }
 
 function rangedDamage(index: number): number {
@@ -120,7 +126,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
     }
   } else if (cycle === 1) {
     kind = 'crowd';
-    events.push(singleGate(zStart + 8, { op: 'add', value: Math.max(4, Math.round(expectedArmy(i) * 0.12)) }));
+    events.push(singleGate(zStart + 8, { op: 'add', value: Math.max(4, Math.round(segmentTroopGain(i) * 0.86)) }));
     events.push({ kind: 'crowd', z: zStart + 20, x: pick(rng, [-1.6, 0, 1.6]), count: Math.min(640, crowdCount(i) + 2) });
   } else if (cycle === 2) {
     kind = 'shootable';
@@ -131,7 +137,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
         value: shootableStages(i)[0] ?? 0,
         shootable: { stages: shootableStages(i), hitsPerStage: 6 },
       },
-      { op: 'add', value: Math.max(6, Math.round(expectedArmy(i) * 0.14)) },
+      { op: 'add', value: Math.max(6, Math.round(segmentTroopGain(i) * 0.9)) },
     ));
     events.push({ kind: 'crowd', z: zStart + 26, x: 0, count: Math.max(3, crowdCount(i) - 2) });
   } else if (cycle === 3) {
@@ -139,7 +145,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
     const rewardRoll = rng();
     const reward =
       rewardRoll < 0.34
-        ? ({ type: 'soldiers', value: Math.max(6, Math.round(expectedArmy(i) * 0.16)) } as const)
+        ? ({ type: 'soldiers', value: Math.max(6, Math.round(segmentTroopGain(i) * 0.82)) } as const)
         : rewardRoll < 0.67
           ? ({ type: 'weapon', weapon: pick(rng, WEAPONS) } as const)
           : ({ type: 'atk', value: 0.9 + difficulty * 0.12 } as const);
@@ -150,7 +156,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
       hp: crateHp(i),
       reward,
     });
-    events.push(pairRow(zStart + 26, { op: 'add', value: Math.max(5, Math.round(expectedArmy(i) * 0.1)) }, { op: 'rate', value: 0.25 }));
+    events.push(pairRow(zStart + 26, { op: 'add', value: Math.max(5, Math.round(segmentTroopGain(i) * 0.72)) }, { op: 'rate', value: 0.25 }));
   } else if (cycle === 4) {
     kind = 'fork';
     events.push({
@@ -161,7 +167,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
         {
           x: -2.7,
           width: 2.3,
-          events: [singleGate(zStart + 16, { op: 'add', value: Math.max(8, Math.round(expectedArmy(i) * 0.28)) }, -2.7, 2.34)],
+          events: [singleGate(zStart + 16, { op: 'add', value: Math.max(8, Math.round(segmentTroopGain(i) * 1.05)) }, -2.7, 2.34)],
         },
         {
           x: 0,
@@ -170,7 +176,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
             { kind: 'crowd', z: zStart + 14, x: 0, count: Math.min(640, crowdCount(i) + 8) },
             i === 4
               ? singleGate(zStart + 24, { op: 'mul', value: 2, golden: true }, 0, 2.34)
-              : singleGate(zStart + 24, { op: 'add', value: Math.max(12, Math.round(expectedArmy(i) * 0.32)) }, 0, 2.34),
+              : singleGate(zStart + 24, { op: 'add', value: Math.max(10, Math.round(segmentTroopGain(i) * 1.12)) }, 0, 2.34),
           ],
         },
         {
@@ -197,7 +203,7 @@ export function generateEndlessSegment(seed: number, index: number): EndlessSegm
       count: Math.max(2, Math.round(2 + difficulty)),
       damage: rangedDamage(i),
     });
-    events.push(pairRow(zStart + 22, { op: 'add', value: Math.max(6, Math.round(expectedArmy(i) * 0.12)) }, { op: 'rate', value: 0.2 }));
+    events.push(pairRow(zStart + 22, { op: 'add', value: Math.max(6, Math.round(segmentTroopGain(i) * 0.8)) }, { op: 'rate', value: 0.2 }));
   }
 
   if (i > 2 && chance(rng, 0.22) && kind !== 'fork' && kind !== 'miniboss') {
