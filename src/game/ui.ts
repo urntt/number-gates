@@ -1,17 +1,26 @@
+import { ACHIEVEMENTS } from '../logic/achievements.ts';
+import { dailyBestFor } from '../logic/save.ts';
 import { CHARACTERS, UPGRADES, starTotal, upgradeCost } from '../logic/shop.ts';
 import { portraitUrl } from './portraits.ts';
 import { LEVELS } from '../logic/levels.ts';
 import { armyDps } from '../logic/combat.ts';
 import { weaponLabel } from '../logic/gates.ts';
+import { achievementCopy, effectParts, heroCopy, t, upgradeCopy, type Lang } from '../logic/i18n.ts';
 import type { QualityId, SaveData } from '../logic/types.ts';
 import type { WorldSnapshot } from './world.ts';
 
 export class GameUI {
   readonly root: HTMLElement;
   private floatLayer: HTMLElement | null = null;
+  private lang: Lang = 'zh';
 
   constructor(root: HTMLElement) {
     this.root = root;
+  }
+
+  setLang(lang: Lang): void {
+    this.lang = lang;
+    document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
   }
 
   clear(): void {
@@ -21,38 +30,42 @@ export class GameUI {
 
   menu(
     save: SaveData,
-    handlers: { campaign: () => void; endless: () => void; shop: () => void; chars: () => void; settings: () => void },
+    handlers: { campaign: () => void; endless: () => void; daily: () => void; shop: () => void; chars: () => void; awards: () => void; settings: () => void },
   ): void {
     this.clear();
+    const lang = this.lang;
     this.root.innerHTML = `
       <div class="screen menu interactive">
         <div class="menu-stage" aria-hidden="true">
           <div class="menu-gate left">×3</div>
           <div class="menu-gate right">+50</div>
           <div class="menu-gate mid">+18</div>
-          <div class="menu-army">${[0, 1, 2, 3, 4, 5, 6].map(() => `<img alt="" src="${portraitUrl('recruit')}">`).join('')}</div>
         </div>
         <div class="menu-hero">
           <div class="logo-mark"><span>门</span></div>
-          <h1 class="title">数字之门</h1>
-          <p class="subtitle">滑动集结 · 火力成长 · 割草闯关</p>
+          <h1 class="title">${t(lang, 'title')}</h1>
+          <p class="subtitle">${t(lang, 'subtitle')}</p>
           <p class="menu-en">NUMBER GATES</p>
           <div class="stat-row">
-            <div class="pill">金币 <b>${save.coins}</b></div>
-            <div class="pill">无尽最高 <b>${save.endlessBest}</b></div>
+            <div class="pill">${t(lang, 'coins')} <b>${save.coins}</b></div>
+            <div class="pill">${t(lang, 'endlessBest')} <b>${save.endlessBest}</b></div>
+            <div class="pill">${t(lang, 'dailyBest')} <b>${dailyBestFor(save)}</b></div>
           </div>
         </div>
+        <div class="menu-army">${[0, 1, 2, 3, 4, 5, 6].map(() => `<img alt="" src="${portraitUrl('recruit')}">`).join('')}</div>
         <div class="menu-card">
           <div class="stack">
-            <button data-act="campaign">关卡模式</button>
-            <button data-act="endless">无尽模式</button>
+            <button data-act="campaign">${t(lang, 'campaign')}</button>
+            <button data-act="endless">${t(lang, 'endless')}</button>
+            <button class="secondary" data-act="daily">${t(lang, 'daily')}</button>
             <div class="row">
-              <button class="secondary" data-act="shop">商店</button>
-              <button class="secondary" data-act="chars">角色</button>
-              <button class="secondary" data-act="settings">设置</button>
+              <button class="secondary" data-act="shop">${t(lang, 'shop')}</button>
+              <button class="secondary" data-act="chars">${t(lang, 'chars')}</button>
+              <button class="secondary" data-act="awards">${t(lang, 'awards')}</button>
+              <button class="secondary" data-act="settings">${t(lang, 'settings')}</button>
             </div>
           </div>
-          <p class="hint">左右滑动移动，部队自动前进并射击</p>
+          <p class="hint">${t(lang, 'hint')}</p>
         </div>
       </div>`;
     this.bind(handlers);
@@ -60,11 +73,12 @@ export class GameUI {
 
   levels(save: SaveData, onPick: (id: number) => void, onBack: () => void, unlockLevel = 0): void {
     this.clear();
+    const lang = this.lang;
     const biomes = [
-      { title: '草地', ids: [1, 2, 3], tone: 'grass' },
-      { title: '沙漠', ids: [4, 5, 6], tone: 'desert' },
-      { title: '雪地', ids: [7, 8, 9], tone: 'snow' },
-      { title: '夜战', ids: [10, 11, 12], tone: 'night' },
+      { title: t(lang, 'grass'), ids: [1, 2, 3], tone: 'grass' },
+      { title: t(lang, 'desert'), ids: [4, 5, 6], tone: 'desert' },
+      { title: t(lang, 'snow'), ids: [7, 8, 9], tone: 'snow' },
+      { title: t(lang, 'night'), ids: [10, 11, 12], tone: 'night' },
     ];
     const sections = biomes.map((biome) => {
       const cards = biome.ids.map((id, index) => {
@@ -73,18 +87,20 @@ export class GameUI {
         const current = level.id === save.unlockedLevel;
         const stars = save.stars[String(level.id)] ?? 0;
         const side = index % 2 === 0 ? 'left' : 'right';
-        const top = 16 + index * 34;
-        return `<button class="map-stop side-${side} ${locked ? 'locked' : ''} ${current ? 'current' : ''} ${unlockLevel === level.id ? 'unlocking' : ''}" style="top:${top}%;left:${side === 'left' ? 22 : 78}%" data-level="${level.id}" ${locked ? 'disabled' : ''}>
-          <span class="node-id">${locked ? '锁' : level.id}</span>
-          <span class="node-caption"><b>${level.name}</b><small>${locked ? '通关上一关后解锁' : current ? '当前关卡' : level.nameEn}</small><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span></span>
+        const top = 18 + index * 32;
+        const title = lang === 'en' ? level.nameEn : level.name;
+        const sub = locked ? t(lang, 'lockHint') : current ? t(lang, 'current') : lang === 'en' ? level.name : level.nameEn;
+        return `<button class="map-stop side-${side} ${locked ? 'locked' : ''} ${current ? 'current' : ''} ${unlockLevel === level.id ? 'unlocking' : ''}" style="top:${top}%;left:${side === 'left' ? 18 : 82}%" data-level="${level.id}" ${locked ? 'disabled' : ''}>
+          <span class="node-id">${locked ? t(lang, 'locked') : level.id}</span>
+          <span class="node-caption"><b>${title}</b><small>${sub}</small><span class="stars">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span></span>
         </button>`;
       }).join('');
-      const path = 'M 22 16 C 78 28, 78 40, 78 50 C 78 62, 22 72, 22 84';
+      const path = 'M 18 18 C 82 28, 82 40, 82 50 C 82 60, 18 70, 18 82';
       return `<section class="biome-card ${biome.tone}">${biomeArt(biome.tone)}<h3>${biome.title}</h3><div class="path-lane"><svg class="path-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" /></svg>${cards}</div></section>`;
     }).join('');
     this.root.innerHTML = `
       <div class="screen solid interactive screen-in">
-        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>关卡地图</h2><span class="pill">金币 ${save.coins}</span></header>
+        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>${t(lang, 'map')}</h2><span class="pill">${t(lang, 'coins')} ${save.coins}</span></header>
         <div class="map-list path-map">${sections}</div>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((btn) => {
@@ -95,30 +111,32 @@ export class GameUI {
 
   shop(save: SaveData, onBuy: (id: 'startCount' | 'damage' | 'fireRate') => void, onBack: () => void): void {
     this.clear();
-    const icons: Record<string, string> = { startCount: '兵', damage: '攻', fireRate: '速' };
+    const lang = this.lang;
+    const icons: Record<string, string> = { startCount: t(lang, 'armyShort'), damage: t(lang, 'powerShort'), fireRate: t(lang, 'rateShort') };
     const rows = UPGRADES.map((up) => {
       const level = save.upgrades[up.id];
       const maxed = level >= up.maxLevel;
       const cost = upgradeCost(up, level);
       const poor = !maxed && save.coins < cost;
       const pct = Math.round((level / up.maxLevel) * 100);
+      const copy = upgradeCopy(lang, up.id, level);
       return `<div class="card shop-card ${poor ? 'poor' : ''} ${maxed ? 'maxed' : ''}" data-shop="${up.id}">
         <div class="avatar">${icons[up.id]}</div>
-        <div class="card-copy"><b>${up.name}</b><small>等级 ${level} / ${up.maxLevel} · ${up.describe(level)}</small><div class="meter"><span style="width:${pct}%"></span></div></div>
-        <button data-up="${up.id}" ${maxed || poor ? 'disabled' : ''}>${maxed ? '满级' : poor ? `${cost} 金币 · 不足` : `${cost} 金币`}</button>
+        <div class="card-copy"><b>${copy.name}</b><small>${t(lang, 'level')} ${level} / ${up.maxLevel} · ${copy.describe}</small><div class="meter"><span style="width:${pct}%"></span></div></div>
+        <button data-up="${up.id}" ${maxed || poor ? 'disabled' : ''}>${maxed ? t(lang, 'maxed') : poor ? `${cost} ${t(lang, 'shortCoins')}` : `${cost} ${t(lang, 'coins')}`}</button>
       </div>`;
     }).join('');
     this.root.innerHTML = `
       <div class="screen solid interactive screen-in">
-        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>升级商店</h2><span class="pill">金币 ${save.coins}</span></header>
-        <p class="lead">金币来自关卡与无尽模式，升级会立刻作用于下一局。</p>
+        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>${t(lang, 'shopTitle')}</h2><span class="pill">${t(lang, 'coins')} ${save.coins}</span></header>
+        <p class="lead">${t(lang, 'shopLead')}</p>
         <div class="bonus-strip">
-          <div><small>开局兵力</small><b>+${save.upgrades.startCount}</b></div>
-          <div><small>伤害</small><b>+${save.upgrades.damage * 10}%</b></div>
-          <div><small>射速</small><b>+${save.upgrades.fireRate * 8}%</b></div>
+          <div><small>${t(lang, 'startArmy')}</small><b>+${save.upgrades.startCount}</b></div>
+          <div><small>${t(lang, 'damage')}</small><b>+${save.upgrades.damage * 10}%</b></div>
+          <div><small>${t(lang, 'fireRate')}</small><b>+${save.upgrades.fireRate * 8}%</b></div>
         </div>
         <div class="shop-list">${rows}</div>
-        <p class="screen-foot">升级立刻作用于下一局，进度保存在本机。</p>
+        <p class="screen-foot">${t(lang, 'shopFoot')}</p>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-up]').forEach((btn) => {
       btn.addEventListener('click', () => onBuy(btn.dataset.up as 'startCount' | 'damage' | 'fireRate'));
@@ -128,31 +146,34 @@ export class GameUI {
 
   chars(save: SaveData, onSelect: (id: string) => void, onBuy: (id: string) => void, onBack: () => void): HTMLElement | null {
     this.clear();
+    const lang = this.lang;
     const selected = CHARACTERS.find((ch) => ch.id === save.selectedCharacter) ?? CHARACTERS[0]!;
+    const selectedCopy = heroCopy(lang, selected.id);
     const rows = CHARACTERS.map((ch) => {
       const owned = save.characters.includes(ch.id);
       const active = save.selectedCharacter === ch.id;
+      const copy = heroCopy(lang, ch.id);
       const action = owned
-        ? `<button data-sel="${ch.id}" ${active ? 'disabled' : ''}>${active ? '使用中' : '选用'}</button>`
+        ? `<button data-sel="${ch.id}" ${active ? 'disabled' : ''}>${active ? t(lang, 'using') : t(lang, 'select')}</button>`
         : ch.unlock === 'shop'
-          ? `<button data-buy="${ch.id}" ${save.coins < ch.cost ? 'disabled' : ''}>${ch.cost} 金币</button>`
-          : `<button disabled>${ch.unlockHint}</button>`;
-      const effect = ch.effect.split('，').map((part) => `<span>${part}</span>`).join('');
-      return `<div class="card char-card ${active ? 'selected' : ''} ${owned ? '' : 'locked'}"><img class="portrait" alt="" src="${portraitUrl(ch.id)}"><div class="card-copy"><b>${ch.name}</b><small class="effect-line">${effect}</small><div class="stat-bars"><span>兵力</span><i style="width:${Math.min(100, 28 + ch.startBonus * 14)}%"></i><span>伤害</span><i style="width:${Math.min(100, 24 + ch.damageBonus * 280)}%"></i><span>射速</span><i style="width:${Math.min(100, 24 + ch.fireRateBonus * 280)}%"></i></div></div>${action}</div>`;
+          ? `<button data-buy="${ch.id}" ${save.coins < ch.cost ? 'disabled' : ''}>${ch.cost} ${t(lang, 'coins')}</button>`
+          : `<button disabled>${copy.hint}</button>`;
+      const effect = effectParts(lang, copy.effect).map((part) => `<span>${part}</span>`).join('');
+      return `<div class="card char-card ${active ? 'selected' : ''} ${owned ? '' : 'locked'}"><img class="portrait" alt="" src="${portraitUrl(ch.id)}"><div class="card-copy"><b>${copy.name}</b><small class="effect-line">${effect}</small><div class="stat-bars"><span>${t(lang, 'armyShort')}</span><i style="width:${Math.min(100, 28 + ch.startBonus * 14)}%"></i><span>${t(lang, 'powerShort')}</span><i style="width:${Math.min(100, 24 + ch.damageBonus * 280)}%"></i><span>${t(lang, 'rateShort')}</span><i style="width:${Math.min(100, 24 + ch.fireRateBonus * 280)}%"></i></div></div>${action}</div>`;
     }).join('');
     this.root.innerHTML = `
       <div class="screen solid interactive screen-in">
-        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>角色收藏</h2><span class="pill">金币 ${save.coins}</span></header>
+        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>${t(lang, 'charsTitle')}</h2><span class="pill">${t(lang, 'coins')} ${save.coins}</span></header>
         <div class="char-hero">
           <div class="char-preview" id="char-preview"></div>
           <div class="char-hero-copy">
-            <b>${selected.name}</b>
-            <small class="effect-line">${selected.effect.split('，').map((part) => `<span>${part}</span>`).join('')}</small>
-            <small>已收集 ${save.characters.length} / ${CHARACTERS.length} · 星级 ${starTotal(save)}</small>
+            <b>${selectedCopy.name}</b>
+            <small class="effect-line">${effectParts(lang, selectedCopy.effect).map((part) => `<span>${part}</span>`).join('')}</small>
+            <small>${t(lang, 'collected')} ${save.characters.length} / ${CHARACTERS.length} · ${t(lang, 'stars')} ${starTotal(save)}</small>
           </div>
         </div>
         <div class="char-list">${rows}</div>
-        <p class="screen-foot">英雄走在队伍前面。部队保持蓝色，避免和金色奖励门混在一起。</p>
+        <p class="screen-foot">${t(lang, 'charsFoot')}</p>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-sel]').forEach((btn) => {
       btn.addEventListener('click', () => onSelect(btn.dataset.sel ?? 'recruit'));
@@ -166,40 +187,123 @@ export class GameUI {
 
   settings(
     save: SaveData,
-    onToggle: (key: 'sfx' | 'music' | 'vibration') => void,
+    onToggle: (key: 'sfx' | 'music' | 'vibration' | 'reducedMotion') => void,
     onQuality: (quality: QualityId) => void,
+    onLang: (lang: Lang) => void,
+    onReset: () => void,
+    onCredits: () => void,
     onBack: () => void,
   ): void {
     this.clear();
+    const lang = this.lang;
     const q = save.settings.quality;
     this.root.innerHTML = `
       <div class="screen solid interactive screen-in">
-        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>设置</h2><span></span></header>
+        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>${t(lang, 'settingsTitle')}</h2><span></span></header>
         <div class="shop-list">
           <div class="card">
-            <div class="card-copy"><b>操作</b><small>左右滑动移动，部队自动前进并射击。电脑可用拖动或方向键。</small></div>
+            <div class="card-copy"><b>${t(lang, 'controls')}</b><small>${t(lang, 'controlsHint')}</small></div>
           </div>
-          ${toggleRow('音效', '射击、过门与金币反馈', save.settings.sfx, 'sfx')}
-          ${toggleRow('音乐', '循环背景旋律', save.settings.music, 'music')}
-          ${toggleRow('振动', '过门与受击时的轻触反馈', save.settings.vibration, 'vibration')}
+          ${toggleRow(t(lang, 'sfx'), t(lang, 'sfxHint'), save.settings.sfx, 'sfx', lang)}
+          ${toggleRow(t(lang, 'music'), t(lang, 'musicHint'), save.settings.music, 'music', lang)}
+          ${toggleRow(t(lang, 'vibration'), t(lang, 'vibrationHint'), save.settings.vibration, 'vibration', lang)}
+          ${toggleRow(t(lang, 'motion'), t(lang, 'motionHint'), save.settings.reducedMotion, 'reducedMotion', lang)}
           <div class="card">
-            <div class="card-copy"><b>画质</b><small>中端手机建议中或高</small></div>
+            <div class="card-copy"><b>${t(lang, 'language')}</b><small>${t(lang, 'languageHint')}</small></div>
             <div class="row quality-row">
-              <button class="${q === 'low' ? '' : 'secondary'}" data-q="low">低</button>
-              <button class="${q === 'medium' ? '' : 'secondary'}" data-q="medium">中</button>
-              <button class="${q === 'high' ? '' : 'secondary'}" data-q="high">高</button>
+              <button class="${lang === 'zh' ? '' : 'secondary'}" data-lang="zh">${t(lang, 'langZh')}</button>
+              <button class="${lang === 'en' ? '' : 'secondary'}" data-lang="en">${t(lang, 'langEn')}</button>
             </div>
           </div>
+          <div class="card">
+            <div class="card-copy"><b>${t(lang, 'quality')}</b><small>${t(lang, 'qualityHint')}</small></div>
+            <div class="row quality-row">
+              <button class="${q === 'low' ? '' : 'secondary'}" data-q="low">${t(lang, 'qualityLow')}</button>
+              <button class="${q === 'medium' ? '' : 'secondary'}" data-q="medium">${t(lang, 'qualityMid')}</button>
+              <button class="${q === 'high' ? '' : 'secondary'}" data-q="high">${t(lang, 'qualityHigh')}</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-copy"><b>${t(lang, 'reset')}</b><small>${t(lang, 'resetHint')}</small></div>
+            <button class="secondary" data-act="reset">${t(lang, 'reset')}</button>
+          </div>
+          <div class="card">
+            <div class="card-copy"><b>${t(lang, 'credits')}</b><small>${t(lang, 'creditsBody')}</small></div>
+            <button class="secondary" data-act="credits">${t(lang, 'credits')}</button>
+          </div>
         </div>
-        <p class="screen-foot">低画质会关闭阴影并减少粒子，适合中端手机。</p>
+        <p class="screen-foot">${t(lang, 'qualityFoot')}</p>
       </div>`;
     this.root.querySelectorAll<HTMLButtonElement>('[data-toggle]').forEach((btn) => {
-      btn.addEventListener('click', () => onToggle(btn.dataset.toggle as 'sfx' | 'music' | 'vibration'));
+      btn.addEventListener('click', () => onToggle(btn.dataset.toggle as 'sfx' | 'music' | 'vibration' | 'reducedMotion'));
     });
     this.root.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((btn) => {
       btn.addEventListener('click', () => onQuality(btn.dataset.q as QualityId));
     });
+    this.root.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => onLang(btn.dataset.lang === 'en' ? 'en' : 'zh'));
+    });
+    this.bind({ back: onBack, reset: onReset, credits: onCredits });
+  }
+
+  confirmReset(onYes: () => void, onNo: () => void): void {
+    const lang = this.lang;
+    const sheet = document.createElement('div');
+    sheet.className = 'screen solid overlay interactive';
+    sheet.id = 'reset-sheet';
+    sheet.innerHTML = `
+      <div class="sheet meta-sheet">
+        <h2>${t(lang, 'reset')}</h2>
+        <p class="subtitle">${t(lang, 'resetConfirm')}</p>
+        <div class="stack">
+          <button data-act="yes">${t(lang, 'resetYes')}</button>
+          <button class="secondary" data-act="no">${t(lang, 'resetNo')}</button>
+        </div>
+      </div>`;
+    this.root.appendChild(sheet);
+    sheet.querySelector('[data-act="yes"]')?.addEventListener('click', onYes);
+    sheet.querySelector('[data-act="no"]')?.addEventListener('click', onNo);
+  }
+
+  credits(onBack: () => void): void {
+    this.clear();
+    const lang = this.lang;
+    this.root.innerHTML = `
+      <div class="screen solid interactive screen-in">
+        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>${t(lang, 'creditsTitle')}</h2><span></span></header>
+        <div class="shop-list">
+          <div class="card"><div class="card-copy"><b>${t(lang, 'title')}</b><small>${t(lang, 'creditsBody')}</small></div></div>
+          <div class="card"><div class="card-copy"><b>Noto Sans SC</b><small>${t(lang, 'fontCredit')}</small></div></div>
+          <div class="card"><div class="card-copy"><b>Three.js</b><small>${t(lang, 'threeCredit')}</small></div></div>
+          <div class="card"><div class="card-copy"><b>Vite</b><small>${t(lang, 'viteCredit')}</small></div></div>
+        </div>
+      </div>`;
     this.bind({ back: onBack });
+  }
+
+  awards(save: SaveData, onBack: () => void): void {
+    this.clear();
+    const lang = this.lang;
+    const rows = ACHIEVEMENTS.map((item) => {
+      const copy = achievementCopy(lang, item.id);
+      const owned = save.achievements.includes(item.id);
+      return `<div class="card ${owned ? '' : 'locked'}"><div class="card-copy"><b>${copy.title}</b><small>${copy.hint}</small></div><span class="pill">${owned ? t(lang, 'unlocked') : t(lang, 'lockedAward')}</span></div>`;
+    }).join('');
+    this.root.innerHTML = `
+      <div class="screen solid interactive screen-in">
+        <header class="topbar"><button class="icon-btn" data-act="back">‹</button><h2>${t(lang, 'awardsTitle')}</h2><span class="pill">${save.achievements.length} / ${ACHIEVEMENTS.length}</span></header>
+        <div class="shop-list">${rows}</div>
+        <p class="screen-foot">${t(lang, 'awardsFoot')}</p>
+      </div>`;
+    this.bind({ back: onBack });
+  }
+
+  toast(text: string): void {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = text;
+    this.root.appendChild(el);
+    window.setTimeout(() => el.remove(), 2200);
   }
 
   coach(step: string, onSkip: () => void): void {
@@ -208,7 +312,7 @@ export class GameUI {
       panel = document.createElement('div');
       panel.id = 'coach';
       panel.className = 'coach interactive';
-      panel.innerHTML = `<p id="coach-copy"></p><button data-act="skip">跳过</button>`;
+      panel.innerHTML = `<p id="coach-copy"></p><button data-act="skip">${t(this.lang, 'skip')}</button>`;
       this.root.appendChild(panel);
       panel.querySelector('[data-act="skip"]')?.addEventListener('click', onSkip);
     }
@@ -227,22 +331,23 @@ export class GameUI {
 
   hud(onPause: () => void): void {
     this.clear();
+    const lang = this.lang;
     this.root.innerHTML = `
       <div class="hud">
         <div class="hud-top">
-          <div class="chip"><span>兵力</span><b id="hud-count">1</b></div>
-          <div class="chip"><span id="hud-dmg-label">伤害 1.0</span><b id="hud-power-label">火力 32</b></div>
-          <div class="chip"><span>射速</span><b id="hud-rate">3.2</b></div>
-          <div class="chip"><span>武器</span><b id="hud-wep">步枪</b></div>
-          <button class="hud-btn" data-act="pause" aria-label="暂停">❚❚</button>
+          <div class="chip"><span>${t(lang, 'troops')}</span><b id="hud-count">1</b></div>
+          <div class="chip"><span id="hud-dmg-label">${t(lang, 'damage')} 1.0</span><b id="hud-power-label">${t(lang, 'power')} 32</b></div>
+          <div class="chip"><span>${t(lang, 'fireRate')}</span><b id="hud-rate">3.2</b></div>
+          <div class="chip"><span>${t(lang, 'weapon')}</span><b id="hud-wep">${weaponLabel('rifle', lang)}</b></div>
+          <button class="hud-btn" data-act="pause" aria-label="${t(lang, 'pause')}">II</button>
         </div>
         <div class="boss-wrap hidden" id="boss-wrap">
-          <div class="boss-name" id="boss-name">城堡</div>
+          <div class="boss-name" id="boss-name">${t(lang, 'castle')}</div>
           <div class="progress boss"><span id="boss-bar"></span></div>
         </div>
         <div class="hud-bottom">
           <div class="progress"><span id="hud-bar"></span></div>
-          <p class="hint" id="hud-extra">前进中</p>
+          <p class="hint" id="hud-extra">${t(lang, 'moving')}</p>
         </div>
       </div>
       <div class="floaters" id="floaters"></div>`;
@@ -251,18 +356,19 @@ export class GameUI {
   }
 
   pause(onResume: () => void, onRestart: () => void, onQuit: () => void): void {
+    const lang = this.lang;
     const sheet = document.createElement('div');
     sheet.className = 'screen solid overlay interactive';
     sheet.id = 'pause-sheet';
     sheet.innerHTML = `
       <div class="sheet meta-sheet">
         <div class="logo-mark small"><span>门</span></div>
-        <h2>暂停</h2>
-        <p class="subtitle">战斗已暂停</p>
+        <h2>${t(lang, 'pause')}</h2>
+        <p class="subtitle">${t(lang, 'paused')}</p>
         <div class="stack">
-          <button data-act="resume">继续</button>
-          <button class="secondary" data-act="restart">重新开始</button>
-          <button class="ghost" data-act="quit">返回菜单</button>
+          <button data-act="resume">${t(lang, 'resume')}</button>
+          <button class="secondary" data-act="restart">${t(lang, 'restart')}</button>
+          <button class="ghost" data-act="quit">${t(lang, 'menu')}</button>
         </div>
       </div>`;
     this.root.appendChild(sheet);
@@ -276,11 +382,12 @@ export class GameUI {
   }
 
   updateHud(snap: WorldSnapshot): void {
+    const lang = this.lang;
     setText('hud-count', formatCount(snap.army.count));
-    setText('hud-dmg-label', `伤害 ${snap.army.damage.toFixed(1)}`);
+    setText('hud-dmg-label', `${t(lang, 'damage')} ${snap.army.damage.toFixed(1)}`);
     setText('hud-rate', snap.army.fireRate.toFixed(1));
-    setText('hud-wep', weaponLabel(snap.army.weapon));
-    setText('hud-power-label', `火力 ${formatPower(armyDps(snap.army))}`);
+    setText('hud-wep', weaponLabel(snap.army.weapon, lang));
+    setText('hud-power-label', `${t(lang, 'power')} ${formatPower(armyDps(snap.army))}`);
     fitHudText();
     const bar = document.getElementById('hud-bar');
     if (bar) {
@@ -293,17 +400,17 @@ export class GameUI {
         bossWrap.classList.remove('hidden');
         const bossBar = document.getElementById('boss-bar');
         if (bossBar) bossBar.style.width = `${Math.max(0, (snap.bossHp / snap.bossMax) * 100)}%`;
-        setText('boss-name', `城堡 ${Math.ceil(snap.bossHp)} / ${Math.ceil(snap.bossMax)}`);
+        setText('boss-name', `${t(lang, 'castle')} ${Math.ceil(snap.bossHp)} / ${Math.ceil(snap.bossMax)}`);
       } else {
         bossWrap.classList.add('hidden');
       }
     }
     const extra =
       snap.mode === 'endless'
-        ? `距离 ${Math.floor(snap.z)} · 击破 ${snap.kills} · 分数 ${Math.floor(snap.z) + snap.kills}`
+        ? `${t(lang, 'distance')} ${Math.floor(snap.z)} · ${t(lang, 'kills')} ${snap.kills} · ${t(lang, 'score')} ${Math.floor(snap.z) + snap.kills}`
         : snap.clashing
-          ? '接战中'
-          : `进度 ${Math.floor((snap.mode === 'campaign' ? snap.progress : 0) * 100)}%`;
+          ? t(lang, 'clashing')
+          : `${t(lang, 'progress')} ${Math.floor((snap.mode === 'campaign' ? snap.progress : 0) * 100)}%`;
     setText('hud-extra', extra);
   }
 
@@ -329,22 +436,23 @@ export class GameUI {
     onMenu: () => void;
   }): void {
     this.clear();
+    const lang = this.lang;
     const stars = opts.stars
       ? `<div class="result-stars">${[1, 2, 3].map((n) => `<span class="${n <= (opts.stars ?? 0) ? 'on' : ''}">★</span>`).join('')}</div>`
       : '';
     this.root.innerHTML = `
       <div class="screen solid overlay interactive result ${opts.win ? 'win' : 'lose'}">
         <div class="sheet result-sheet meta-sheet">
-          <div class="result-badge">${opts.win ? '胜' : '败'}</div>
+          <div class="result-badge">${opts.win ? t(lang, 'win') : t(lang, 'lose')}</div>
           <div class="result-flourish" aria-hidden="true">${(opts.win ? [0, 1, 2, 3] : [0, 1, 2]).map(() => `<img alt="" src="${portraitUrl('recruit')}">`).join('')}</div>
           <div class="result-burst" aria-hidden="true">${opts.win ? '<b></b><b></b><b></b><b></b><b></b>' : ''}</div>
           <h1 class="title">${opts.title}</h1>
-          <p class="subtitle">${opts.win ? '战斗胜利' : '部队溃散'}</p>
+          <p class="subtitle">${opts.win ? t(lang, 'winSub') : t(lang, 'loseSub')}</p>
           ${stars}
           <div class="result-lines">${opts.lines.map((line) => `<p>${line}</p>`).join('')}</div>
           <div class="stack">
             <button data-act="primary">${opts.primary}</button>
-            <button class="secondary" data-act="menu">返回菜单</button>
+            <button class="secondary" data-act="menu">${t(lang, 'menu')}</button>
           </div>
         </div>
       </div>`;
@@ -353,22 +461,24 @@ export class GameUI {
   }
 
   private animateResult(lines: string[]): void {
+    const lang = this.lang;
     const starNodes = [...this.root.querySelectorAll('.result-stars span.on')];
     starNodes.forEach((node, index) => {
       node.classList.remove('show');
       window.setTimeout(() => node.classList.add('show'), 160 + index * 180);
     });
-    const coinLine = [...this.root.querySelectorAll('.result-lines p')].find((node) => node.textContent?.includes('金币'));
-    const coinMatch = lines.join(' ').match(/金币\s*(\d+)/);
-    if (!coinLine || !coinMatch) return;
+    const coinWord = t(lang, 'gained');
+    const coinLine = [...this.root.querySelectorAll('.result-lines p')].find((node) => node.textContent?.includes(coinWord) || node.textContent?.includes('金币') || node.textContent?.includes('Coins'));
+    const coinMatch = lines.join(' ').match(/(\d+)\s*$/);
+    if (!coinLine || !coinMatch || !lines.some((line) => line.startsWith(coinWord))) return;
     const target = Number(coinMatch[1]);
     const start = performance.now();
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 700);
-      coinLine.textContent = `获得金币 ${Math.round(target * t)}`;
-      if (t < 1) requestAnimationFrame(tick);
+      const tNow = Math.min(1, (now - start) / 700);
+      coinLine.textContent = `${coinWord} ${Math.round(target * tNow)}`;
+      if (tNow < 1) requestAnimationFrame(tick);
     };
-    coinLine.textContent = '获得金币 0';
+    coinLine.textContent = `${coinWord} 0`;
     requestAnimationFrame(tick);
   }
 
@@ -392,8 +502,8 @@ function biomeArt(tone: string): string {
   return `<svg class="biome-art" viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="grass-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#bbf7d0"/></linearGradient></defs><rect width="360" height="300" fill="url(#grass-sky)"/><circle cx="300" cy="46" r="20" fill="#fde68a"/><path d="M0 156 C80 118, 140 176, 220 140 C280 114, 320 156, 360 136 L360 300 L0 300 Z" fill="#4ade80"/><path d="M0 206 C90 176, 170 226, 250 190 C300 168, 330 206, 360 188 L360 300 L0 300 Z" fill="#16a34a"/><g fill="#166534"><path d="M42 214 L58 168 L74 214 Z"/><rect x="54" y="210" width="8" height="16"/><path d="M286 222 L304 170 L322 222 Z"/><rect x="300" y="218" width="8" height="16"/></g></svg>`;
 }
 
-function toggleRow(label: string, hint: string, on: boolean, key: string): string {
-  return `<div class="card"><div class="card-copy"><b>${label}</b><small>${hint}</small></div><button class="${on ? '' : 'secondary'}" data-toggle="${key}">${on ? '开' : '关'}</button></div>`;
+function toggleRow(label: string, hint: string, on: boolean, key: string, lang: Lang): string {
+  return `<div class="card"><div class="card-copy"><b>${label}</b><small>${hint}</small></div><button class="${on ? '' : 'secondary'}" data-toggle="${key}">${on ? t(lang, 'on') : t(lang, 'off')}</button></div>`;
 }
 
 function setText(id: string, value: string): void {

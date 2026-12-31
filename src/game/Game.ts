@@ -1,5 +1,10 @@
 import { getLevel, LEVELS } from '../logic/levels.ts';
-import { loadSave, recordCampaignWin, recordEndlessRun, withSettings, writeSave } from '../logic/save.ts';
+import { dailyBestFor, loadSave, recordCampaignWin, recordDailyRun, recordEndlessRun, resetProgress, withSettings, writeSave } from '../logic/save.ts';
+import { dailySeed, localDateKey } from '../logic/daily.ts';
+import { evaluateAchievements } from '../logic/achievements.ts';
+import { achievementCopy, t, type Lang } from '../logic/i18n.ts';
+import { setGateLanguage } from './labels.ts';
+import { setWorldLanguage } from './world.ts';
 import { campaignCoins, campaignStars, endlessCoins, endlessScore } from '../logic/score.ts';
 import { buyCharacter, buyUpgrade, CHARACTERS, grantMilestoneCharacters, startingArmy, unlockCharacter } from '../logic/shop.ts';
 import { PortraitPreview } from './portraits.ts';
@@ -18,6 +23,8 @@ export class Game {
   private audio = new GameAudio();
   private world: World | null = null;
   private mode: RunMode | 'menu' = 'menu';
+  private dailyRun = false;
+  private endlessSeed = 1;
   private levelId = 1;
   private last = performance.now();
   private paused = false;
@@ -52,7 +59,10 @@ export class Game {
       }
     });
     this.save = grantMilestoneCharacters(this.save);
+    this.applyLanguage();
+    this.applyMotion();
     this.showMenu();
+    this.noteAchievements();
     this.loop(this.last);
     this.exposeDebug();
   }
@@ -90,8 +100,10 @@ export class Game {
         this.ui.levels(this.save, (id) => this.startCampaign(id), () => this.showMenu(), unlock);
       },
       endless: () => { this.audio.click(); this.startEndless(); },
+      daily: () => { this.audio.click(); this.startDaily(); },
       shop: () => { this.audio.click(); this.showShop(); },
       chars: () => { this.audio.click(); this.showChars(); },
+      awards: () => { this.audio.click(); this.showAwards(); },
       settings: () => { this.audio.click(); this.showSettings(); },
     });
   }
@@ -163,6 +175,7 @@ export class Game {
         this.save = withSettings(this.save, { [key]: !this.save.settings[key] });
         this.persist();
         this.applySettings();
+        this.applyMotion();
         this.showSettings();
       },
       (quality: QualityId) => {
@@ -173,8 +186,61 @@ export class Game {
         this.resize();
         this.showSettings();
       },
+      (lang: Lang) => {
+        this.audio.click();
+        this.save = withSettings(this.save, { lang });
+        this.persist();
+        this.applyLanguage();
+        this.showSettings();
+      },
+      () => {
+        this.audio.click();
+        this.ui.confirmReset(
+          () => {
+            this.save = resetProgress(this.save);
+            this.persist();
+            this.applySettings();
+            this.applyLanguage();
+            this.applyMotion();
+            this.showSettings();
+          },
+          () => this.showSettings(),
+        );
+      },
+      () => {
+        this.audio.click();
+        this.ui.credits(() => this.showSettings());
+      },
       () => this.showMenu(),
     );
+  }
+
+  private showAwards(): void {
+    this.stopPreview();
+    this.ui.awards(this.save, () => this.showMenu());
+  }
+
+  private applyLanguage(): void {
+    const lang = this.save.settings.lang;
+    this.ui.setLang(lang);
+    setGateLanguage(lang);
+    setWorldLanguage(lang);
+  }
+
+  private applyMotion(): void {
+    document.body.classList.toggle('reduced-motion', this.save.settings.reducedMotion);
+    this.scene.reducedMotion = this.save.settings.reducedMotion;
+  }
+
+  private noteAchievements(dailyFinished = false): void {
+    const result = evaluateAchievements(this.save, dailyFinished);
+    if (result.unlocked.length === 0) return;
+    this.save = result.save;
+    this.persist();
+    const lang = this.save.settings.lang;
+    for (const id of result.unlocked) {
+      this.ui.toast(`${t(lang, 'unlocked')} · ${achievementCopy(lang, id).title}`);
+    }
   }
 
   private startCampaign(id: number): void {
@@ -196,11 +262,23 @@ export class Game {
   }
 
   private startEndless(seed = Date.now() >>> 0): void {
+    this.dailyRun = false;
+    this.endlessSeed = seed >>> 0 || 1;
     this.audio.unlock();
     this.mode = 'endless';
     const start = startingArmy(this.save, 8);
     this.scene.setTheme(1);
-    this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, seed, this.save.selectedCharacter));
+    this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, this.endlessSeed, this.save.selectedCharacter));
+  }
+
+  private startDaily(): void {
+    this.dailyRun = true;
+    this.endlessSeed = dailySeed(localDateKey());
+    this.audio.unlock();
+    this.mode = 'endless';
+    const start = startingArmy(this.save, 8);
+    this.scene.setTheme(1);
+    this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, this.endlessSeed, this.save.selectedCharacter));
   }
 
   private beginWorld(world: World): void {
@@ -236,7 +314,10 @@ export class Game {
     if (this.mode === 'campaign') {
       this.beginCampaign(this.levelId);
       if (!this.save.tutorialDone && this.levelId === 1) this.showCoach();
-    } else if (this.mode === 'endless') this.startEndless();
+    } else if (this.mode === 'endless') {
+      if (this.dailyRun) this.startDaily();
+      else this.startEndless(this.endlessSeed);
+    }
   }
 
   private teardownWorld(): void {
@@ -322,7 +403,7 @@ export class Game {
   private showCoach(): void {
     this.coachStep = 0;
     this.coachHold = performance.now();
-    this.ui.coach('左右滑动，部队会跟着你移动。', () => this.finishCoach());
+    this.ui.coach(t(this.save.settings.lang, 'coachMove'), () => this.finishCoach());
   }
 
   private finishCoach(): void {
@@ -344,12 +425,8 @@ export class Game {
       return;
     }
     if (this.coachStep !== before) this.coachHold = performance.now();
-    const lines = [
-      '左右滑动，部队会跟着你移动。',
-      '穿过绿色加号门或蓝色乘号门。',
-      '射击数字箱，救出里面的士兵。',
-      '射击带进度条的门，数字会变大；也可以改走旁边的门。',
-    ];
+    const lang = this.save.settings.lang;
+    const lines = [t(lang, 'coachMove'), t(lang, 'coachGate'), t(lang, 'coachCrate'), t(lang, 'coachShoot')];
     this.ui.coach(lines[this.coachStep] ?? lines[0]!, () => this.finishCoach());
   }
 
@@ -370,23 +447,26 @@ export class Game {
         this.save = grantMilestoneCharacters(this.save);
         if (this.save.unlockedLevel > beforeUnlock) this.pendingUnlock = this.save.unlockedLevel;
         this.persist();
+        this.noteAchievements();
         this.audio.win();
+        const lang = this.save.settings.lang;
         this.ui.result({
           win: true,
-          title: '关卡完成',
+          title: t(lang, 'winTitle'),
           stars,
-          lines: [`剩余兵力 ${snap.army.count}`, `获得金币 ${coins}`],
-          primary: this.levelId < LEVELS.length ? '下一关' : '返回关卡',
+          lines: [`${t(lang, 'remain')} ${snap.army.count}`, `${t(lang, 'gained')} ${coins}`],
+          primary: this.levelId < LEVELS.length ? t(lang, 'next') : t(lang, 'backMap'),
           onPrimary: () => (this.levelId < LEVELS.length ? this.startCampaign(this.levelId + 1) : this.showMenu()),
           onMenu: () => this.showMenu(),
         });
       } else {
         this.audio.lose();
+        const lang = this.save.settings.lang;
         this.ui.result({
           win: false,
-          title: '任务失败',
-          lines: [`击破 ${snap.kills}`, '兵力归零'],
-          primary: '重试',
+          title: t(lang, 'loseTitle'),
+          lines: [`${t(lang, 'kills')} ${snap.kills}`, t(lang, 'wiped')],
+          primary: t(lang, 'retry'),
           onPrimary: () => this.startCampaign(this.levelId),
           onMenu: () => this.showMenu(),
         });
@@ -396,15 +476,32 @@ export class Game {
 
     const score = endlessScore(snap.z, snap.kills);
     const coins = endlessCoins(snap.z, snap.kills, snap.miniBosses);
+    const lang = this.save.settings.lang;
+    if (this.dailyRun) {
+      this.save = grantMilestoneCharacters(recordDailyRun(this.save, score, coins));
+      this.persist();
+      this.noteAchievements(true);
+      this.audio.lose();
+      this.ui.result({
+        win: false,
+        title: t(lang, 'dailyOver'),
+        lines: [`${t(lang, 'score')} ${score}`, `${t(lang, 'dailyBestLine')} ${dailyBestFor(this.save)}`, `${t(lang, 'distance')} ${Math.floor(snap.z)} · ${t(lang, 'kills')} ${snap.kills}`, `${t(lang, 'gained')} ${coins}`],
+        primary: t(lang, 'again'),
+        onPrimary: () => this.startDaily(),
+        onMenu: () => this.showMenu(),
+      });
+      return;
+    }
     this.save = grantMilestoneCharacters(recordEndlessRun(this.save, score, coins));
     this.persist();
+    this.noteAchievements();
     this.audio.lose();
     this.ui.result({
       win: false,
-      title: '无尽结束',
-      lines: [`分数 ${score}`, `最高分 ${this.save.endlessBest}`, `距离 ${Math.floor(snap.z)} · 击破 ${snap.kills}`, `获得金币 ${coins}`],
-      primary: '再来一局',
-      onPrimary: () => this.startEndless(),
+      title: t(lang, 'endlessOver'),
+      lines: [`${t(lang, 'score')} ${score}`, `${t(lang, 'best')} ${this.save.endlessBest}`, `${t(lang, 'distance')} ${Math.floor(snap.z)} · ${t(lang, 'kills')} ${snap.kills}`, `${t(lang, 'gained')} ${coins}`],
+      primary: t(lang, 'again'),
+      onPrimary: () => this.startEndless(this.endlessSeed),
       onMenu: () => this.showMenu(),
     });
   }
@@ -416,6 +513,7 @@ export class Game {
         this.beginCampaign(id);
       },
       startEndless: (seed?: number) => this.startEndless(seed),
+      startDaily: () => this.startDaily(),
       getState: () => this.world?.snapshot() ?? { mode: this.mode, paused: this.paused, save: this.save },
       setArmyX: (x: number) => {
         if (this.world) this.world.x = x;
