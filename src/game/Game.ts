@@ -403,6 +403,10 @@ export class Game {
   };
 
   private noteFrame(dt: number): void {
+    if (this.paused) {
+      this.slowFrames = 0;
+      return;
+    }
     this.frameMs = this.frameMs * 0.9 + dt * 1000 * 0.1;
     if (this.frameMs < 33) {
       this.slowFrames = 0;
@@ -558,6 +562,7 @@ export class Game {
       startEndless: (seed?: number) => this.startEndless(seed),
       startDaily: () => this.startDaily(),
       getState: () => this.world?.snapshot() ?? { mode: this.mode, paused: this.paused, save: this.save },
+      getQuality: () => this.runtimeQuality ?? this.save.settings.quality,
       setArmyX: (x: number) => {
         if (this.world) this.world.x = x;
       },

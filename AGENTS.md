@@ -38,6 +38,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - The army formation must stay inside the road and above the bottom HUD in the portrait camera
 - Running troops keep a readable human silhouette: alternating legs, arm swing, bob, and phase offsets must read at phone size, with limbs staying attached to the body
 - Troop and enemy shadows stay directional and offset with the key light, including the low-quality fallback
+- Pause and debug stepping must not auto-drop quality, so a slow capture keeps the high-quality shadows
 - World floaters keep a bright fill and a dark plate until they leave
 - A good late-campaign run should finish with damage around 5 to 7 times the starting value, and the HUD should show both damage and DPS
 - Gate signs must stay large and readable at least two gates ahead, and weapon gates use the same sign size with an icon and the weapon name
