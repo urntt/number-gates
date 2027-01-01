@@ -333,7 +333,7 @@ export class World {
     );
     this.blobs = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1.15, 0.42),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.42, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.62, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -1986,11 +1986,12 @@ export class World {
       this.dummy.updateMatrix();
       mesh.setMatrixAt(slot, this.dummy.matrix);
       setPose(mesh, slot, i * 0.91, this.reducedMotion ? 0 : clashing ? 0.55 : cheering ? 1 : 1, this.recoil, 0);
-      if (!this.view.shadowsOn) {
-        const lightX = this.view.night ? 0.42 : -0.46;
-        this.dummy.position.set(clear + lightX * scale, 0.03, place.z + 0.28 * scale);
-        this.dummy.scale.set(scale * 1.85, scale * 0.62, 1);
-        this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.62 : 0.62);
+      {
+        const lightX = this.view.night ? 0.72 : -0.78;
+        const lightZ = this.view.night ? 0.55 : 0.62;
+        this.dummy.position.set(clear + lightX * scale, 0.035, place.z + lightZ * scale);
+        this.dummy.scale.set(scale * 2.35, scale * 0.78, 1);
+        this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.7 : 0.7);
         this.dummy.updateMatrix();
         if (blob < this.blobs.count) {
           this.blobs.setMatrixAt(blob, this.dummy.matrix);
@@ -2035,7 +2036,7 @@ export class World {
         const front = place.z < foe.z + 0.35;
         const collapse = foe.clashing && front ? this.clashPulse : 0;
         const lunge = foe.clashing ? -0.26 - beat * 0.14 : 0;
-        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.16;
+        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.28;
         this.dummy.position.set(place.x, bob + runBob + Math.abs(beat) * 0.04 - collapse * 0.18, place.z + lunge + collapse * 0.1);
         this.dummy.scale.setScalar(bodyScale * (foe.clashing ? 1 + Math.max(0, -beat) * 0.05 : 1) * (1 - collapse * 0.14));
         this.dummy.rotation.set(foe.clashing ? 0.2 + beat * 0.08 + collapse * 0.4 : 0, Math.PI, -beat * 0.08 - collapse * 0.18);
@@ -2113,17 +2114,15 @@ export class World {
     this.hideRest(this.playerShots, pi);
     this.hideRest(this.playerCores, pi);
     this.hideRest(this.enemyShots, ei);
-    if (!this.view.shadowsOn) {
-      for (const foe of this.foes) {
-        if (foe.count <= 0 || blob >= this.blobs.count) continue;
-        const lightX = this.view.night ? 0.5 : -0.55;
-        this.dummy.position.set(foe.x + lightX, 0.03, foe.z + 0.32);
-        this.dummy.scale.set(2.3, 0.78, 1);
-        this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.62 : 0.62);
-        this.dummy.updateMatrix();
-        this.blobs.setMatrixAt(blob, this.dummy.matrix);
-        blob += 1;
-      }
+    for (const foe of this.foes) {
+      if (foe.count <= 0 || blob >= this.blobs.count) continue;
+      const lightX = this.view.night ? 0.82 : -0.88;
+      this.dummy.position.set(foe.x + lightX, 0.035, foe.z + 0.58);
+      this.dummy.scale.set(2.7, 0.86, 1);
+      this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.7 : 0.7);
+      this.dummy.updateMatrix();
+      this.blobs.setMatrixAt(blob, this.dummy.matrix);
+      blob += 1;
     }
     this.hideRest(this.blobs, blob);
     this.syncBeam();
@@ -2388,7 +2387,7 @@ export class World {
         paper.castShadow = true;
         mesh = paper;
       }
-      mesh.position.set((Math.random() - 0.5) * 7.4, 1.8 + Math.random() * 3.6, z + (Math.random() - 0.35) * 4.4);
+      mesh.position.set((Math.random() - 0.5) * 7.4, 3.4 + Math.random() * 3.8, z + (Math.random() - 0.15) * 5.2);
       mesh.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
       this.root.add(mesh);
       this.confetti.push({
@@ -2418,7 +2417,7 @@ export class World {
         paper.material.emissiveIntensity = 0.18 + Math.abs(Math.sin(this.time * 9 + bit.spin)) * 0.85;
       }
       if (bit.mesh.position.y < 0.2) {
-        bit.mesh.position.y = 3.6 + Math.random();
+        bit.mesh.position.y = 5.2 + Math.random() * 1.4;
         bit.vy = 0.3 + Math.random();
       }
     }

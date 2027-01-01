@@ -277,8 +277,8 @@ button:active { transform: translateY(1px); }
   position: absolute; transform: translate(-50%, -50%);
   font-weight: 800; font-size: 24px; color: #fffef6;
   padding: 3px 10px 4px; border-radius: 10px;
-  background: rgba(8, 12, 22, 0.82);
-  border: 2px solid rgba(255, 248, 230, 0.92);
+  background: rgba(6, 10, 18, 0.94);
+  border: 2px solid rgba(255, 248, 230, 0.96);
   -webkit-text-stroke: 3px #120c08;
   paint-order: stroke fill;
   text-shadow: 0 0 0 #120c08, 0 2px 0 #120c08, 2px 0 0 #120c08, -2px 0 0 #120c08, 0 -2px 0 #120c08, 0 3px 10px rgba(0,0,0,0.85);
@@ -431,7 +431,7 @@ body.result-open .screen.overlay.result {
 body.result-open .result-sheet {
   margin-top: auto;
   margin-bottom: calc(8px + var(--safe-bottom));
-  max-height: 36%;
+  max-height: 32%;
   overflow: auto;
   padding: 10px 14px 8px;
   background: rgba(10, 18, 36, 0.9);
@@ -454,11 +454,11 @@ body.result-open .result .stack button { padding: 8px 10px; }
   color: #fff7d6; pointer-events: none;
 }
 .coin-fly {
-  position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px;
   pointer-events: none; z-index: 14; transform-style: preserve-3d;
 }
 .coin-fly i {
-  display: block; width: 26px; height: 26px; border-radius: 50%;
+  display: block; width: 18px; height: 18px; border-radius: 50%;
   background:
     radial-gradient(circle at 32% 28%, #fff8d6 0 18%, transparent 19%),
     linear-gradient(90deg, #b45309 0 18%, #f5c542 38%, #ffe08a 50%, #f5c542 62%, #92400e 100%);

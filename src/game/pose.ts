@@ -24,34 +24,34 @@ const POSE_VERTEX = `#include <begin_vertex>
         float gait = aGait * (1.0 - aDeath);
         float amp = uStride;
         float stride = sin(uTime * 7.2 + aPhase) * gait;
-        float bob = abs(sin(uTime * 7.2 + aPhase)) * 0.22 * gait * amp;
+        float bob = abs(sin(uTime * 7.2 + aPhase)) * 0.34 * gait * amp;
         bob += sin(uTime * 2.1 + aPhase) * 0.03 * (1.0 - gait);
         transformed.y += bob;
-        transformed.x += stride * 0.05 * gait * amp;
-        transformed = swingAround(transformed, vec3(0.0, 0.18, 0.0), gait * 0.16);
+        transformed.x += stride * 0.08 * gait * amp;
+        transformed = swingAround(transformed, vec3(0.0, 0.18, 0.0), gait * 0.18);
         if (part > 0.5 && part < 1.5) {
-          transformed = swingAround(transformed, vec3(-0.16, 0.5, 0.0), stride * 1.45 * amp);
-          transformed.y += max(stride, 0.0) * 0.26 * amp;
-          transformed.x -= 0.08 + max(stride, 0.0) * 0.22 * amp;
-          transformed.z += stride * 0.42 * amp;
+          transformed = swingAround(transformed, vec3(-0.16, 0.52, 0.0), stride * 1.72 * amp);
+          transformed.y += max(stride, 0.0) * 0.34 * amp;
+          transformed.x -= 0.1 + max(stride, 0.0) * 0.34 * amp;
+          transformed.z += stride * 0.58 * amp;
         }
         if (part > 1.5 && part < 2.5) {
-          transformed = swingAround(transformed, vec3(0.16, 0.5, 0.0), -stride * 1.45 * amp);
-          transformed.y += max(-stride, 0.0) * 0.26 * amp;
-          transformed.x += 0.08 + max(-stride, 0.0) * 0.22 * amp;
-          transformed.z -= stride * 0.42 * amp;
+          transformed = swingAround(transformed, vec3(0.16, 0.52, 0.0), -stride * 1.72 * amp);
+          transformed.y += max(-stride, 0.0) * 0.34 * amp;
+          transformed.x += 0.1 + max(-stride, 0.0) * 0.34 * amp;
+          transformed.z -= stride * 0.58 * amp;
         }
         if (part > 2.5 && part < 3.5) {
-          transformed = swingAround(transformed, vec3(-0.34, 0.7, 0.0), -stride * 1.2 * amp);
-          transformed.x -= 0.12 + max(-stride, 0.0) * 0.26 * amp;
-          transformed.y += abs(stride) * 0.12 * amp;
-          transformed.z -= stride * 0.22 * amp;
+          transformed = swingAround(transformed, vec3(-0.36, 0.72, 0.0), -stride * 1.48 * amp);
+          transformed.x -= 0.16 + max(-stride, 0.0) * 0.38 * amp;
+          transformed.y += abs(stride) * 0.16 * amp;
+          transformed.z -= stride * 0.28 * amp;
         }
         if (part > 3.5 && part < 4.5) {
-          transformed = swingAround(transformed, vec3(0.34, 0.7, 0.0), stride * 1.15 * amp - aRecoil * 0.7);
-          transformed.x += 0.12 + max(stride, 0.0) * 0.26 * amp;
-          transformed.y += abs(stride) * 0.12 * amp;
-          transformed.z += stride * 0.22 * amp;
+          transformed = swingAround(transformed, vec3(0.36, 0.72, 0.0), stride * 1.42 * amp - aRecoil * 0.7);
+          transformed.x += 0.16 + max(stride, 0.0) * 0.38 * amp;
+          transformed.y += abs(stride) * 0.16 * amp;
+          transformed.z += stride * 0.28 * amp;
         }
         if (part > 4.5) transformed = swingAround(transformed, vec3(0.28, 0.5, 0.08), -aRecoil * 0.95);
         transformed.z -= aRecoil * 0.16;

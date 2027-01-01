@@ -92,10 +92,10 @@ export class GameUI {
     const keepFloats: { el: HTMLDivElement; age: number }[] = [];
     for (const item of this.floats) {
       item.age += step;
-      const t = Math.min(1, item.age / 1.05);
-      item.el.style.opacity = `${1 - t}`;
-      item.el.style.transform = `translate(-50%, ${-50 - t * 100}%)`;
-      if (item.age < 1.05) keepFloats.push(item);
+      const fade = item.age <= 0.78 ? 0 : Math.min(1, (item.age - 0.78) / 0.28);
+      item.el.style.opacity = `${1 - fade}`;
+      item.el.style.transform = `translate(-50%, ${-50 - fade * 70}%)`;
+      if (item.age < 1.06) keepFloats.push(item);
       else item.el.remove();
     }
     this.floats = keepFloats;
@@ -515,7 +515,9 @@ export class GameUI {
     if (!bossWrap) return;
     const t = this.bossIn;
     bossWrap.style.opacity = `${t}`;
-    bossWrap.style.transform = `translateY(${(1 - t) * -18}px)`;
+    bossWrap.style.transform = `translateY(${(1 - t) * -22}px)`;
+    const bossBar = document.getElementById('boss-bar');
+    if (bossBar) bossBar.style.opacity = `${t}`;
   }
 
   private paintResult(): void {
