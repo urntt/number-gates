@@ -83,8 +83,8 @@ export function soldierGeometry(tier: TierId, enemy = false, golden = false, ski
     parts.push(
       capsule(0.15, 0.52, pants, -0.22, 0.28, 0.18, PART_LLEG),
       capsule(0.15, 0.52, pants, 0.22, 0.28, -0.18, PART_RLEG),
-      limb(0.36, 0.16, 0.5, boot, -0.22, 0.05, 0.32, PART_LLEG),
-      limb(0.36, 0.16, 0.5, boot, 0.22, 0.05, -0.28, PART_RLEG),
+      limb(0.42, 0.18, 0.62, boot, -0.22, 0.05, 0.38, PART_LLEG),
+      limb(0.42, 0.18, 0.62, boot, 0.22, 0.05, -0.34, PART_RLEG),
       limb(0.62, 0.42, 0.4, body, 0, 0.58, 0),
       ball(0.2, '#e2e8f0', 0, 0.96, 0.02),
       limb(0.3, 0.08, 0.08, '#38bdf8', 0, 0.98, 0.16),
@@ -99,8 +99,8 @@ export function soldierGeometry(tier: TierId, enemy = false, golden = false, ski
     parts.push(
       capsule(0.17, 0.54, pants, -0.24, 0.3, 0.2, PART_LLEG),
       capsule(0.17, 0.54, pants, 0.24, 0.3, -0.2, PART_RLEG),
-      limb(0.42, 0.16, 0.52, boot, -0.24, 0.05, 0.34, PART_LLEG),
-      limb(0.42, 0.16, 0.52, boot, 0.24, 0.05, -0.3, PART_RLEG),
+      limb(0.48, 0.18, 0.64, boot, -0.24, 0.05, 0.4, PART_LLEG),
+      limb(0.48, 0.18, 0.64, boot, 0.24, 0.05, -0.36, PART_RLEG),
       capsule(0.28, 0.28, body, 0, 0.68, 0),
       ball(0.22, skinTone, 0, 1.12, 0.02),
       ball(0.24, dark, 0, 1.18, -0.03, 12),
@@ -117,8 +117,8 @@ export function soldierGeometry(tier: TierId, enemy = false, golden = false, ski
     parts.push(
       capsule(0.15 * wide, 0.54, pants, -0.22 * wide, 0.28, 0.2, PART_LLEG),
       capsule(0.15 * wide, 0.54, pants, 0.22 * wide, 0.28, -0.2, PART_RLEG),
-      limb(0.38 * wide, 0.16, 0.52, boot, -0.22 * wide, 0.05, 0.34, PART_LLEG),
-      limb(0.38 * wide, 0.16, 0.52, boot, 0.22 * wide, 0.05, -0.3, PART_RLEG),
+      limb(0.44 * wide, 0.18, 0.64, boot, -0.22 * wide, 0.05, 0.4, PART_LLEG),
+      limb(0.44 * wide, 0.18, 0.64, boot, 0.22 * wide, 0.05, -0.36, PART_RLEG),
       capsule(0.18 * wide, 0.16, body, 0, 0.5, 0),
       ball(0.17, skinTone, 0, 0.82, 0.03),
       ball(0.2, dark, 0, 0.92, -0.02, 12),

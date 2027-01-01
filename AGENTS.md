@@ -36,6 +36,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - The army must stay a visible swarm: body count grows with power up to about 56, with a few larger elites mixed in
 - 10, 50, 200, 1200, and 15000 must each draw more bodies than the previous count
 - The army formation must stay inside the road and above the bottom HUD in the portrait camera
+- Running troops keep a readable human silhouette: alternating legs, arm swing, bob, and phase offsets must read at phone size, with limbs staying attached to the body
 - A good late-campaign run should finish with damage around 5 to 7 times the starting value, and the HUD should show both damage and DPS
 - Gate signs must stay large and readable at least two gates ahead, and weapon gates use the same sign size with an icon and the weapon name
 - Night levels keep a night mood with moonlight and warm street-lamp pools, while ambient light and the road stay bright enough for the army, shadows, and gate numbers

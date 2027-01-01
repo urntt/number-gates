@@ -1956,10 +1956,10 @@ export class World {
       { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 7.0, depthDir: -1, maxDepth: lane ? 5.6 : 8.6 },
     );
     this.hero.visible = this.army.count > 0 && !this.failed;
-    const heroStride = this.reducedMotion ? 0 : Math.sin(this.time * 6.4);
-    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.52;
+    const heroStride = this.reducedMotion ? 0 : Math.sin(this.time * 7.2);
+    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.18;
     this.hero.position.set(this.x, heroBob, this.z + 3.45);
-    this.hero.rotation.set(this.reducedMotion ? 0 : -0.32, Math.PI, heroStride * 0.12);
+    this.hero.rotation.set(this.reducedMotion ? 0 : -0.14, Math.PI, heroStride * 0.08);
     this.hero.scale.setScalar(1.46);
     units.forEach((unit, i) => {
       const mesh = this.soldierMeshes[unit.tier];
@@ -1968,7 +1968,7 @@ export class World {
       const place = armySlots[i];
       if (slot >= mesh.count || !place) return;
       const scale = tierScale(unit.tier);
-      const stride = Math.sin(this.time * (cheering ? 5.6 : 6.4) + i * 0.91);
+      const stride = Math.sin(this.time * (cheering ? 5.6 : 7.2) + i * 0.91);
       const wobble = Math.sin(this.z * 3.1 + i) * 0.03;
       const sway = Math.sin(this.z * 2.4 + i * 0.7) * 0.04;
       const beat = clashing ? Math.sin(this.z * 11 + i * 0.7) : cheering ? Math.sin(this.time * 8.2 + i * 0.91) : 0;
@@ -1976,12 +1976,12 @@ export class World {
       const collapse = clashing && front ? this.clashPulse : 0;
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
-      const hop = cheering ? Math.abs(beat) * 0.34 : 0;
-      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.78 : 0.88) * strideScale;
+      const hop = cheering ? Math.abs(beat) * 0.22 : 0;
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.2 : 0.16) * strideScale;
       const clear = place.x + sway;
       this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
-      const lean = this.reducedMotion ? 0 : cheering ? -0.2 : -0.3;
+      const lean = this.reducedMotion ? 0 : cheering ? -0.1 : -0.12;
       this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : lean - this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.1 + stride * 0.05 + collapse * 0.2);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(slot, this.dummy.matrix);
@@ -2035,7 +2035,7 @@ export class World {
         const front = place.z < foe.z + 0.35;
         const collapse = foe.clashing && front ? this.clashPulse : 0;
         const lunge = foe.clashing ? -0.26 - beat * 0.14 : 0;
-        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.46;
+        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.16;
         this.dummy.position.set(place.x, bob + runBob + Math.abs(beat) * 0.04 - collapse * 0.18, place.z + lunge + collapse * 0.1);
         this.dummy.scale.setScalar(bodyScale * (foe.clashing ? 1 + Math.max(0, -beat) * 0.05 : 1) * (1 - collapse * 0.14));
         this.dummy.rotation.set(foe.clashing ? 0.2 + beat * 0.08 + collapse * 0.4 : 0, Math.PI, -beat * 0.08 - collapse * 0.18);
