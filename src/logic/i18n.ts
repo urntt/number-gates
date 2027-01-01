@@ -145,6 +145,9 @@ const ZH: Record<string, string> = {
   dailyRuleKeep: '单独记录',
   dailyHow: '怎么玩',
   dailyHowBody: '从 8 人出发，沿今天的固定路线前进。分数等于距离加击破数，今日最高分不会改写无尽最高分。',
+  dailyStepRoad: '同一天，所有人走同一条路。',
+  dailyStepScore: '分数等于前进距离加上击破数。',
+  dailyStepBest: '今日最高分单独保存，不改无尽纪录。',
   logoMark: '门',
 };
 
@@ -289,6 +292,9 @@ const EN: Record<string, string> = {
   dailyRuleKeep: 'Kept apart',
   dailyHow: 'How it works',
   dailyHowBody: 'Start with 8 troops on today’s fixed road. Score is distance plus kills, and the daily best stays apart from the endless best.',
+  dailyStepRoad: 'Everyone runs the same road on the same day.',
+  dailyStepScore: 'Score is distance traveled plus kills.',
+  dailyStepBest: 'The daily best is saved apart from the endless record.',
   logoMark: 'NG',
 };
 

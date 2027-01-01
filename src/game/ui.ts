@@ -31,6 +31,7 @@ export class GameUI {
   clear(): void {
     this.root.innerHTML = '';
     this.floatLayer = null;
+    document.body.classList.remove('result-open');
   }
 
   menu(
@@ -310,6 +311,11 @@ export class GameUI {
           <div class="daily-stat"><span>${t(lang, 'dailyRuleScore')}</span><b>${t(lang, 'dailyRuleKeep')}</b></div>
           <div class="card"><div class="card-copy"><b>${t(lang, 'dailyHow')}</b><small>${t(lang, 'dailyHowBody')}</small></div></div>
         </div>
+        <div class="daily-steps">
+          <div class="daily-step"><b>1</b><span>${t(lang, 'dailyStepRoad')}</span></div>
+          <div class="daily-step"><b>2</b><span>${t(lang, 'dailyStepScore')}</span></div>
+          <div class="daily-step"><b>3</b><span>${t(lang, 'dailyStepBest')}</span></div>
+        </div>
         <div class="stack" style="margin-top:16px">
           <button data-act="start">${t(lang, 'dailyStart')}</button>
         </div>
@@ -336,7 +342,6 @@ export class GameUI {
   }
 
   private toastQueue: string[] = [];
-  private toastBusy = false;
 
   toast(text: string): void {
     this.toastQueue.push(text);
@@ -344,7 +349,7 @@ export class GameUI {
   }
 
   flyCoin(x: number, y: number): void {
-    const host = (this.root.querySelector('.hud') ?? this.root) as HTMLElement;
+    const host = this.root;
     const chip = document.getElementById('hud-coins-chip');
     const bump = () => {
       if (!chip) return;
@@ -369,7 +374,7 @@ export class GameUI {
     const cy = Math.min(sy, ty) - 120;
     const start = performance.now();
     const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 880);
+      const t = Math.min(1, (now - start) / 1100);
       const u = 1 - t;
       const px = u * u * sx + 2 * u * t * cx + t * t * tx;
       const py = u * u * sy + 2 * u * t * cy + t * t * ty;
@@ -389,25 +394,24 @@ export class GameUI {
   }
 
   private pumpToasts(): void {
-    if (this.toastBusy) return;
-    const text = this.toastQueue.shift();
-    if (!text) return;
-    this.toastBusy = true;
     let layer = this.root.querySelector('.toasts');
     if (!layer) {
       layer = document.createElement('div');
       layer.className = 'toasts';
       this.root.appendChild(layer);
     }
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.textContent = text;
-    layer.appendChild(el);
-    window.setTimeout(() => {
-      el.remove();
-      this.toastBusy = false;
-      this.pumpToasts();
-    }, 1800);
+    while (this.toastQueue.length > 0 && layer.childElementCount < 3) {
+      const text = this.toastQueue.shift();
+      if (!text) break;
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = text;
+      layer.appendChild(el);
+      window.setTimeout(() => {
+        el.remove();
+        this.pumpToasts();
+      }, 3200);
+    }
   }
 
   coach(step: string, onSkip: () => void): void {
@@ -527,17 +531,29 @@ export class GameUI {
     const el = document.createElement('div');
     el.className = 'floater';
     el.textContent = text;
+    const height = this.floatLayer.clientHeight || 1;
+    const width = this.floatLayer.clientWidth || 1;
+    let left = x;
     let top = y;
+    const signTop = height * 0.2;
+    const signBottom = height * 0.5;
+    const hudFloor = height - 156;
+    if (top > signTop && top < signBottom) {
+      top = signTop - 28;
+      left = Math.min(width - 40, Math.max(40, left + (left < width / 2 ? -34 : 34)));
+    }
     for (const other of this.floatLayer.querySelectorAll<HTMLElement>('.floater')) {
       const ox = Number.parseFloat(other.style.left);
       const oy = Number.parseFloat(other.style.top);
-      if (Math.abs(ox - x) < 72 && Math.abs(oy - top) < 28) top -= 30;
+      if (Math.abs(ox - left) < 84 && Math.abs(oy - top) < 32) top -= 34;
     }
-    el.style.left = `${x}px`;
+    if (top > hudFloor) top = hudFloor;
+    if (top < 112) top = 112;
+    el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.color = color;
     this.floatLayer.appendChild(el);
-    window.setTimeout(() => el.remove(), 800);
+    window.setTimeout(() => el.remove(), 1050);
   }
 
   result(opts: {
@@ -554,6 +570,7 @@ export class GameUI {
     const stars = opts.stars
       ? `<div class="result-stars">${[1, 2, 3].map((n) => `<span class="${n <= (opts.stars ?? 0) ? 'on' : ''}">★</span>`).join('')}</div>`
       : '';
+    document.body.classList.add('result-open');
     this.root.innerHTML = `
       <div class="screen solid overlay interactive result ${opts.win ? 'win' : 'lose'}">
         <div class="sheet result-sheet meta-sheet">
@@ -579,7 +596,8 @@ export class GameUI {
     const starNodes = [...this.root.querySelectorAll('.result-stars span.on')];
     starNodes.forEach((node, index) => {
       node.classList.remove('show');
-      window.setTimeout(() => node.classList.add('show'), 160 + index * 180);
+      if (this.reducedMotion) node.classList.add('show');
+      else window.setTimeout(() => node.classList.add('show'), 160 + index * 180);
     });
     const coinWord = t(lang, 'gained');
     const coinLine = [...this.root.querySelectorAll('.result-lines p')].find((node) => node.textContent?.includes(coinWord) || node.textContent?.includes('金币') || node.textContent?.includes('Coins'));

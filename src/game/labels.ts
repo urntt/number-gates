@@ -49,7 +49,7 @@ export function paintKeepBadge(
   roundRect(ctx, 10, 18, w - 20, h - 36, 42);
   ctx.stroke();
   ctx.fillStyle = opts.fg;
-  let size = text.length > 8 ? 78 : text.length > 4 ? 96 : 118;
+  let size = text.length > 8 ? 92 : text.length > 4 ? 108 : 124;
   ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
   while (size > 48 && ctx.measureText(text).width > w - 48) {
     size -= 2;
@@ -218,7 +218,7 @@ export function paintGate(label: LabelTexture, gate: GateDef, hits: number, far 
   const colors = gatePalette(gate, hits);
   const cue = gateCue(gate, hits);
   if (gate.op === 'weapon') {
-    paintWeaponLabel(label, formatGateLabel(gate, hits, gateLang), colors, cue, far);
+    paintWeaponLabel(label, formatGateLabel(gate, hits, gateLang), gate.weapon ?? 'spread', colors, cue, far);
     return;
   }
   paintLabel(label, formatGateLabel(gate, hits, gateLang), {
@@ -233,6 +233,7 @@ export function paintGate(label: LabelTexture, gate: GateDef, hits: number, far 
 function paintWeaponLabel(
   label: LabelTexture,
   name: string,
+  weapon: string,
   colors: { bg: string; fg: string; accent: string },
   cue: 'good' | 'bad' | 'power' | 'gold',
   far = false,
@@ -249,42 +250,70 @@ function paintWeaponLabel(
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
   ctx.save();
-  roundRect(ctx, 16, 16, w - 32, h - 32, 48);
+  roundRect(ctx, 28, 28, w - 56, h - 56, 36);
   ctx.clip();
   ctx.fillStyle = colors.fg;
   if (gateColorblind && cue === 'power') {
-    const cueW = far ? 28 : 22;
+    const cueW = far ? 26 : 20;
     ctx.beginPath();
     ctx.moveTo(w * 0.5, h * 0.2);
-    ctx.lineTo(w * 0.5 + cueW, h * 0.255);
-    ctx.lineTo(w * 0.5, h * 0.31);
-    ctx.lineTo(w * 0.5 - cueW, h * 0.255);
+    ctx.lineTo(w * 0.5 + cueW, h * 0.245);
+    ctx.lineTo(w * 0.5, h * 0.29);
+    ctx.lineTo(w * 0.5 - cueW, h * 0.245);
     ctx.closePath();
     ctx.fill();
   }
-  const iconY = h * 0.46;
-  ctx.fillRect(w * 0.3, iconY - 8, w * 0.26, 16);
-  ctx.fillRect(w * 0.54, iconY - 14, w * 0.1, 28);
-  ctx.beginPath();
-  ctx.moveTo(w * 0.35, iconY + 8);
-  ctx.lineTo(w * 0.43, iconY + 30);
-  ctx.lineTo(w * 0.27, iconY + 30);
-  ctx.closePath();
-  ctx.fill();
-  let nameSize = name.length > 4 ? 84 : 108;
+  paintWeaponIcon(ctx, weapon, w, h * 0.42);
+  let nameSize = name.length > 4 ? 78 : 96;
   ctx.font = `bold ${nameSize}px "Noto Sans SC", sans-serif`;
-  while (nameSize > 52 && ctx.measureText(name).width > w - 96) {
+  while (nameSize > 48 && ctx.measureText(name).width > w - 120) {
     nameSize -= 2;
     ctx.font = `bold ${nameSize}px "Noto Sans SC", sans-serif`;
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 12;
+  ctx.lineWidth = 10;
   ctx.strokeStyle = 'rgba(0,0,0,0.72)';
-  ctx.strokeText(name, w / 2, h * 0.7);
-  ctx.fillText(name, w / 2, h * 0.7);
+  ctx.strokeText(name, w / 2, h * 0.68);
+  ctx.fillText(name, w / 2, h * 0.68);
   ctx.restore();
   texture.needsUpdate = true;
+}
+
+function paintWeaponIcon(ctx: CanvasRenderingContext2D, weapon: string, w: number, iconY: number): void {
+  const gun = (x: number, scale: number) => {
+    ctx.fillRect(x, iconY - 7 * scale, 78 * scale, 14 * scale);
+    ctx.fillRect(x + 70 * scale, iconY - 12 * scale, 22 * scale, 24 * scale);
+    ctx.beginPath();
+    ctx.moveTo(x + 16 * scale, iconY + 7 * scale);
+    ctx.lineTo(x + 34 * scale, iconY + 26 * scale);
+    ctx.lineTo(x + 4 * scale, iconY + 26 * scale);
+    ctx.closePath();
+    ctx.fill();
+  };
+  if (weapon === 'spread') {
+    gun(w * 0.22, 0.72);
+    gun(w * 0.5, 0.72);
+    return;
+  }
+  if (weapon === 'pierce') {
+    ctx.fillRect(w * 0.28, iconY - 6, w * 0.34, 12);
+    ctx.beginPath();
+    ctx.moveTo(w * 0.62, iconY - 16);
+    ctx.lineTo(w * 0.74, iconY);
+    ctx.lineTo(w * 0.62, iconY + 16);
+    ctx.closePath();
+    ctx.fill();
+    return;
+  }
+  if (weapon === 'blast') {
+    ctx.fillRect(w * 0.26, iconY - 10, w * 0.36, 20);
+    ctx.beginPath();
+    ctx.arc(w * 0.66, iconY, 16, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  gun(w * 0.32, 1);
 }
 
 function paintStripes(ctx: CanvasRenderingContext2D, w: number, h: number): void {
