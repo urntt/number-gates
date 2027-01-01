@@ -9,11 +9,35 @@ import { achievementCopy, effectParts, heroCopy, t, upgradeCopy, type Lang } fro
 import type { QualityId, SaveData } from '../logic/types.ts';
 import type { WorldSnapshot } from './world.ts';
 
+interface CoinFlight {
+  el: HTMLDivElement;
+  delay: number;
+  age: number;
+  sx: number;
+  sy: number;
+  cx: number;
+  cy: number;
+  tx: number;
+  ty: number;
+  trailAt: number;
+}
+
+interface CoinTrail {
+  el: HTMLDivElement;
+  age: number;
+}
+
 export class GameUI {
   readonly root: HTMLElement;
   private floatLayer: HTMLElement | null = null;
   private lang: Lang = 'zh';
   private reducedMotion = false;
+  private flights: CoinFlight[] = [];
+  private trails: CoinTrail[] = [];
+  private bumpAge = 1;
+  private bossIn = 1;
+  private bossLive = false;
+  private resultIn = 1;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -31,7 +55,72 @@ export class GameUI {
   clear(): void {
     this.root.innerHTML = '';
     this.floatLayer = null;
+    this.flights = [];
+    this.trails = [];
+    this.bossLive = false;
+    this.bossIn = 1;
+    this.resultIn = 1;
     document.body.classList.remove('result-open');
+  }
+
+  tick(dt: number): void {
+    const step = Math.max(0, dt);
+    if (this.bossLive && this.bossIn < 1) {
+      this.bossIn = Math.min(1, this.bossIn + step / 0.55);
+      this.paintBoss();
+    }
+    if (this.resultIn < 1) {
+      this.resultIn = Math.min(1, this.resultIn + step / 0.7);
+      this.paintResult();
+    }
+    if (this.bumpAge < 1) {
+      this.bumpAge = Math.min(1, this.bumpAge + step / 0.42);
+      this.paintBump();
+    }
+    for (const trail of this.trails) {
+      trail.age += step;
+      const fade = Math.max(0, 1 - trail.age / 0.36);
+      trail.el.style.opacity = `${fade}`;
+      trail.el.style.transform = `scale(${0.35 + fade * 0.65})`;
+    }
+    this.trails = this.trails.filter((trail) => {
+      if (trail.age < 0.36) return true;
+      trail.el.remove();
+      return false;
+    });
+    const keep: CoinFlight[] = [];
+    for (const flight of this.flights) {
+      flight.age += step;
+      if (flight.age < flight.delay) {
+        flight.el.style.opacity = '0';
+        keep.push(flight);
+        continue;
+      }
+      const t = Math.min(1, (flight.age - flight.delay) / 0.64);
+      const u = 1 - t;
+      const px = u * u * flight.sx + 2 * u * t * flight.cx + t * t * flight.tx;
+      const py = u * u * flight.sy + 2 * u * t * flight.cy + t * t * flight.ty;
+      flight.el.style.opacity = `${1 - t * 0.12}`;
+      flight.el.style.left = `${px}px`;
+      flight.el.style.top = `${py}px`;
+      flight.el.style.transform = `scale(${1.18 - t * 0.28}) rotate(${t * 220}deg)`;
+      if (flight.age - flight.trailAt > 0.02) {
+        flight.trailAt = flight.age;
+        const trail = document.createElement('div');
+        trail.className = 'coin-trail';
+        trail.style.left = `${px}px`;
+        trail.style.top = `${py}px`;
+        trail.style.opacity = '1';
+        this.root.appendChild(trail);
+        this.trails.push({ el: trail, age: 0 });
+      }
+      if (t < 1) keep.push(flight);
+      else {
+        flight.el.remove();
+        this.bumpCoins();
+      }
+    }
+    this.flights = keep;
   }
 
   menu(
@@ -349,63 +438,73 @@ export class GameUI {
   }
 
   flyCoin(x: number, y: number, delay = 0, slot = 0): void {
-    const host = this.root;
-    const chip = document.getElementById('hud-coins-chip');
-    const bump = () => {
-      if (!chip) return;
-      chip.classList.remove('coin-bump');
-      void chip.offsetWidth;
-      chip.classList.add('coin-bump');
-    };
     if (this.reducedMotion) {
-      bump();
+      this.bumpCoins();
       return;
     }
-    const launch = () => {
-      const coin = document.createElement('div');
-      coin.className = 'coin-fly';
-      coin.textContent = '●';
-      host.appendChild(coin);
-      const rect = chip?.getBoundingClientRect();
-      const hostRect = host.getBoundingClientRect();
-      const sx = x + (slot - 1.5) * 34 + (Math.random() - 0.5) * 16;
-      const sy = y - 18 - Math.random() * 36;
-      const tx = rect ? rect.left + rect.width / 2 - hostRect.left : sx;
-      const ty = rect ? rect.top + rect.height / 2 - hostRect.top : sy - 80;
-      const cx = (sx + tx) / 2 + (tx >= sx ? 78 : -78) + (Math.random() - 0.5) * 40;
-      const cy = Math.min(sy, ty) - 120 - Math.random() * 50;
-      const start = performance.now();
-      let trailAt = 0;
-      const step = (now: number) => {
-        const t = Math.min(1, (now - start) / 680);
-        const u = 1 - t;
-        const px = u * u * sx + 2 * u * t * cx + t * t * tx;
-        const py = u * u * sy + 2 * u * t * cy + t * t * ty;
-        coin.style.left = `${px}px`;
-        coin.style.top = `${py}px`;
-        coin.style.transform = `scale(${1.18 - t * 0.28}) rotate(${t * 220}deg)`;
-        coin.style.opacity = `${1 - t * 0.12}`;
-        if (now - trailAt > 36) {
-          trailAt = now;
-          const trail = document.createElement('div');
-          trail.className = 'coin-trail';
-          trail.style.left = `${px}px`;
-          trail.style.top = `${py}px`;
-          host.appendChild(trail);
-          window.setTimeout(() => trail.remove(), 280);
-        }
-        if (t < 1) requestAnimationFrame(step);
-        else {
-          coin.remove();
-          bump();
-        }
-      };
-      coin.style.left = `${sx}px`;
-      coin.style.top = `${sy}px`;
-      requestAnimationFrame(step);
-    };
-    if (delay > 0) window.setTimeout(launch, delay);
-    else launch();
+    const chip = document.getElementById('hud-coins-chip');
+    const coin = document.createElement('div');
+    coin.className = 'coin-fly';
+    coin.textContent = '●';
+    this.root.appendChild(coin);
+    const rect = chip?.getBoundingClientRect();
+    const hostRect = this.root.getBoundingClientRect();
+    const lane = slot % 6;
+    const sx = x + (lane - 2.5) * 52 + (Math.random() - 0.5) * 18;
+    const sy = y - 42 - lane * 14 - Math.random() * 28;
+    const tx = rect ? rect.left + rect.width / 2 - hostRect.left : sx;
+    const ty = rect ? rect.top + rect.height / 2 - hostRect.top : sy - 80;
+    const cx = (sx + tx) / 2 + (tx >= sx ? 78 : -78) + (Math.random() - 0.5) * 40;
+    const cy = Math.min(sy, ty) - 120 - Math.random() * 50;
+    coin.style.left = `${sx}px`;
+    coin.style.top = `${sy}px`;
+    coin.style.opacity = delay > 0 ? '0' : '1';
+    this.flights.push({
+      el: coin,
+      delay: delay / 1000,
+      age: 0,
+      sx,
+      sy,
+      cx,
+      cy,
+      tx,
+      ty,
+      trailAt: 0,
+    });
+  }
+
+  private bumpCoins(): void {
+    this.bumpAge = 0;
+    this.paintBump();
+  }
+
+  private paintBump(): void {
+    const chip = document.getElementById('hud-coins-chip');
+    if (!chip) return;
+    const t = this.bumpAge;
+    const punch = t < 0.35 ? t / 0.35 : 1 - (t - 0.35) / 0.65;
+    const scale = 1 + Math.max(0, punch) * 0.28;
+    chip.style.transform = `scale(${scale})`;
+    chip.style.boxShadow = punch > 0.05 ? `0 0 0 3px rgba(245, 197, 66, ${0.9 * punch}), 0 0 22px rgba(245, 197, 66, ${0.75 * punch})` : 'none';
+  }
+
+  private paintBoss(): void {
+    const bossWrap = document.getElementById('boss-wrap');
+    if (!bossWrap) return;
+    const t = this.bossIn;
+    bossWrap.style.opacity = `${t}`;
+    bossWrap.style.transform = `translateY(${(1 - t) * -12}px)`;
+  }
+
+  private paintResult(): void {
+    const overlay = this.root.querySelector<HTMLElement>('.screen.overlay.result');
+    const sheet = this.root.querySelector<HTMLElement>('.result-sheet');
+    const t = this.resultIn;
+    if (overlay) overlay.style.background = `rgba(6, 12, 24, ${0.04 + t * 0.38})`;
+    if (sheet) {
+      sheet.style.opacity = `${Math.min(1, t * 1.35)}`;
+      sheet.style.transform = `translateY(${(1 - t) * 18}px) scale(${0.98 + t * 0.02})`;
+    }
   }
 
   private pumpToasts(): void {
@@ -524,12 +623,21 @@ export class GameUI {
     const bossWrap = document.getElementById('boss-wrap');
     if (bossWrap) {
       if (snap.bossHp !== null && snap.bossMax) {
+        if (!this.bossLive) {
+          this.bossLive = true;
+          this.bossIn = this.reducedMotion ? 1 : 0;
+        }
         bossWrap.classList.remove('hidden');
+        this.paintBoss();
         const bossBar = document.getElementById('boss-bar');
         if (bossBar) bossBar.style.width = `${Math.max(0, (snap.bossHp / snap.bossMax) * 100)}%`;
         setText('boss-name', `${t(lang, 'castle')} ${Math.ceil(snap.bossHp)} / ${Math.ceil(snap.bossMax)}`);
       } else {
+        this.bossLive = false;
+        this.bossIn = 1;
         bossWrap.classList.add('hidden');
+        bossWrap.style.opacity = '';
+        bossWrap.style.transform = '';
       }
     }
     const extra =
@@ -586,6 +694,7 @@ export class GameUI {
       ? `<div class="result-stars">${[1, 2, 3].map((n) => `<span class="${n <= (opts.stars ?? 0) ? 'on' : ''}">★</span>`).join('')}</div>`
       : '';
     document.body.classList.add('result-open');
+    this.resultIn = this.reducedMotion ? 1 : 0;
     this.root.innerHTML = `
       <div class="screen solid overlay interactive result ${opts.win ? 'win' : 'lose'}">
         <div class="sheet result-sheet meta-sheet">
@@ -603,6 +712,7 @@ export class GameUI {
         </div>
       </div>`;
     this.bind({ primary: opts.onPrimary, menu: opts.onMenu });
+    this.paintResult();
     this.animateResult(opts.lines);
   }
 

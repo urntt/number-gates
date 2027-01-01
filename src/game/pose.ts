@@ -42,25 +42,36 @@ export function animatedSoldierMaterial(opts: {
         '#include <begin_vertex>',
         `#include <begin_vertex>
         float gait = aGait * (1.0 - aDeath);
-        float stride = sin(uTime * 9.6 + aPhase) * gait;
-        float bob = abs(sin(uTime * 9.6 + aPhase)) * 0.52 * gait;
+        float stride = sin(uTime * 6.4 + aPhase) * gait;
+        float bob = abs(sin(uTime * 6.4 + aPhase)) * 0.28 * gait;
         bob += sin(uTime * 2.1 + aPhase) * 0.02 * (1.0 - gait);
         transformed.y += bob;
-        transformed = swingAround(transformed, vec3(0.0, 0.18, 0.0), gait * 0.34);
+        transformed.x += stride * 0.12 * gait;
+        transformed = swingAround(transformed, vec3(0.0, 0.18, 0.0), gait * 0.46);
         if (part > 0.5 && part < 1.5) {
-          transformed = swingAround(transformed, vec3(-0.12, 0.34, 0.0), stride * 1.85);
-          transformed.y += max(stride, 0.0) * 0.28;
-          transformed.x -= 0.08 + max(stride, 0.0) * 0.1;
-          transformed.z += stride * 0.28;
+          transformed = swingAround(transformed, vec3(-0.12, 0.38, 0.0), stride * 1.95);
+          transformed.y += max(stride, 0.0) * 0.96;
+          transformed.x -= 0.16 + max(stride, 0.0) * 1.02;
+          transformed.z += stride * 0.46;
         }
         if (part > 1.5 && part < 2.5) {
-          transformed = swingAround(transformed, vec3(0.12, 0.34, 0.0), -stride * 1.85);
-          transformed.y += max(-stride, 0.0) * 0.28;
-          transformed.x += 0.08 + max(-stride, 0.0) * 0.1;
+          transformed = swingAround(transformed, vec3(0.12, 0.38, 0.0), -stride * 1.95);
+          transformed.y += max(-stride, 0.0) * 0.96;
+          transformed.x += 0.16 + max(-stride, 0.0) * 1.02;
+          transformed.z -= stride * 0.46;
+        }
+        if (part > 2.5 && part < 3.5) {
+          transformed = swingAround(transformed, vec3(-0.28, 0.62, 0.0), -stride * 1.55);
+          transformed.x -= 0.14 + max(-stride, 0.0) * 0.9;
+          transformed.y += abs(stride) * 0.2;
           transformed.z -= stride * 0.28;
         }
-        if (part > 2.5 && part < 3.5) transformed = swingAround(transformed, vec3(-0.28, 0.62, 0.0), -stride * 1.7);
-        if (part > 3.5 && part < 4.5) transformed = swingAround(transformed, vec3(0.28, 0.62, 0.0), stride * 1.55 - aRecoil * 0.7);
+        if (part > 3.5 && part < 4.5) {
+          transformed = swingAround(transformed, vec3(0.28, 0.62, 0.0), stride * 1.45 - aRecoil * 0.7);
+          transformed.x += 0.14 + max(stride, 0.0) * 0.9;
+          transformed.y += abs(stride) * 0.2;
+          transformed.z += stride * 0.28;
+        }
         if (part > 4.5) transformed = swingAround(transformed, vec3(0.28, 0.5, 0.08), -aRecoil * 0.95);
         transformed.z -= aRecoil * 0.16;
         transformed.z += gait * 0.06;

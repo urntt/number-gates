@@ -362,8 +362,9 @@ export class Game {
     const pauseNow = this.input.pausePressed();
     if (pauseNow && !this.pauseLatch && this.world && !this.paused) this.pause();
     this.pauseLatch = pauseNow;
-    if (this.world && this.resultOpen) {
+    if (this.world && this.resultOpen && !this.paused) {
       this.world.holdVictory(frameDt);
+      this.ui.tick(frameDt);
       this.scene.follow(this.world.x, this.world.z, frameDt, this.world.army.count, this.world.focusZ(), 0, true, false, false);
     } else if (this.world && !this.paused) {
       let remaining = frameDt;
@@ -385,6 +386,7 @@ export class Game {
         const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
         this.ui.flyCoin(p.x, p.y, index * 45, index);
       });
+      this.ui.tick(frameDt);
       for (const cue of this.world.takeSfx()) this.playCue(cue);
       this.audio.setMood(snap.bossHp !== null ? 'boss' : 'fight');
       this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing(), this.world.laneNarrow());
@@ -585,8 +587,11 @@ export class Game {
           if (this.world.finished || this.world.failed) break;
           this.world.update(1 / 60, 0, false, 0);
         }
-        const snap = this.world.snapshot();
-        this.ui.updateHud(snap);
+        let snap = this.world.snapshot();
+        if (snap.finished && !snap.failed) this.finishRun(true);
+        if (this.resultOpen) this.world.holdVictory(count / 60);
+        snap = this.world.snapshot();
+        if (!this.resultOpen) this.ui.updateHud(snap);
         const rect = this.stage.getBoundingClientRect();
         for (const floater of this.world.takeFloaters()) {
           const p = this.scene.project(floater.x, floater.y, floater.z, rect.width, rect.height);
@@ -596,7 +601,8 @@ export class Game {
           const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
           this.ui.flyCoin(p.x, p.y, index * 45, index);
         });
-        this.scene.follow(this.world.x, this.world.z, 1 / 20, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing(), this.world.laneNarrow());
+        this.ui.tick(count / 60);
+        this.scene.follow(this.world.x, this.world.z, 1 / 20, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating || this.resultOpen, this.world.collapsing(), this.world.laneNarrow());
         this.scene.render();
         return snap;
       },

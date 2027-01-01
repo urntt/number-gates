@@ -88,7 +88,7 @@ export function layoutArmy(
   const dir = opts.depthDir ?? -1;
   const groups: Record<TierId, number[]> = { basic: [], heavy: [], mech: [], giant: [] };
   members.forEach((member, index) => groups[member.tier].push(index));
-  const width = Math.min(opts.maxWidth, 5.8);
+  const width = Math.min(opts.maxWidth, 7.2);
 
   let depth = 0;
   depth = placeBand(members, slots, groups.heavy, originX, originZ, dir, depth, width, 0);
@@ -129,7 +129,10 @@ export function layoutArmy(
     const span = Math.abs(front - back);
     if (span > maxDepth) {
       const scale = maxDepth / span;
-      for (const slot of slots) slot.z = front + (slot.z - front) * scale;
+      const packed = slots.map((slot) => ({ x: slot.x, z: front + (slot.z - front) * scale }));
+      if (width < 3.2 || slotsClearOfBodies(members, packed)) {
+        for (let i = 0; i < slots.length; i += 1) slots[i]!.z = packed[i]!.z;
+      }
     }
   }
   return slots;
@@ -152,7 +155,7 @@ function placeBand(
   let width = 0;
   const flush = () => {
     if (row.length === 0) return;
-    const total = row.reduce((sum, index) => sum + unitFootprint(members[index]!), 0) + Math.max(0, row.length - 1) * 0.16;
+    const total = row.reduce((sum, index) => sum + unitFootprint(members[index]!), 0) + Math.max(0, row.length - 1) * 0.36;
     let cursor = -total / 2;
     const rowDepth = Math.max(...row.map((index) => unitRadius(members[index]!) * 2.85));
     for (const index of row) {
@@ -161,7 +164,7 @@ function placeBand(
         x: originX + cursor + foot / 2 + stagger,
         z: originZ + dir * depth,
       };
-      cursor += foot + 0.16;
+      cursor += foot + 0.36;
     }
     depth += rowDepth;
     row = [];
@@ -169,9 +172,9 @@ function placeBand(
   };
   for (const index of ids) {
     const foot = unitFootprint(members[index]!);
-    if (row.length > 0 && width + foot + 0.16 > maxWidth) flush();
+    if (row.length > 0 && width + foot + 0.36 > maxWidth) flush();
     row.push(index);
-    width += foot + 0.16;
+    width += foot + 0.36;
   }
   flush();
   return depth;

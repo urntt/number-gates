@@ -330,7 +330,7 @@ export class World {
     );
     this.blobs = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(0.72, 0.46),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.22, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.16, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -390,11 +390,11 @@ export class World {
 
   private burstCoins(x: number, y: number, z: number, count: number): void {
     for (let i = 0; i < count; i += 1) {
-      const spread = count > 6 ? 1.8 : 0.7;
+      const spread = count > 6 ? 3.4 : 1.1;
       this.coinBursts.push({
         x: x + (Math.random() - 0.5) * spread,
-        y: y + Math.random() * (count > 6 ? 1.6 : 0.45),
-        z: z + (Math.random() - 0.5) * spread * 0.45,
+        y: y + Math.random() * (count > 6 ? 2.2 : 0.55),
+        z: z + (Math.random() - 0.5) * spread * 0.4,
       });
     }
   }
@@ -403,10 +403,10 @@ export class World {
     this.time += dt;
     const keep = this.bosses[this.bosses.length - 1];
     const limit = (keep?.z ?? this.z) + 2.2;
-    this.z = Math.min(limit, this.z + ARMY_SPEED * 0.16 * dt);
+    this.z = Math.min(limit, this.z + ARMY_SPEED * 0.28 * dt);
     this.updateDebris(dt);
-    this.tickVictoryConfetti(dt, keep?.z ?? this.z);
-    if (!this.reducedMotion && Math.random() < 0.08) this.spawnVictoryFireworks((keep?.z ?? this.z) + 1.2);
+    this.tickVictoryConfetti(dt, this.z + 2.4);
+    if (!this.reducedMotion && Math.random() < 0.08) this.spawnVictoryFireworks(this.z + 6.2);
     this.particles.update(dt);
     this.smoke.update(dt);
     this.syncVisuals();
@@ -439,7 +439,7 @@ export class World {
   debugKeep(): unknown {
     const boss = this.bosses[this.bosses.length - 1];
     if (!boss) return null;
-    const names = ['gate-door', 'gate-door-arch', 'arch-cap', 'arch-tympanum', 'door-back', 'arch-interior', 'arch', 'wall', 'gatehouse'];
+    const names = ['gate-door', 'gate-door-arch', 'arch-cap', 'arch-tympanum', 'door-back', 'arch-interior', 'arch', 'wall', 'gatehouse', 'tower-l', 'tower-r'];
     const nodes = names.map((name) => {
       const node = boss.mesh.getObjectByName(name);
       if (!node) return { name, missing: true };
@@ -447,7 +447,18 @@ export class World {
       node.getWorldPosition(world);
       return { name, visible: node.visible, world: world.toArray().map((n) => Number(n.toFixed(2))), children: node.children.length };
     });
-    return { hp: boss.hp, stage: boss.stage, z: boss.z, armyZ: this.z, nodes };
+    return {
+      hp: boss.hp,
+      stage: boss.stage,
+      z: boss.z,
+      armyZ: this.z,
+      collapse: boss.collapse,
+      dead: boss.dead,
+      toppled: Boolean(boss.mesh.userData.toppled),
+      shattered: Boolean(boss.mesh.userData.shattered),
+      debris: this.debris.length,
+      nodes,
+    };
   }
 
   snapshot(): WorldSnapshot {
@@ -628,10 +639,10 @@ export class World {
       const keep = this.bosses[this.bosses.length - 1];
       const limit = (keep?.z ?? this.z) + 2.6;
       this.z = Math.min(limit, this.z + ARMY_SPEED * 0.34 * dt);
-      this.tickVictoryConfetti(dt, keep?.z ?? this.z);
+      this.tickVictoryConfetti(dt, this.z + 2.4);
       if (!this.reducedMotion && Math.random() < 0.1) this.spawnVictoryFireworks((keep?.z ?? this.z) + 1.2);
       if (this.victoryBeat <= 0) this.finished = true;
-      this.aura.position.set(this.x, 0.05, this.z + 2.35);
+      this.aura.position.set(this.x, 0.05, this.z + 3.45);
       this.aura.scale.setScalar(1.7 + Math.sin(this.time * 4) * 0.06);
       this.aura.visible = this.army.count > 0;
       this.bullets.length = 0;
@@ -704,7 +715,7 @@ export class World {
       }
     }
     this.hidePassedProps();
-    this.aura.position.set(this.x, 0.05, this.z + 2.35);
+    this.aura.position.set(this.x, 0.05, this.z + 3.45);
     const auraPulse = this.reducedMotion ? 1.62 : 1.62 + Math.sin(this.time * 3.4) * 0.08;
     this.aura.scale.setScalar(auraPulse);
     this.aura.rotation.z = this.reducedMotion ? 0 : this.time * 0.35;
@@ -1494,7 +1505,7 @@ export class World {
           this.beginCollapse(boss);
           this.kills += 10;
           this.coins += 12;
-          this.burstCoins(0, 2.4, boss.z, 14);
+          this.burstCoins(0, 2.8, boss.z, 18);
           if (this.mode === 'endless') this.miniBosses += 1;
           this.float(0, 3, boss.z, t(gateLang(), 'castleDown'), '#f5c542');
           this.particles.burst(0, 1.8, boss.z, '#f5c542', 28, 3.4);
@@ -1600,10 +1611,6 @@ export class World {
           if (fire) fire.visible = true;
           const crackA = boss.mesh.getObjectByName('crack-a');
           if (crackA) crackA.visible = true;
-          const crackE = boss.mesh.getObjectByName('crack-e');
-          if (crackE) crackE.visible = true;
-          const crackF = boss.mesh.getObjectByName('crack-f');
-          if (crackF) crackF.visible = true;
         }
         const merlon = boss.mesh.getObjectByName(stage === 1 ? 'merlon-1' : 'merlon-5');
         if (merlon) merlon.visible = false;
@@ -1611,11 +1618,13 @@ export class World {
         if (merlonB) merlonB.visible = false;
         const smoke = boss.mesh.getObjectByName('smoke');
         if (smoke) smoke.visible = false;
-        for (let i = 0; i < 3; i += 1) {
-          const chunk = boss.mesh.getObjectByName(`chunk-${stage === 1 ? i : i + 3}`);
-          if (!chunk) continue;
-          chunk.visible = true;
-          chunk.userData.fall = 1;
+        if (stage === 1) {
+          for (let i = 0; i < 3; i += 1) {
+            const chunk = boss.mesh.getObjectByName(`chunk-${i}`);
+            if (!chunk) continue;
+            chunk.visible = true;
+            chunk.userData.fall = 1;
+          }
         }
       }
       for (let i = 0; i < 6; i += 1) {
@@ -1928,14 +1937,14 @@ export class World {
     const armySlots = layoutArmy(
       units.map((unit) => ({ tier: unit.tier, scale: tierScale(unit.tier) })),
       this.x,
-      this.z - 0.95,
-      { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 5.8, depthDir: -1, maxDepth: lane ? 5.2 : 6.4 },
+      this.z - 1.85,
+      { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 7.0, depthDir: -1, maxDepth: lane ? 5.6 : 8.6 },
     );
     this.hero.visible = this.army.count > 0 && !this.failed;
-    const heroStride = this.reducedMotion ? 0 : Math.sin(this.time * 9.6);
-    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.42;
-    this.hero.position.set(this.x, heroBob, this.z + 2.35);
-    this.hero.rotation.set(this.reducedMotion ? 0 : -0.22, Math.PI, heroStride * 0.06);
+    const heroStride = this.reducedMotion ? 0 : Math.sin(this.time * 6.4);
+    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.52;
+    this.hero.position.set(this.x, heroBob, this.z + 3.45);
+    this.hero.rotation.set(this.reducedMotion ? 0 : -0.32, Math.PI, heroStride * 0.12);
     this.hero.scale.setScalar(1.46);
     units.forEach((unit, i) => {
       const mesh = this.soldierMeshes[unit.tier];
@@ -1944,7 +1953,7 @@ export class World {
       const place = armySlots[i];
       if (slot >= mesh.count || !place) return;
       const scale = tierScale(unit.tier);
-      const stride = Math.sin(this.time * (cheering ? 7.6 : 9.6) + i * 0.91);
+      const stride = Math.sin(this.time * (cheering ? 5.6 : 6.4) + i * 0.91);
       const wobble = Math.sin(this.z * 3.1 + i) * 0.03;
       const sway = Math.sin(this.z * 2.4 + i * 0.7) * 0.04;
       const beat = clashing ? Math.sin(this.z * 11 + i * 0.7) : cheering ? Math.sin(this.time * 8.2 + i * 0.91) : 0;
@@ -1952,24 +1961,25 @@ export class World {
       const collapse = clashing && front ? this.clashPulse : 0;
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
-      const hop = cheering ? Math.abs(beat) * 0.42 : 0;
-      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.36 : 0.5);
+      const hop = cheering ? Math.abs(beat) * 0.34 : 0;
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.46 : 0.62);
       const clear = place.x + sway;
       this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
-      const lean = this.reducedMotion ? 0 : cheering ? -0.16 : -0.24;
+      const lean = this.reducedMotion ? 0 : cheering ? -0.2 : -0.3;
       this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : lean - this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.1 + stride * 0.05 + collapse * 0.2);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(slot, this.dummy.matrix);
       setPose(mesh, slot, i * 0.91, this.reducedMotion ? 0 : clashing ? 0.4 : cheering ? 0.92 : 1, this.recoil, 0);
-      const shadowSlide = this.view.shadowsOn ? 0.42 : 0;
-      this.dummy.position.set(clear + shadowSlide, 0.035, place.z - shadowSlide * 0.7);
-      this.dummy.scale.set(scale * (this.view.shadowsOn ? 0.72 : 1.15), scale * (this.view.shadowsOn ? 0.55 : 0.85), 1);
-      this.dummy.rotation.set(-Math.PI / 2, 0, 0);
-      this.dummy.updateMatrix();
-      if (blob < this.blobs.count) {
-        this.blobs.setMatrixAt(blob, this.dummy.matrix);
-        blob += 1;
+      if (!this.view.shadowsOn) {
+        this.dummy.position.set(clear, 0.035, place.z);
+        this.dummy.scale.set(scale * 1.15, scale * 0.85, 1);
+        this.dummy.rotation.set(-Math.PI / 2, 0, 0);
+        this.dummy.updateMatrix();
+        if (blob < this.blobs.count) {
+          this.blobs.setMatrixAt(blob, this.dummy.matrix);
+          blob += 1;
+        }
       }
     });
     for (const tier of TIER_LIST) {
@@ -2086,14 +2096,16 @@ export class World {
     this.hideRest(this.playerShots, pi);
     this.hideRest(this.playerCores, pi);
     this.hideRest(this.enemyShots, ei);
-    for (const foe of this.foes) {
-      if (foe.count <= 0 || blob >= this.blobs.count) continue;
-      this.dummy.position.set(foe.x, 0.03, foe.z);
-      this.dummy.scale.set(1.8, 1.2, 1);
-      this.dummy.rotation.set(-Math.PI / 2, 0, 0);
-      this.dummy.updateMatrix();
-      this.blobs.setMatrixAt(blob, this.dummy.matrix);
-      blob += 1;
+    if (!this.view.shadowsOn) {
+      for (const foe of this.foes) {
+        if (foe.count <= 0 || blob >= this.blobs.count) continue;
+        this.dummy.position.set(foe.x, 0.03, foe.z);
+        this.dummy.scale.set(1.8, 1.2, 1);
+        this.dummy.rotation.set(-Math.PI / 2, 0, 0);
+        this.dummy.updateMatrix();
+        this.blobs.setMatrixAt(blob, this.dummy.matrix);
+        blob += 1;
+      }
     }
     this.hideRest(this.blobs, blob);
     this.syncBeam();
@@ -2181,11 +2193,12 @@ export class World {
       const large = i < 8;
       const mesh = new THREE.Mesh(stoneGeometry(i, large), i % 3 === 0 ? pale : i % 2 === 0 ? stone : dark);
       mesh.castShadow = true;
-      mesh.position.set((Math.random() - 0.5) * 4.8, 1.2 + Math.random() * 3.1, boss.z + (Math.random() - 0.5) * 1.8);
+      const side = i % 2 === 0 ? -1 : 1;
+      mesh.position.set(side * (3.9 + Math.random() * 0.7), 1.2 + Math.random() * 3.1, boss.z + (Math.random() - 0.5) * 1.8);
       this.root.add(mesh);
       this.debris.push({
         mesh,
-        vx: (Math.random() < 0.5 ? -1 : 1) * (2.4 + Math.random() * (large ? 3.2 : 4.2)),
+        vx: side * (2.2 + Math.random() * (large ? 2.4 : 3.2)),
         vy: 3.8 + Math.random() * 4.6,
         vz: (Math.random() - 0.5) * 2.4,
         rx: (Math.random() - 0.5) * 7,
@@ -2265,19 +2278,19 @@ export class World {
     const towerR = boss.mesh.getObjectByName('tower-r');
     if (towerL) {
       towerL.visible = true;
-      towerL.rotation.x = fall * 0.28;
-      towerL.rotation.z = fall * 1.05;
-      towerL.position.x = -3.05 - fall * 0.85;
-      towerL.position.y = 0;
-      towerL.position.z = 0.35 + fall * 0.55;
+      towerL.rotation.x = fall * 0.18;
+      towerL.rotation.z = fall * 0.72;
+      towerL.position.x = -3.05 - fall * 0.7;
+      towerL.position.y = fall * 0.92;
+      towerL.position.z = 0.35 + fall * 0.4;
     }
     if (towerR) {
       towerR.visible = true;
-      towerR.rotation.x = fall * 0.24;
-      towerR.rotation.z = -fall * 1.08;
-      towerR.position.x = 3.05 + fall * 0.82;
-      towerR.position.y = 0;
-      towerR.position.z = 0.35 + fall * 0.5;
+      towerR.rotation.x = fall * 0.16;
+      towerR.rotation.z = -fall * 0.74;
+      towerR.position.x = 3.05 + fall * 0.68;
+      towerR.position.y = fall * 0.92;
+      towerR.position.z = 0.35 + fall * 0.38;
     }
   }
 
@@ -2302,22 +2315,22 @@ export class World {
       tower.getWorldPosition(origin);
       tower.visible = false;
       const side = name === 'tower-l' ? -1 : 1;
-      for (let i = 0; i < 9; i += 1) {
-        const mesh = new THREE.Mesh(stoneGeometry(i + 30, i < 3), i % 2 === 0 ? stone : pale);
+      for (let i = 0; i < 12; i += 1) {
+        const mesh = new THREE.Mesh(stoneGeometry(i + 30, i < 5), i % 2 === 0 ? stone : pale);
         mesh.castShadow = true;
-        mesh.scale.setScalar(1.35);
-        mesh.position.set(origin.x + side * (0.35 + (i % 3) * 0.22), 0.7 + (i % 4) * 0.32, origin.z + (i % 3) * 0.16);
+        mesh.scale.setScalar(3.1 + (i % 4) * 0.4);
+        mesh.position.set(origin.x + side * (0.2 + (i % 4) * 0.28), 1.6 + (i % 5) * 0.55, origin.z + (i % 3) * 0.22);
         mesh.rotation.set(i * 0.4, i * 0.3, i * 0.2);
         mesh.userData.fade = 1;
         this.root.add(mesh);
         this.debris.push({
           mesh,
-          vx: side * (2.4 + Math.random() * 2.8) + (Math.random() - 0.5),
-          vy: 3.1 + Math.random() * 3.2,
-          vz: (Math.random() - 0.5) * 1.8,
-          rx: (Math.random() - 0.5) * 8,
-          ry: (Math.random() - 0.5) * 8,
-          rz: (Math.random() - 0.5) * 8,
+          vx: side * (1.8 + Math.random() * 2.1) + (Math.random() - 0.5) * 0.7,
+          vy: 6.2 + Math.random() * 3.2,
+          vz: (Math.random() - 0.5) * 1.4,
+          rx: (Math.random() - 0.5) * 12,
+          ry: (Math.random() - 0.5) * 12,
+          rz: (Math.random() - 0.5) * 12,
           settled: false,
         });
       }
@@ -2338,7 +2351,7 @@ export class World {
   private spawnVictoryConfetti(z: number): void {
     if (this.reducedMotion) return;
     const palette = ['#f5c542', '#67e8f9', '#fb7185', '#fde68a', '#ffffff', '#86efac'];
-    for (let i = 0; i < 48; i += 1) {
+    for (let i = 0; i < 64; i += 1) {
       const spark = i % 3 === 0;
       const color = palette[i % palette.length]!;
       let mesh: THREE.Object3D;
@@ -2350,13 +2363,13 @@ export class World {
         mesh = glint;
       } else {
         const paper = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.16, 0.1),
-          new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.62, metalness: 0.04, emissive: color, emissiveIntensity: 0.12 }),
+          new THREE.PlaneGeometry(0.58, 0.34),
+          new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.18, emissive: color, emissiveIntensity: 0.55 }),
         );
         paper.castShadow = true;
         mesh = paper;
       }
-      mesh.position.set((Math.random() - 0.5) * 5.4, 3.4 + Math.random() * 2.6, z + (Math.random() - 0.3) * 3.4);
+      mesh.position.set((Math.random() - 0.5) * 7.4, 1.8 + Math.random() * 3.6, z + (Math.random() - 0.35) * 4.4);
       mesh.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
       this.root.add(mesh);
       this.confetti.push({
@@ -2372,7 +2385,7 @@ export class World {
 
   private tickVictoryConfetti(dt: number, z: number): void {
     if (this.reducedMotion) return;
-    if (this.confetti.length < 12) this.spawnVictoryConfetti(z);
+    if (this.confetti.length < 28) this.spawnVictoryConfetti(z);
     for (const bit of this.confetti) {
       bit.vy -= 2.4 * dt;
       bit.mesh.position.x += bit.vx * dt;
@@ -2397,12 +2410,12 @@ export class World {
       }
     }
     for (const bit of this.debris) {
-      if (Math.abs(bit.mesh.position.x) < 3.6) {
-        bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.15 : -4.15;
+      if (Math.abs(bit.mesh.position.x) < 3.85) {
+        bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.55 : -4.55;
       }
       if (bit.settled) {
         if (bit.mesh.userData.fade) {
-          bit.mesh.userData.fade = Math.max(0, bit.mesh.userData.fade - dt * 0.22);
+          bit.mesh.userData.fade = Math.max(0, bit.mesh.userData.fade - dt * 0.07);
           const fade = bit.mesh.userData.fade;
           bit.mesh.scale.setScalar(0.35 + fade * 0.65);
           bit.mesh.traverse((obj) => {
@@ -2413,36 +2426,36 @@ export class World {
           });
           if (fade <= 0.02) bit.mesh.visible = false;
         }
-        if (Math.abs(bit.mesh.position.x) < 3.2) {
-          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.7 : -3.7;
+        if (Math.abs(bit.mesh.position.x) < 3.7) {
+          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.45 : -4.45;
         }
         const keep = this.bosses[this.bosses.length - 1];
-        if (keep && Math.abs(bit.mesh.position.z - keep.z) < 4.2 && Math.abs(bit.mesh.position.x) < 3.15) {
-          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.75 : -3.75;
+        if (keep && Math.abs(bit.mesh.position.z - keep.z) < 5.2 && Math.abs(bit.mesh.position.x) < 3.8) {
+          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.5 : -4.5;
         }
         continue;
       }
-      bit.vy -= 14 * dt;
+      bit.vy -= (bit.mesh.userData.fade ? 9.5 : 14) * dt;
       bit.mesh.position.x += bit.vx * dt;
       bit.mesh.position.y += bit.vy * dt;
       bit.mesh.position.z += bit.vz * dt;
-      if (Math.abs(bit.mesh.position.x) < 3.15) {
-        bit.mesh.position.x += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 11;
-        bit.vx += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 8;
+      if (Math.abs(bit.mesh.position.x) < 3.7) {
+        bit.mesh.position.x += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 14;
+        bit.vx += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 10;
       }
       bit.mesh.rotation.x += bit.rx * dt;
       bit.mesh.rotation.y += bit.ry * dt;
       bit.mesh.rotation.z += bit.rz * dt;
       if (bit.mesh.position.y <= 0.16) {
         bit.mesh.position.y = 0.16;
-        bit.vy *= -0.28;
+        bit.vy *= bit.mesh.userData.fade ? -0.46 : -0.28;
         bit.vx *= 0.62;
         bit.vz *= 0.62;
         if (Math.abs(bit.vy) < 0.55) {
           bit.settled = true;
           bit.mesh.rotation.x = 0.1;
           bit.mesh.rotation.z = (Math.random() - 0.5) * 0.4;
-          if (Math.abs(bit.mesh.position.x) < 3.2) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.7 : -3.7;
+          if (Math.abs(bit.mesh.position.x) < 3.7) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.45 : -4.45;
         }
       }
     }

@@ -57,23 +57,22 @@ export class GameScene {
 
     this.camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 220);
 
-    this.hemi = new THREE.HemisphereLight('#fff1d6', '#5b8a4a', 0.34);
-    this.sun = new THREE.DirectionalLight('#ffd19a', 3.35);
-    this.sun.position.set(12, 11, -8);
+    this.hemi = new THREE.HemisphereLight('#fff1d6', '#5b8a4a', 0.22);
+    this.sun = new THREE.DirectionalLight('#ffd19a', 3.7);
+    this.sun.position.set(14, 9.2, -10);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1536, 1536);
     this.sun.shadow.intensity = 1;
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 48;
-    this.sun.shadow.camera.left = -16;
-    this.sun.shadow.camera.right = 16;
-    this.sun.shadow.camera.top = 18;
-    this.sun.shadow.camera.bottom = -12;
-    this.sun.shadow.intensity = 1;
-    this.sun.shadow.bias = -0.00035;
-    this.sun.shadow.normalBias = 0.035;
-    this.sun.shadow.radius = 1.6;
-    this.fill = new THREE.DirectionalLight('#8eb7ff', 0.55);
+    this.sun.shadow.camera.far = 56;
+    this.sun.shadow.camera.left = -18;
+    this.sun.shadow.camera.right = 18;
+    this.sun.shadow.camera.top = 20;
+    this.sun.shadow.camera.bottom = -14;
+    this.sun.shadow.bias = -0.00028;
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.radius = 1.15;
+    this.fill = new THREE.DirectionalLight('#8eb7ff', 0.42);
     this.fill.position.set(-10, 7, 6);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.fill);
     for (let i = 0; i < 4; i += 1) {
@@ -99,7 +98,7 @@ export class GameScene {
     this.roadTex = makeRoadTexture();
     this.road = new THREE.Mesh(
       new THREE.PlaneGeometry(9.2, 520),
-      new THREE.MeshStandardMaterial({ map: this.roadTex, roughness: 0.62, metalness: 0.04 }),
+      new THREE.MeshStandardMaterial({ map: this.roadTex, color: '#ffffff', roughness: 0.62, metalness: 0.04 }),
     );
     this.road.rotation.x = -Math.PI / 2;
     this.road.position.y = 0.02;
@@ -217,7 +216,8 @@ export class GameScene {
     const ground = theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : theme === 'night' ? '#1c1917' : '#5f9a52';
     const shoulder = theme === 'desert' ? '#e7c98a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#3f2a28' : '#c3c48a';
     const sky = theme === 'desert' ? '#f0c27a' : theme === 'snow' ? '#d6e6f5' : theme === 'night' ? '#070b16' : '#8ec8f5';
-    (this.ground.material as THREE.MeshStandardMaterial).color.set(ground);
+    (this.ground.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#2a2422' : ground);
+    (this.road.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#b7aa9c' : '#ffffff');
     (this.shoulderL.material as THREE.MeshStandardMaterial).color.set(shoulder);
     this.scene.background = new THREE.Color(sky);
     this.trees.visible = theme === 'grass' || theme === 'snow' || theme === 'night';
@@ -242,11 +242,11 @@ export class GameScene {
     if (this.night) {
       this.hemi.color.set('#9db4ff');
       this.hemi.groundColor.set('#1c1917');
-      this.hemi.intensity = 0.1;
+      this.hemi.intensity = 0.08;
       this.sun.color.set('#ffe0b0');
-      this.sun.intensity = 2.55;
+      this.sun.intensity = 2.85;
       this.fill.color.set('#6f8dff');
-      this.fill.intensity = 0.34;
+      this.fill.intensity = 0.26;
       this.sun.shadow.intensity = 1;
       this.renderer.toneMappingExposure = 0.92;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4;
@@ -255,11 +255,11 @@ export class GameScene {
     } else {
       this.hemi.color.set('#fff1d6');
       this.hemi.groundColor.set(theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : '#5b8a4a');
-      this.hemi.intensity = 0.28;
+      this.hemi.intensity = 0.2;
       this.sun.color.set('#ffd19a');
-      this.sun.intensity = this.snow ? 3.05 : 3.45;
+      this.sun.intensity = this.snow ? 3.25 : 3.75;
       this.fill.color.set('#8eb7ff');
-      this.fill.intensity = 0.62;
+      this.fill.intensity = 0.46;
       this.renderer.toneMappingExposure = 1.08;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.12;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0;
@@ -289,7 +289,7 @@ export class GameScene {
     const shake = this.reducedMotion ? 0 : this.shake;
     const jx = (Math.random() - 0.5) * shake * 0.22;
     const jy = (Math.random() - 0.5) * shake * 0.14;
-    const pull = Math.min(12.5, Math.log2(Math.max(1, armyCount)) * 1.25) + (narrow ? 2.4 : 0);
+    const pull = Math.min(12.6, Math.log2(Math.max(1, armyCount)) * 1.28) + (narrow ? 2.4 : 0);
     const fov = (celebrating ? 42 : collapsing ? 54 : 50) + Math.min(8, pull * 0.5);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = fov;
@@ -298,7 +298,7 @@ export class GameScene {
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
     const targetY = 8.4 + pull * 0.28 + beat * 0.7 - (celebrating ? 1.35 : 0) + (collapsing ? 2.4 : 0) + (narrow ? 1.1 : 0);
-    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 2.2 : 0) - (collapsing ? 7.2 : 0) - (narrow ? 2.2 : 0);
+    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 3.4 : 0) - (collapsing ? 7.2 : 0) - (narrow ? 2.2 : 0);
     const jump = Math.abs(targetZ - this.camZ) > 28 || Math.abs(focusZ - this.lookZ) > 28;
     const k = jump ? 1 : 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
     this.camX += (targetX - this.camX) * k;
@@ -314,7 +314,7 @@ export class GameScene {
     this.shoulderL.position.z = z + 140;
     this.shoulderR.position.z = z + 140;
     this.roadTex.offset.y = -z * 0.085;
-    this.sun.position.set(x + (this.night ? -11 : 12), this.night ? 12 : 10.5, z - 7);
+    this.sun.position.set(x + (this.night ? -13 : 14), this.night ? 10.4 : 9.2, z - 9);
     this.sun.target.position.set(x, 0.4, z + 6);
     this.fill.position.set(x - 10, 7, z + 5);
     this.sun.target.updateMatrixWorld();

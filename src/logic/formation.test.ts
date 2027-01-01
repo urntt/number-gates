@@ -51,9 +51,11 @@ describe('army formation', () => {
   it('puts heavies in front, giants at the back, and keeps bodies apart', () => {
     const units = visualComposition(1200);
     const members = units.map((unit) => ({ tier: unit.tier, scale: SCALE[unit.tier] }));
-    const slots = layoutArmy(members, 0, 10, { maxWidth: 5.8, depthDir: -1 });
+    const slots = layoutArmy(members, 0, 10, { maxWidth: 7.0, depthDir: -1, maxDepth: 8.6 });
     expect(slots).toHaveLength(members.length);
     expect(slotsClearOfBodies(members, slots)).toBe(true);
+    const zs = slots.map((slot) => slot.z);
+    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(4);
 
     const heavyZ = members.flatMap((member, i) => (member.tier === 'heavy' ? [slots[i]!.z] : []));
     const giantZ = members.flatMap((member, i) => (member.tier === 'giant' ? [slots[i]!.z] : []));
@@ -61,8 +63,8 @@ describe('army formation', () => {
     expect(heavyZ.length).toBeGreaterThan(0);
     expect(giantZ.length).toBeGreaterThan(0);
     expect(Math.min(...heavyZ)).toBeGreaterThan(Math.max(...giantZ));
-    expect(Math.max(...mechX)).toBeLessThan(3.1);
-    for (const slot of slots) expect(Math.abs(slot.x)).toBeLessThan(3.4);
+    expect(Math.max(...mechX)).toBeLessThan(3.7);
+    for (const slot of slots) expect(Math.abs(slot.x)).toBeLessThan(4.05);
   });
 
   it('keeps a fork-lane army inside the lane', () => {
