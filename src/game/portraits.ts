@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CHARACTER_SKINS, heroGeometry } from './characters.ts';
-import { animatedSoldierMaterial, bindHeroPose } from './pose.ts';
+import { animatedSoldierMaterial, bindHeroPose, setPoseScale } from './pose.ts';
 
 const cache = new Map<string, string>();
 let renderer: THREE.WebGLRenderer | null = null;
@@ -30,6 +30,7 @@ function makeScene(characterId: string): { scene: THREE.Scene; camera: THREE.Per
     heroGeometry(characterId),
     animatedSoldierMaterial({ golden: characterId === 'captain' }),
   );
+  setPoseScale(hero.material as THREE.Material, 1.18 * 1.22);
   bindHeroPose(hero);
   hero.rotation.y = Math.PI;
   scene.add(hero);

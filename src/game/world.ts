@@ -28,7 +28,7 @@ import {
 import { createLabel, gateFrameColor, paintBadge, paintGate, paintKeepBadge, type LabelTexture } from './labels.ts';
 import { ParticleSystem } from './particles.ts';
 import { makeAuraMesh, makeBlobTexture, makeTelegraphMesh } from './rings.ts';
-import { animatedSoldierMaterial, bindHeroPose, bindPoseAttributes, markPoseDirty, setPose, setPoseTime, setStrideScale, soldierDepthMaterial } from './pose.ts';
+import { animatedSoldierMaterial, bindHeroPose, bindPoseAttributes, markPoseDirty, setPose, setPoseScale, setPoseTime, setStrideScale, soldierDepthMaterial } from './pose.ts';
 import type { GameScene } from './scene.ts';
 
 export type RunMode = 'campaign' | 'endless';
@@ -283,6 +283,7 @@ export class World {
 
     const soldierMat = animatedSoldierMaterial({});
     const heroMat = animatedSoldierMaterial({ golden: characterId === 'captain' });
+    setPoseScale(heroMat, 1.18 * 1.22);
     const enemyMat = animatedSoldierMaterial({ enemy: true });
     const rangedMat = animatedSoldierMaterial({ enemy: true, ranged: true });
     this.poseMats = [soldierMat, heroMat, enemyMat, rangedMat];
@@ -1977,7 +1978,7 @@ export class World {
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
       const hop = cheering ? Math.abs(beat) * 0.22 : 0;
-      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.2 : 0.16) * strideScale;
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.28 : 0.24) * strideScale;
       const clear = place.x + sway;
       this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
@@ -2036,7 +2037,7 @@ export class World {
         const front = place.z < foe.z + 0.35;
         const collapse = foe.clashing && front ? this.clashPulse : 0;
         const lunge = foe.clashing ? -0.26 - beat * 0.14 : 0;
-        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.28;
+        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.38;
         this.dummy.position.set(place.x, bob + runBob + Math.abs(beat) * 0.04 - collapse * 0.18, place.z + lunge + collapse * 0.1);
         this.dummy.scale.setScalar(bodyScale * (foe.clashing ? 1 + Math.max(0, -beat) * 0.05 : 1) * (1 - collapse * 0.14));
         this.dummy.rotation.set(foe.clashing ? 0.2 + beat * 0.08 + collapse * 0.4 : 0, Math.PI, -beat * 0.08 - collapse * 0.18);

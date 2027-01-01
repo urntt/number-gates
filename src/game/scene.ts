@@ -307,7 +307,7 @@ export class GameScene {
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
     const drift = celebrating && !this.reducedMotion ? Math.sin(this.camClock * 0.55) * 0.55 : 0;
-    const targetY = 6.15 + pull * 0.22 + beat * 0.7 - (celebrating ? 0.55 : 0) + (collapsing ? 2.4 : 0) + (narrow ? 1.1 : 0);
+    const targetY = 4.7 + pull * 0.18 + beat * 0.6 - (celebrating ? 0.35 : 0) + (collapsing ? 2.1 : 0) + (narrow ? 1.0 : 0);
     const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 2.6 : 0) - (collapsing ? 7.2 : 0) - (narrow ? 2.2 : 0);
     const jump = Math.abs(targetZ - this.camZ) > 28 || Math.abs(focusZ - this.lookZ) > 28;
     const k = jump ? 1 : 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
@@ -316,7 +316,7 @@ export class GameScene {
     this.camZ += (targetZ - this.camZ) * k;
     this.lookZ += (focusZ - this.lookZ) * k;
     this.camera.position.set(this.camX + jx + drift, this.camY + jy, this.camZ);
-    this.camera.lookAt(x * 0.45 + drift * 0.35, 0.82 + beat * 0.9, this.lookZ);
+    this.camera.lookAt(x * 0.45 + drift * 0.35, 0.34 + beat * 0.82, this.lookZ);
 
     this.sky.position.set(0, 0, z + 20);
     this.ground.position.z = z + 140;

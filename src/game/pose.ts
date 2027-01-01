@@ -3,6 +3,7 @@ import * as THREE from 'three';
 export interface PoseUniforms {
   uTime: { value: number };
   uStride: { value: number };
+  uPoseScale: { value: number };
 }
 
 const POSE_PARS = `#include <common>
@@ -13,6 +14,7 @@ const POSE_PARS = `#include <common>
         attribute float aDeath;
         uniform float uTime;
         uniform float uStride;
+        uniform float uPoseScale;
         vec3 swingAround(vec3 p, vec3 pivot, float angle) {
           vec3 q = p - pivot;
           float c = cos(angle);
@@ -24,36 +26,26 @@ const POSE_VERTEX = `#include <begin_vertex>
         float gait = aGait * (1.0 - aDeath);
         float amp = uStride;
         float stride = sin(uTime * 7.2 + aPhase) * gait;
-        float bob = abs(sin(uTime * 7.2 + aPhase)) * 0.34 * gait * amp;
+        float bob = abs(sin(uTime * 7.2 + aPhase)) * 0.16 * gait * amp;
         bob += sin(uTime * 2.1 + aPhase) * 0.03 * (1.0 - gait);
         transformed.y += bob;
-        transformed.x += stride * 0.08 * gait * amp;
-        transformed = swingAround(transformed, vec3(0.0, 0.18, 0.0), gait * 0.18);
+        float ps = uPoseScale;
+        transformed = swingAround(transformed, vec3(0.0, 0.2, 0.0) * ps, gait * 0.12);
         if (part > 0.5 && part < 1.5) {
-          transformed = swingAround(transformed, vec3(-0.16, 0.52, 0.0), stride * 1.72 * amp);
-          transformed.y += max(stride, 0.0) * 0.34 * amp;
-          transformed.x -= 0.1 + max(stride, 0.0) * 0.34 * amp;
-          transformed.z += stride * 0.58 * amp;
+          transformed = swingAround(transformed, vec3(-0.15, 0.58, 0.0) * ps, stride * 0.95 * amp);
+          transformed.y += max(stride, 0.0) * 0.1 * amp;
         }
         if (part > 1.5 && part < 2.5) {
-          transformed = swingAround(transformed, vec3(0.16, 0.52, 0.0), -stride * 1.72 * amp);
-          transformed.y += max(-stride, 0.0) * 0.34 * amp;
-          transformed.x += 0.1 + max(-stride, 0.0) * 0.34 * amp;
-          transformed.z -= stride * 0.58 * amp;
+          transformed = swingAround(transformed, vec3(0.15, 0.58, 0.0) * ps, -stride * 0.95 * amp);
+          transformed.y += max(-stride, 0.0) * 0.1 * amp;
         }
         if (part > 2.5 && part < 3.5) {
-          transformed = swingAround(transformed, vec3(-0.36, 0.72, 0.0), -stride * 1.48 * amp);
-          transformed.x -= 0.16 + max(-stride, 0.0) * 0.38 * amp;
-          transformed.y += abs(stride) * 0.16 * amp;
-          transformed.z -= stride * 0.28 * amp;
+          transformed = swingAround(transformed, vec3(-0.3, 0.86, 0.0) * ps, -stride * 0.85 * amp);
         }
         if (part > 3.5 && part < 4.5) {
-          transformed = swingAround(transformed, vec3(0.36, 0.72, 0.0), stride * 1.42 * amp - aRecoil * 0.7);
-          transformed.x += 0.16 + max(stride, 0.0) * 0.38 * amp;
-          transformed.y += abs(stride) * 0.16 * amp;
-          transformed.z += stride * 0.28 * amp;
+          transformed = swingAround(transformed, vec3(0.3, 0.86, 0.0) * ps, stride * 0.82 * amp - aRecoil * 0.7);
         }
-        if (part > 4.5) transformed = swingAround(transformed, vec3(0.28, 0.5, 0.08), -aRecoil * 0.95);
+        if (part > 4.5) transformed = swingAround(transformed, vec3(0.28, 0.5, 0.08) * ps, -aRecoil * 0.95);
         transformed.z -= aRecoil * 0.16;
         transformed.z += gait * 0.08;
         if (aDeath > 0.001) {
@@ -66,6 +58,7 @@ const POSE_VERTEX = `#include <begin_vertex>
 function attachPose(shader: { uniforms: Record<string, unknown>; vertexShader: string }, uniforms: PoseUniforms): void {
   shader.uniforms.uTime = uniforms.uTime;
   shader.uniforms.uStride = uniforms.uStride;
+  shader.uniforms.uPoseScale = uniforms.uPoseScale;
   shader.vertexShader = shader.vertexShader.replace('#include <common>', POSE_PARS).replace('#include <begin_vertex>', POSE_VERTEX);
 }
 
@@ -81,7 +74,7 @@ export function animatedSoldierMaterial(opts: {
     emissive: opts.golden ? '#f59e0b' : opts.ranged ? '#6d28d9' : '#000000',
     emissiveIntensity: opts.golden ? 0.22 : opts.ranged ? 0.18 : 0,
   });
-  const uniforms: PoseUniforms = { uTime: { value: 0 }, uStride: { value: 1 } };
+  const uniforms: PoseUniforms = { uTime: { value: 0 }, uStride: { value: 1 }, uPoseScale: { value: 1.18 } };
   mat.userData.pose = uniforms;
   mat.customProgramCacheKey = () => 'ng-soldier-pose';
   mat.onBeforeCompile = (shader) => attachPose(shader, uniforms);
@@ -143,4 +136,9 @@ export function setPoseTime(mat: THREE.Material, time: number): void {
 export function setStrideScale(mat: THREE.Material, scale: number): void {
   const pose = mat.userData.pose as PoseUniforms | undefined;
   if (pose) pose.uStride.value = scale;
+}
+
+export function setPoseScale(mat: THREE.Material, scale: number): void {
+  const pose = mat.userData.pose as PoseUniforms | undefined;
+  if (pose) pose.uPoseScale.value = scale;
 }

@@ -129,14 +129,15 @@ export function paintLabel(
   ctx.fillStyle = gloss;
   roundRect(ctx, 28, 28, w - 56, h * 0.38, 36);
   ctx.fill();
-  ctx.fillStyle = opts.fg;
+  const farSnow = Boolean(gateSnow && opts.far);
+  ctx.fillStyle = farSnow ? '#fffef6' : opts.fg;
   const shootable = Boolean(opts.sub || opts.progress !== undefined);
   const size = text.length > 5 ? 108 : text.length > 3 ? 142 : shootable ? 156 : 196;
   ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 16;
-  ctx.strokeStyle = 'rgba(0,0,0,0.72)';
+  ctx.lineWidth = farSnow ? 22 : 16;
+  ctx.strokeStyle = farSnow ? '#020617' : 'rgba(0,0,0,0.72)';
   const textY = shootable ? h * 0.30 : h * 0.5;
   ctx.strokeText(text, w / 2, textY);
   ctx.fillText(text, w / 2, textY);
