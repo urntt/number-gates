@@ -578,7 +578,7 @@ export class Game {
         }
         return this.world.snapshot();
       },
-      step: (frames = 30) => {
+      step: (frames = 30, render = true) => {
         if (!this.world) return null;
         this.paused = true;
         this.world.autoplay = true;
@@ -602,8 +602,8 @@ export class Game {
           this.ui.flyCoin(p.x, p.y, index * 45, index);
         });
         this.ui.tick(count / 60);
-        this.scene.follow(this.world.x, this.world.z, 1 / 60, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating || this.resultOpen, this.world.collapsing(), this.world.laneNarrow());
-        this.scene.render();
+        this.scene.follow(this.world.x, this.world.z, count / 60, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating || this.resultOpen, this.world.collapsing(), this.world.laneNarrow());
+        if (render) this.scene.render();
         return snap;
       },
       pause: () => this.pause(),

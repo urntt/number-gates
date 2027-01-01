@@ -406,8 +406,8 @@ export class World {
     this.holdingVictory = true;
     this.time += dt;
     const keep = this.bosses[this.bosses.length - 1];
-    const limit = (keep?.z ?? this.z) + 6.4;
-    this.z = Math.min(limit, this.z + ARMY_SPEED * 0.22 * dt);
+    const limit = (keep?.z ?? this.z) + 16;
+    this.z = Math.min(limit, this.z + ARMY_SPEED * 0.26 * dt);
     this.updateDebris(dt);
     this.tickVictoryConfetti(dt, this.z + 2.4);
     if (!this.reducedMotion && Math.random() < 0.1) this.spawnVictoryFireworks(this.z + 5.4);
@@ -1518,7 +1518,7 @@ export class World {
           this.beginCollapse(boss);
           this.kills += 10;
           this.coins += 12;
-          this.burstCoins(0, 2.4, boss.z - 1.2, 8);
+          this.burstCoins(0, 2.2, boss.z - 1.6, 5);
           if (this.mode === 'endless') this.miniBosses += 1;
           this.float(0, 3, boss.z, t(gateLang(), 'castleDown'), '#fff7d6');
           this.particles.burst(0, 1.8, boss.z, '#f5c542', 28, 3.4);
@@ -1977,7 +1977,7 @@ export class World {
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
       const hop = cheering ? Math.abs(beat) * 0.34 : 0;
-      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.72 : 0.95) * strideScale;
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.78 : 0.88) * strideScale;
       const clear = place.x + sway;
       this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
@@ -2035,7 +2035,8 @@ export class World {
         const front = place.z < foe.z + 0.35;
         const collapse = foe.clashing && front ? this.clashPulse : 0;
         const lunge = foe.clashing ? -0.26 - beat * 0.14 : 0;
-        this.dummy.position.set(place.x, bob + Math.abs(beat) * 0.04 - collapse * 0.18, place.z + lunge + collapse * 0.1);
+        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.46;
+        this.dummy.position.set(place.x, bob + runBob + Math.abs(beat) * 0.04 - collapse * 0.18, place.z + lunge + collapse * 0.1);
         this.dummy.scale.setScalar(bodyScale * (foe.clashing ? 1 + Math.max(0, -beat) * 0.05 : 1) * (1 - collapse * 0.14));
         this.dummy.rotation.set(foe.clashing ? 0.2 + beat * 0.08 + collapse * 0.4 : 0, Math.PI, -beat * 0.08 - collapse * 0.18);
         this.dummy.updateMatrix();
@@ -2403,7 +2404,7 @@ export class World {
 
   private tickVictoryConfetti(dt: number, z: number): void {
     if (this.reducedMotion) return;
-    if (this.confetti.length < 28) this.spawnVictoryConfetti(z);
+    if (this.confetti.length < 46) this.spawnVictoryConfetti(z);
     for (const bit of this.confetti) {
       bit.vy -= 2.4 * dt;
       bit.mesh.position.x += bit.vx * dt;

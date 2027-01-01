@@ -39,6 +39,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - A good late-campaign run should finish with damage around 5 to 7 times the starting value, and the HUD should show both damage and DPS
 - Gate signs must stay large and readable at least two gates ahead, and weapon gates use the same sign size with an icon and the weapon name
 - Night levels keep a night mood with moonlight and warm street-lamp pools, while ambient light and the road stay bright enough for the army, shadows, and gate numbers
+- The win sheet sits on the lower part of the screen so the victory march, confetti, and camera drift stay visible above it
 - HUD chips stay opaque and single-line at 360×640 and 430×932, including 15000 troops and two-digit damage
 - UI text uses the bundled Noto Sans SC subset so small Chinese labels keep their correct glyphs
 - Roadside bridges sit above gate signs, with rails and a shallow arch that do not cover the numbers
@@ -62,4 +63,4 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 
 ## Debug
 
-The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `startDaily`, `getState`, `setArmyX`, `setAutoplay`, `setStrategy`, `runToEnd`, `step`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing. `setStrategy` accepts `optimal`, `add`, `mul`, or `random`. `step` advances a fixed number of frames for capture. Do not add a deploy workflow unless the owner asks.
+The running game exposes `window.__NG__` with `startCampaign`, `startEndless`, `startDaily`, `getState`, `setArmyX`, `setAutoplay`, `setStrategy`, `runToEnd`, `step`, `pause`, `resume`, `forceWin`, `forceLose`, and `grantPower` for local play-testing. `setStrategy` accepts `optimal`, `add`, `mul`, or `random`. `step` advances a fixed number of frames for capture. Pass `false` as the second argument to advance without drawing. Do not add a deploy workflow unless the owner asks.

@@ -43,6 +43,7 @@ export class GameScene {
   private camY = 7.8;
   private camZ = -12;
   private lookZ = 10;
+  private camClock = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -224,7 +225,7 @@ export class GameScene {
     const shoulder = theme === 'desert' ? '#e7c98a' : theme === 'snow' ? '#f8fafc' : theme === 'night' ? '#3f2a28' : '#c3c48a';
     const sky = theme === 'desert' ? '#f0c27a' : theme === 'snow' ? '#d6e6f5' : theme === 'night' ? '#070b16' : '#8ec8f5';
     (this.ground.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#2a2422' : ground);
-    (this.road.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#e7d7c4' : '#ffffff');
+    (this.road.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#f0e2d0' : '#ffffff');
     (this.shoulderL.material as THREE.MeshStandardMaterial).color.set(shoulder);
     this.scene.background = new THREE.Color(sky);
     this.trees.visible = theme === 'grass' || theme === 'snow' || theme === 'night';
@@ -242,20 +243,20 @@ export class GameScene {
     (this.fences.material as THREE.MeshStandardMaterial).color.set(theme === 'desert' ? '#a16207' : theme === 'snow' ? '#cbd5e1' : theme === 'night' ? '#57534e' : '#d6d3d1');
     (this.barrels.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#7f1d1d' : theme === 'desert' ? '#92400e' : '#b45309');
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.color.set(theme === 'night' ? '#0b1020' : theme === 'desert' ? '#f3d7a1' : theme === 'snow' ? '#e2eef8' : '#c5ddf2');
-      this.scene.fog.near = theme === 'night' ? 34 : 36;
-      this.scene.fog.far = theme === 'night' ? 148 : 150;
+      this.scene.fog.color.set(theme === 'night' ? '#1a2236' : theme === 'desert' ? '#f3d7a1' : theme === 'snow' ? '#e2eef8' : '#c5ddf2');
+      this.scene.fog.near = theme === 'night' ? 42 : 36;
+      this.scene.fog.far = theme === 'night' ? 162 : 150;
     }
     if (this.night) {
-      this.hemi.color.set('#c5d4ff');
-      this.hemi.groundColor.set('#3f3a36');
-      this.hemi.intensity = 0.42;
+      this.hemi.color.set('#d7e4ff');
+      this.hemi.groundColor.set('#5a524c');
+      this.hemi.intensity = 0.68;
       this.sun.color.set('#ffe7c2');
-      this.sun.intensity = 3.55;
-      this.fill.color.set('#8eabff');
-      this.fill.intensity = 0.48;
+      this.sun.intensity = 4.05;
+      this.fill.color.set('#9bb6ff');
+      this.fill.intensity = 0.62;
       this.sun.shadow.intensity = 1;
-      this.renderer.toneMappingExposure = 1.18;
+      this.renderer.toneMappingExposure = 1.32;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0.85;
       (this.signs.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.1;
@@ -292,6 +293,7 @@ export class GameScene {
   }
 
   follow(x: number, z: number, dt: number, armyCount: number, focusZ = z + 10, intro = 0, celebrating = false, collapsing = false, narrow = false): void {
+    this.camClock += Math.max(0, dt);
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const shake = this.reducedMotion ? 0 : this.shake;
     const jx = (Math.random() - 0.5) * shake * 0.22;
@@ -304,7 +306,7 @@ export class GameScene {
     }
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const drift = celebrating && !this.reducedMotion ? Math.sin(performance.now() * 0.00055) * 0.55 : 0;
+    const drift = celebrating && !this.reducedMotion ? Math.sin(this.camClock * 0.55) * 0.55 : 0;
     const targetY = 7.35 + pull * 0.24 + beat * 0.7 - (celebrating ? 0.85 : 0) + (collapsing ? 2.4 : 0) + (narrow ? 1.1 : 0);
     const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 2.6 : 0) - (collapsing ? 7.2 : 0) - (narrow ? 2.2 : 0);
     const jump = Math.abs(targetZ - this.camZ) > 28 || Math.abs(focusZ - this.lookZ) > 28;

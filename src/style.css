@@ -282,9 +282,7 @@ button:active { transform: translateY(1px); }
   -webkit-text-stroke: 3px #120c08;
   paint-order: stroke fill;
   text-shadow: 0 0 0 #120c08, 0 2px 0 #120c08, 2px 0 0 #120c08, -2px 0 0 #120c08, 0 -2px 0 #120c08, 0 3px 10px rgba(0,0,0,0.85);
-  animation: rise 1.05s ease-out forwards;
 }
-@keyframes rise { to { opacity: 0; transform: translate(-50%, -150%); } }
 
 .shop-list, .char-list, .map-list { overflow: auto; }
 .map-list, .shop-list, .char-list {
@@ -426,15 +424,30 @@ body.in-run .toasts { bottom: calc(132px + var(--safe-bottom)); }
 body:not(.in-run) .toasts { top: calc(18px + var(--safe-top)); bottom: auto; }
 body.result-open .screen.overlay.result {
   padding-top: calc(18px + var(--safe-top));
-  align-items: flex-end;
-  background: rgba(6, 12, 24, 0.18);
+  justify-content: flex-end;
+  align-items: stretch;
+  background: rgba(6, 12, 24, 0.12);
 }
 body.result-open .result-sheet {
-  margin-top: 0;
-  margin-bottom: calc(10px + var(--safe-bottom));
-  max-height: 58%;
+  margin-top: auto;
+  margin-bottom: calc(8px + var(--safe-bottom));
+  max-height: 36%;
   overflow: auto;
+  padding: 10px 14px 8px;
+  background: rgba(10, 18, 36, 0.9);
 }
+body.result-open .result-flourish,
+body.result-open .result-burst { display: none; }
+body.result-open .result-badge { width: 42px; height: 42px; margin-bottom: 4px; border-radius: 14px; font-size: 20px; }
+body.result-open .result-flourish { height: 40px; margin: 2px 0 4px; }
+body.result-open .result-flourish img { width: 28px; height: 34px; }
+body.result-open .result-sheet .title { margin-top: 2px; font-size: 24px; padding-bottom: 2px; }
+body.result-open .result-sheet .subtitle { margin: 4px 0 6px; font-size: 13px; }
+body.result-open .result-stars { font-size: 26px; margin: 2px 0; }
+body.result-open .result-lines { gap: 2px; margin: 4px 0 8px; }
+body.result-open .result-lines p { font-size: 13px; }
+body.result-open .result .stack { margin-top: 4px; }
+body.result-open .result .stack button { padding: 8px 10px; }
 .toast {
   padding: 10px 12px; border-radius: 14px; text-align: center;
   background: rgba(8, 16, 32, 0.94); border: 1px solid rgba(245, 197, 66, 0.55);

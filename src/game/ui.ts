@@ -38,6 +38,9 @@ export class GameUI {
   private bossIn = 1;
   private bossLive = false;
   private resultIn = 1;
+  private floats: { el: HTMLDivElement; age: number }[] = [];
+  private starAge = 1;
+  private starNodes: HTMLElement[] = [];
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -57,6 +60,9 @@ export class GameUI {
     this.floatLayer = null;
     this.flights = [];
     this.trails = [];
+    this.floats = [];
+    this.starNodes = [];
+    this.starAge = 1;
     this.bossLive = false;
     this.bossIn = 1;
     this.resultIn = 1;
@@ -77,6 +83,22 @@ export class GameUI {
       this.bumpAge = Math.min(1, this.bumpAge + step / 0.42);
       this.paintBump();
     }
+    if (this.starNodes.length > 0 && this.starAge < 1) {
+      this.starAge = Math.min(1, this.starAge + step / 0.7);
+      this.starNodes.forEach((node, index) => {
+        if (this.starAge >= (0.16 + index * 0.18) / 0.7) node.classList.add('show');
+      });
+    }
+    const keepFloats: { el: HTMLDivElement; age: number }[] = [];
+    for (const item of this.floats) {
+      item.age += step;
+      const t = Math.min(1, item.age / 1.05);
+      item.el.style.opacity = `${1 - t}`;
+      item.el.style.transform = `translate(-50%, ${-50 - t * 100}%)`;
+      if (item.age < 1.05) keepFloats.push(item);
+      else item.el.remove();
+    }
+    this.floats = keepFloats;
     for (const trail of this.trails) {
       trail.age += step;
       const fade = Math.max(0, 1 - trail.age / 0.36);
@@ -500,7 +522,7 @@ export class GameUI {
     const overlay = this.root.querySelector<HTMLElement>('.screen.overlay.result');
     const sheet = this.root.querySelector<HTMLElement>('.result-sheet');
     const t = this.resultIn;
-    if (overlay) overlay.style.background = `rgba(6, 12, 24, ${0.04 + t * 0.38})`;
+    if (overlay) overlay.style.background = `rgba(6, 12, 24, ${0.04 + t * 0.12})`;
     if (sheet) {
       sheet.style.opacity = `${Math.min(1, t * 1.35)}`;
       sheet.style.transform = `translateY(${(1 - t) * 18}px) scale(${0.98 + t * 0.02})`;
@@ -675,9 +697,10 @@ export class GameUI {
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.color = '#fffef6';
+    el.style.opacity = '1';
     el.dataset.tone = color;
     this.floatLayer.appendChild(el);
-    window.setTimeout(() => el.remove(), 1050);
+    this.floats.push({ el, age: 0 });
   }
 
   result(opts: {
@@ -719,11 +742,12 @@ export class GameUI {
 
   private animateResult(lines: string[]): void {
     const lang = this.lang;
-    const starNodes = [...this.root.querySelectorAll('.result-stars span.on')];
-    starNodes.forEach((node, index) => {
+    const starNodes = [...this.root.querySelectorAll<HTMLElement>('.result-stars span.on')];
+    this.starNodes = starNodes;
+    this.starAge = this.reducedMotion ? 1 : 0;
+    starNodes.forEach((node) => {
       node.classList.remove('show');
       if (this.reducedMotion) node.classList.add('show');
-      else window.setTimeout(() => node.classList.add('show'), 160 + index * 180);
     });
     const coinWord = t(lang, 'gained');
     const coinLine = [...this.root.querySelectorAll('.result-lines p')].find((node) => node.textContent?.includes(coinWord) || node.textContent?.includes('金币') || node.textContent?.includes('Coins'));
