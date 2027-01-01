@@ -35,6 +35,7 @@ html, body, #app {
   touch-action: manipulation;
   user-select: none;
   overscroll-behavior: none;
+  cursor: none;
 }
 
 #app { display: grid; place-items: center; }
@@ -274,7 +275,13 @@ button:active { transform: translateY(1px); }
 .floaters { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .floater {
   position: absolute; transform: translate(-50%, -50%);
-  font-weight: 800; font-size: 22px; text-shadow: 0 2px 8px rgba(0,0,0,0.75);
+  font-weight: 800; font-size: 24px; color: #fffef6;
+  padding: 3px 10px 4px; border-radius: 10px;
+  background: rgba(8, 12, 22, 0.82);
+  border: 2px solid rgba(255, 248, 230, 0.92);
+  -webkit-text-stroke: 3px #120c08;
+  paint-order: stroke fill;
+  text-shadow: 0 0 0 #120c08, 0 2px 0 #120c08, 2px 0 0 #120c08, -2px 0 0 #120c08, 0 -2px 0 #120c08, 0 3px 10px rgba(0,0,0,0.85);
   animation: rise 1.05s ease-out forwards;
 }
 @keyframes rise { to { opacity: 0; transform: translate(-50%, -150%); } }
@@ -417,25 +424,38 @@ html[lang="en"] .char-card small.effect-line span:not(:last-child)::after { cont
 }
 body.in-run .toasts { bottom: calc(132px + var(--safe-bottom)); }
 body:not(.in-run) .toasts { top: calc(18px + var(--safe-top)); bottom: auto; }
-body.result-open .screen.overlay.result { padding-top: calc(108px + var(--safe-top)); align-items: stretch; }
-body.result-open .result-sheet { margin-top: 8px; }
+body.result-open .screen.overlay.result {
+  padding-top: calc(18px + var(--safe-top));
+  align-items: flex-end;
+  background: rgba(6, 12, 24, 0.18);
+}
+body.result-open .result-sheet {
+  margin-top: 0;
+  margin-bottom: calc(10px + var(--safe-bottom));
+  max-height: 58%;
+  overflow: auto;
+}
 .toast {
   padding: 10px 12px; border-radius: 14px; text-align: center;
   background: rgba(8, 16, 32, 0.94); border: 1px solid rgba(245, 197, 66, 0.55);
   color: #fff7d6; pointer-events: none;
 }
 .coin-fly {
-  position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff8d6, #f5c542 52%, #b45309);
-  border: 3px solid #7c2d12;
-  box-shadow: 0 0 0 3px rgba(255, 243, 191, 0.95), 0 0 22px rgba(245, 197, 66, 0.95), 0 6px 12px rgba(0, 0, 0, 0.4);
-  color: #7c2d12; font-size: 28px; line-height: 52px; text-align: center; font-weight: 800;
-  pointer-events: none; z-index: 14;
+  position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  pointer-events: none; z-index: 14; transform-style: preserve-3d;
+}
+.coin-fly i {
+  display: block; width: 26px; height: 26px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, #fff8d6 0 18%, transparent 19%),
+    linear-gradient(90deg, #b45309 0 18%, #f5c542 38%, #ffe08a 50%, #f5c542 62%, #92400e 100%);
+  border: 2px solid #7c2d12;
+  box-shadow: inset -4px 0 0 rgba(120, 53, 15, 0.45), 0 0 10px rgba(245, 197, 66, 0.95);
 }
 .coin-trail {
-  position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
-  background: radial-gradient(circle, #fffbe6 0%, rgba(245, 197, 66, 0.95) 38%, rgba(245, 197, 66, 0) 72%);
-  box-shadow: 0 0 12px rgba(245, 197, 66, 0.85);
+  position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: radial-gradient(circle, #fffbe6 0%, rgba(245, 197, 66, 0.9) 42%, rgba(245, 197, 66, 0) 74%);
+  box-shadow: 0 0 8px rgba(245, 197, 66, 0.8);
   pointer-events: none; z-index: 13;
 }
 body.reduced-motion .coin-fly, body.reduced-motion .coin-trail { display: none; }
@@ -487,7 +507,7 @@ body.reduced-motion .map-stop.unlocking {
 }
 .meta-sheet { background: linear-gradient(180deg, rgba(22, 48, 86, 0.96), rgba(8, 17, 31, 0.96)); }
 .screen.overlay.solid { background: rgba(6, 12, 24, 0.42); }
-.screen.overlay.result { background: rgba(6, 12, 24, 0.42); }
+.screen.overlay.result { background: rgba(6, 12, 24, 0.18); }
 .meter { height: 6px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; margin-top: 4px; }
 .meter > span { display: block; height: 100%; background: linear-gradient(90deg, #60a5fa, var(--gold)); }
 .quality-row { width: auto; flex: 0 0 auto; }

@@ -28,7 +28,7 @@ import {
 import { createLabel, gateFrameColor, paintBadge, paintGate, paintKeepBadge, type LabelTexture } from './labels.ts';
 import { ParticleSystem } from './particles.ts';
 import { makeAuraMesh, makeBlobTexture, makeTelegraphMesh } from './rings.ts';
-import { animatedSoldierMaterial, bindHeroPose, bindPoseAttributes, markPoseDirty, setPose, setPoseTime } from './pose.ts';
+import { animatedSoldierMaterial, bindHeroPose, bindPoseAttributes, markPoseDirty, setPose, setPoseTime, setStrideScale, soldierDepthMaterial } from './pose.ts';
 import type { GameScene } from './scene.ts';
 
 export type RunMode = 'campaign' | 'endless';
@@ -266,6 +266,7 @@ export class World {
   private rubbleSpots: { x: number; z: number }[] = [];
   private confetti: { mesh: THREE.Object3D; vx: number; vy: number; vz: number; spin: number }[] = [];
   private victoryBeat = 0;
+  private holdingVictory = false;
   private coinBursts: { x: number; y: number; z: number }[] = [];
   private reducedMotion = false;
 
@@ -294,6 +295,8 @@ export class World {
     this.hero = new THREE.Mesh(heroGeometry(characterId), heroMat);
     bindHeroPose(this.hero);
     this.hero.castShadow = true;
+    this.hero.receiveShadow = true;
+    this.hero.customDepthMaterial = soldierDepthMaterial(heroMat);
     this.root.add(this.hero);
     this.enemyMelee = this.makeCrowdMesh(soldierGeometry('basic', true), enemyMat, MAX_ENEMIES);
     this.enemyRanged = this.makeCrowdMesh(soldierGeometry('heavy', true), rangedMat, 80);
@@ -329,8 +332,8 @@ export class World {
       80,
     );
     this.blobs = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(0.72, 0.46),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.16, depthWrite: false }),
+      new THREE.PlaneGeometry(1.15, 0.42),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.42, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -390,25 +393,29 @@ export class World {
 
   private burstCoins(x: number, y: number, z: number, count: number): void {
     for (let i = 0; i < count; i += 1) {
-      const spread = count > 6 ? 3.4 : 1.1;
+      const spread = count > 6 ? 1.7 : 1.05;
       this.coinBursts.push({
         x: x + (Math.random() - 0.5) * spread,
-        y: y + Math.random() * (count > 6 ? 2.2 : 0.55),
-        z: z + (Math.random() - 0.5) * spread * 0.4,
+        y: y + Math.random() * (count > 6 ? 1.1 : 0.45),
+        z: z + (Math.random() - 0.5) * spread * 0.28,
       });
     }
   }
 
   holdVictory(dt: number): void {
+    this.holdingVictory = true;
     this.time += dt;
     const keep = this.bosses[this.bosses.length - 1];
-    const limit = (keep?.z ?? this.z) + 2.2;
-    this.z = Math.min(limit, this.z + ARMY_SPEED * 0.28 * dt);
+    const limit = (keep?.z ?? this.z) + 6.4;
+    this.z = Math.min(limit, this.z + ARMY_SPEED * 0.22 * dt);
     this.updateDebris(dt);
     this.tickVictoryConfetti(dt, this.z + 2.4);
-    if (!this.reducedMotion && Math.random() < 0.08) this.spawnVictoryFireworks(this.z + 6.2);
+    if (!this.reducedMotion && Math.random() < 0.1) this.spawnVictoryFireworks(this.z + 5.4);
     this.particles.update(dt);
     this.smoke.update(dt);
+    this.aura.position.set(this.x, 0.05, this.z + 3.45);
+    this.aura.scale.setScalar(1.55 + Math.sin(this.time * 4) * 0.08);
+    this.aura.visible = this.army.count > 0;
     this.syncVisuals();
     this.layoutBadges();
   }
@@ -815,6 +822,8 @@ export class World {
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     mesh.frustumCulled = false;
     mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.customDepthMaterial = soldierDepthMaterial(mat);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     bindPoseAttributes(mesh);
     return mesh;
@@ -1040,6 +1049,8 @@ export class World {
     for (let i = -3; i <= 3; i += 1) {
       const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.46), i % 2 === 0 ? paleStone : stone);
       merlon.position.set(i * 0.78, 2.98, -0.78);
+      merlon.castShadow = true;
+      merlon.receiveShadow = true;
       merlon.name = `merlon-${i + 3}`;
       group.add(merlon);
     }
@@ -1241,6 +1252,7 @@ export class World {
       shaft.name = 'shaft';
       const cap = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.25, 8), capMat);
       cap.position.y = towerH + 0.62;
+      cap.castShadow = true;
       cap.name = 'cap';
       const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.16, 12), paleStone);
       rim.position.y = towerH - 0.04;
@@ -1332,7 +1344,8 @@ export class World {
     for (let i = 0; i < shots; i += 1) {
       if (this.bullets.filter((b) => !b.enemy).length >= MAX_BULLETS) break;
       const spread = this.army.weapon === 'spread' || this.army.weapon === 'mg' ? (i - (shots - 1) / 2) * 0.22 : (i - (shots - 1) / 2) * 0.08;
-      const shotZ = Math.max(this.z + 0.7, Math.min(this.z + 0.85 + i * 0.58, shotCap));
+      const muzzle = this.z + 3.95;
+      const shotZ = Math.min(muzzle + i * 0.28, Math.max(muzzle, shotCap));
       this.bullets.push({
         x: this.x + spread,
         z: shotZ,
@@ -1492,7 +1505,7 @@ export class World {
         paintKeepBadge(boss.tag, bossLabel(boss.name), { bg: '#4c0519', fg: '#ffe4e6', accent: '#fecdd3' });
         const impactZ = bullet.blast ? boss.z - 2.05 : boss.z;
         this.particles.burst(bullet.x, 1.6, impactZ, bullet.blast ? '#fb923c' : '#fda4af', bullet.blast ? 36 : 4, bullet.blast ? 5.4 : 1.6, bullet.blast ? 4.0 : 1);
-        if (!bullet.blast && this.debris.length < 28) this.burstDoorDebris(boss, 2);
+        if (!bullet.blast && boss.stage > 0 && this.debris.length < 16) this.burstDoorDebris(boss, 1);
         if (bullet.blast) this.particles.burst(bullet.x, 1.9, impactZ, '#fff7ed', 18, 4.2, 3.2);
         if (bullet.blast) {
           this.smoke.puff(bullet.x, 1.5, impactZ, '#a8a29e', 8, 1.6);
@@ -1505,9 +1518,9 @@ export class World {
           this.beginCollapse(boss);
           this.kills += 10;
           this.coins += 12;
-          this.burstCoins(0, 2.8, boss.z, 18);
+          this.burstCoins(0, 2.4, boss.z - 1.2, 8);
           if (this.mode === 'endless') this.miniBosses += 1;
-          this.float(0, 3, boss.z, t(gateLang(), 'castleDown'), '#f5c542');
+          this.float(0, 3, boss.z, t(gateLang(), 'castleDown'), '#fff7d6');
           this.particles.burst(0, 1.8, boss.z, '#f5c542', 28, 3.4);
           this.smoke.puff(0, 1.6, boss.z, '#f4efe8', 10, 1.8);
           this.sfx.push('explode');
@@ -1631,11 +1644,11 @@ export class World {
         const chunk = boss.mesh.getObjectByName(`chunk-${i}`);
         if (!chunk || !chunk.visible || !chunk.userData.fall) continue;
         chunk.position.y = Math.max(0.2, chunk.position.y - dt * 2.4);
-        chunk.position.x += (chunk.position.x >= 0 ? 1 : -1) * dt * 2.8;
+        chunk.position.x += (chunk.position.x >= 0 ? 1 : -1) * dt * 6.4;
         chunk.rotation.x += dt * 3;
         if (chunk.position.y <= 0.22) {
           chunk.userData.fall = 0;
-          chunk.position.x = chunk.position.x >= 0 ? Math.max(3.35, chunk.position.x) : Math.min(-3.35, chunk.position.x);
+          chunk.position.x = chunk.position.x >= 0 ? Math.max(4.35, chunk.position.x) : Math.min(-4.35, chunk.position.x);
         }
       }
       if (boss.stage > 0 && Math.random() < 0.16) this.particles.burst((Math.random() - 0.5) * 2.2, 2.8, boss.z, '#44403c', 3, 1.2);
@@ -1658,8 +1671,8 @@ export class World {
           const grow = boss.telegraph ? 1.05 + (this.reducedMotion ? 0 : Math.sin(this.time * 8) * 0.1) : 0.92;
           warn.visible = true;
           warn.material.opacity = boss.telegraph ? 0.72 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7)) * 0.16) : 0.38;
-          warn.scale.setScalar(grow);
-          warn.position.set(this.x, 0.14, this.z + 1.05);
+          warn.position.set(this.x, 0.14, this.z - 0.35);
+          warn.scale.setScalar(grow * 0.72);
         }
         const cannon = boss.mesh.getObjectByName('cannon');
         if (cannon) cannon.rotation.z = boss.telegraph ? Math.sin(this.time * 16) * 0.2 : 0;
@@ -1697,7 +1710,7 @@ export class World {
           gate.farPainted = far;
         }
         const pop = 1 + Math.sin(Math.min(1, gate.bounce) * Math.PI) * 0.16;
-        const farScale = gate.gate.shootable ? (this.view.night ? 1.18 : 1.14) : far ? (this.view.night || this.view.snow ? 1.4 : 1.24) : 1;
+        const farScale = gate.gate.shootable ? (this.view.night || this.view.snow ? 1.28 : 1.14) : far ? (this.view.night || this.view.snow ? 1.52 : 1.24) : 1;
         sign.scale.setScalar((far ? farScale : 1) * pop);
         const baseY = gate.gate.shootable ? 5.18 : 5.55;
         sign.position.y = far ? baseY + (gate.gate.shootable ? 0.35 : 1.15) : baseY;
@@ -1931,7 +1944,9 @@ export class World {
     const buckets: Record<TierId, number> = { basic: 0, heavy: 0, mech: 0, giant: 0 };
     let blob = 0;
     const clashing = this.foes.some((foe) => foe.clashing && foe.count > 0);
-    const cheering = this.victoryBeat > 0;
+    const cheering = this.victoryBeat > 0 || this.holdingVictory;
+    const strideScale = 1 + Math.min(0.85, Math.log2(Math.max(1, this.army.count)) * 0.08);
+    for (const mat of this.poseMats) setStrideScale(mat, strideScale);
     const fork = this.forks.find((item) => this.z >= item.z && this.z <= item.z + item.length);
     const lane = fork?.lanes.find((item) => Math.abs(this.x - item.x) <= item.width / 2 + 0.05);
     const armySlots = layoutArmy(
@@ -1962,7 +1977,7 @@ export class World {
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
       const hop = cheering ? Math.abs(beat) * 0.34 : 0;
-      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.46 : 0.62);
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.72 : 0.95) * strideScale;
       const clear = place.x + sway;
       this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
@@ -1970,11 +1985,12 @@ export class World {
       this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : lean - this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.1 + stride * 0.05 + collapse * 0.2);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(slot, this.dummy.matrix);
-      setPose(mesh, slot, i * 0.91, this.reducedMotion ? 0 : clashing ? 0.4 : cheering ? 0.92 : 1, this.recoil, 0);
+      setPose(mesh, slot, i * 0.91, this.reducedMotion ? 0 : clashing ? 0.55 : cheering ? 1 : 1, this.recoil, 0);
       if (!this.view.shadowsOn) {
-        this.dummy.position.set(clear, 0.035, place.z);
-        this.dummy.scale.set(scale * 1.15, scale * 0.85, 1);
-        this.dummy.rotation.set(-Math.PI / 2, 0, 0);
+        const lightX = this.view.night ? 0.42 : -0.46;
+        this.dummy.position.set(clear + lightX * scale, 0.03, place.z + 0.28 * scale);
+        this.dummy.scale.set(scale * 1.85, scale * 0.62, 1);
+        this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.62 : 0.62);
         this.dummy.updateMatrix();
         if (blob < this.blobs.count) {
           this.blobs.setMatrixAt(blob, this.dummy.matrix);
@@ -2025,17 +2041,17 @@ export class World {
         this.dummy.updateMatrix();
         if (isElite && elite < this.enemyElite.count) {
           this.enemyElite.setMatrixAt(elite, this.dummy.matrix);
-          setPose(this.enemyElite, elite, i * 0.8, 0.7, 0, 0);
+          setPose(this.enemyElite, elite, i * 0.8, 1, 0, 0);
           elite += 1;
         } else if (foe.ranged) {
           if (ranged < this.enemyRanged.count) {
             this.enemyRanged.setMatrixAt(ranged, this.dummy.matrix);
-            setPose(this.enemyRanged, ranged, i * 0.8, 0.55, 0, 0);
+            setPose(this.enemyRanged, ranged, i * 0.8, 1, 0, 0);
             ranged += 1;
           }
         } else if (melee < this.enemyMelee.count) {
           this.enemyMelee.setMatrixAt(melee, this.dummy.matrix);
-          setPose(this.enemyMelee, melee, i * 0.8, foe.clashing ? 0.4 : 0.85, 0, 0);
+          setPose(this.enemyMelee, melee, i * 0.8, foe.clashing ? 0.55 : 1, 0, 0);
           melee += 1;
         }
       }
@@ -2099,9 +2115,10 @@ export class World {
     if (!this.view.shadowsOn) {
       for (const foe of this.foes) {
         if (foe.count <= 0 || blob >= this.blobs.count) continue;
-        this.dummy.position.set(foe.x, 0.03, foe.z);
-        this.dummy.scale.set(1.8, 1.2, 1);
-        this.dummy.rotation.set(-Math.PI / 2, 0, 0);
+        const lightX = this.view.night ? 0.5 : -0.55;
+        this.dummy.position.set(foe.x + lightX, 0.03, foe.z + 0.32);
+        this.dummy.scale.set(2.3, 0.78, 1);
+        this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.62 : 0.62);
         this.dummy.updateMatrix();
         this.blobs.setMatrixAt(blob, this.dummy.matrix);
         blob += 1;
@@ -2169,14 +2186,15 @@ export class World {
         mesh = rock;
       }
       const side = i % 2 === 0 ? -1 : 1;
-      mesh.position.set(side * (3.7 + Math.random() * 0.35), 1.2 + Math.random() * 1.1, boss.z - 2.2);
+      mesh.position.set(side * (4.35 + Math.random() * 0.45), 1.2 + Math.random() * 1.1, boss.z - 2.2);
       mesh.rotation.set(Math.random() * 0.6, Math.random() * 0.8, Math.random() * 0.5);
+      mesh.userData.fade = 1;
       this.root.add(mesh);
       this.debris.push({
         mesh,
-        vx: side * (1.4 + Math.random() * 1.2),
+        vx: side * (2.4 + Math.random() * 1.4),
         vy: 2.6 + Math.random() * 1.8,
-        vz: -0.6 - Math.random() * 0.8,
+        vz: -0.4 - Math.random() * 0.5,
         rx: (Math.random() - 0.5) * 4.2,
         ry: (Math.random() - 0.5) * 3.4,
         rz: (Math.random() - 0.5) * 3.6,
@@ -2194,7 +2212,7 @@ export class World {
       const mesh = new THREE.Mesh(stoneGeometry(i, large), i % 3 === 0 ? pale : i % 2 === 0 ? stone : dark);
       mesh.castShadow = true;
       const side = i % 2 === 0 ? -1 : 1;
-      mesh.position.set(side * (3.9 + Math.random() * 0.7), 1.2 + Math.random() * 3.1, boss.z + (Math.random() - 0.5) * 1.8);
+      mesh.position.set(side * (4.4 + Math.random() * 0.8), 1.2 + Math.random() * 3.1, boss.z + (Math.random() - 0.5) * 1.8);
       this.root.add(mesh);
       this.debris.push({
         mesh,
@@ -2318,8 +2336,8 @@ export class World {
       for (let i = 0; i < 12; i += 1) {
         const mesh = new THREE.Mesh(stoneGeometry(i + 30, i < 5), i % 2 === 0 ? stone : pale);
         mesh.castShadow = true;
-        mesh.scale.setScalar(3.1 + (i % 4) * 0.4);
-        mesh.position.set(origin.x + side * (0.2 + (i % 4) * 0.28), 1.6 + (i % 5) * 0.55, origin.z + (i % 3) * 0.22);
+        mesh.scale.setScalar(2.4 + (i % 4) * 0.28);
+        mesh.position.set(side * (4.5 + (i % 4) * 0.28), 1.6 + (i % 5) * 0.55, origin.z + (i % 3) * 0.22);
         mesh.rotation.set(i * 0.4, i * 0.3, i * 0.2);
         mesh.userData.fade = 1;
         this.root.add(mesh);
@@ -2363,8 +2381,8 @@ export class World {
         mesh = glint;
       } else {
         const paper = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.58, 0.34),
-          new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.38, metalness: 0.18, emissive: color, emissiveIntensity: 0.55 }),
+          new THREE.BoxGeometry(0.16, 0.018, 0.22),
+          new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.28, metalness: 0.42, emissive: color, emissiveIntensity: 0.35 }),
         );
         paper.castShadow = true;
         mesh = paper;
@@ -2392,8 +2410,12 @@ export class World {
       bit.mesh.position.y += bit.vy * dt;
       bit.mesh.position.z += bit.vz * dt;
       bit.mesh.rotation.z += bit.spin * dt;
-      bit.mesh.rotation.x += bit.spin * 0.7 * dt;
-      bit.mesh.rotation.y += bit.spin * 1.1 * dt;
+      bit.mesh.rotation.x += bit.spin * 1.4 * dt;
+      bit.mesh.rotation.y += bit.spin * 1.8 * dt;
+      const paper = bit.mesh as THREE.Mesh;
+      if (paper.material instanceof THREE.MeshStandardMaterial) {
+        paper.material.emissiveIntensity = 0.18 + Math.abs(Math.sin(this.time * 9 + bit.spin)) * 0.85;
+      }
       if (bit.mesh.position.y < 0.2) {
         bit.mesh.position.y = 3.6 + Math.random();
         bit.vy = 0.3 + Math.random();
@@ -2410,12 +2432,12 @@ export class World {
       }
     }
     for (const bit of this.debris) {
-      if (Math.abs(bit.mesh.position.x) < 3.85) {
-        bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.55 : -4.55;
+      if (Math.abs(bit.mesh.position.x) < 4.15) {
+        bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.7 : -4.7;
       }
       if (bit.settled) {
         if (bit.mesh.userData.fade) {
-          bit.mesh.userData.fade = Math.max(0, bit.mesh.userData.fade - dt * 0.07);
+          bit.mesh.userData.fade = Math.max(0, bit.mesh.userData.fade - dt * 0.55);
           const fade = bit.mesh.userData.fade;
           bit.mesh.scale.setScalar(0.35 + fade * 0.65);
           bit.mesh.traverse((obj) => {
@@ -2426,12 +2448,12 @@ export class World {
           });
           if (fade <= 0.02) bit.mesh.visible = false;
         }
-        if (Math.abs(bit.mesh.position.x) < 3.7) {
-          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.45 : -4.45;
+        if (Math.abs(bit.mesh.position.x) < 4.15) {
+          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.7 : -4.7;
         }
         const keep = this.bosses[this.bosses.length - 1];
-        if (keep && Math.abs(bit.mesh.position.z - keep.z) < 5.2 && Math.abs(bit.mesh.position.x) < 3.8) {
-          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.5 : -4.5;
+        if (keep && Math.abs(bit.mesh.position.z - keep.z) < 5.2 && Math.abs(bit.mesh.position.x) < 4.15) {
+          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.7 : -4.7;
         }
         continue;
       }
@@ -2439,9 +2461,12 @@ export class World {
       bit.mesh.position.x += bit.vx * dt;
       bit.mesh.position.y += bit.vy * dt;
       bit.mesh.position.z += bit.vz * dt;
-      if (Math.abs(bit.mesh.position.x) < 3.7) {
-        bit.mesh.position.x += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 14;
-        bit.vx += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 10;
+      if (Math.abs(bit.mesh.position.x) < 4.15) {
+        bit.mesh.position.x += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 18;
+        bit.vx += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 12;
+      }
+      if (bit.mesh.userData.fade && !bit.settled) {
+        bit.mesh.userData.fade = Math.max(0.15, bit.mesh.userData.fade - dt * 0.35);
       }
       bit.mesh.rotation.x += bit.rx * dt;
       bit.mesh.rotation.y += bit.ry * dt;
@@ -2455,7 +2480,7 @@ export class World {
           bit.settled = true;
           bit.mesh.rotation.x = 0.1;
           bit.mesh.rotation.z = (Math.random() - 0.5) * 0.4;
-          if (Math.abs(bit.mesh.position.x) < 3.7) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.45 : -4.45;
+          if (Math.abs(bit.mesh.position.x) < 4.15) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.7 : -4.7;
         }
       }
     }

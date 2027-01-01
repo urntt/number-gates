@@ -66,7 +66,7 @@ export class GameUI {
   tick(dt: number): void {
     const step = Math.max(0, dt);
     if (this.bossLive && this.bossIn < 1) {
-      this.bossIn = Math.min(1, this.bossIn + step / 0.55);
+      this.bossIn = Math.min(1, this.bossIn + step / 0.3);
       this.paintBoss();
     }
     if (this.resultIn < 1) {
@@ -103,7 +103,7 @@ export class GameUI {
       flight.el.style.opacity = `${1 - t * 0.12}`;
       flight.el.style.left = `${px}px`;
       flight.el.style.top = `${py}px`;
-      flight.el.style.transform = `scale(${1.18 - t * 0.28}) rotate(${t * 220}deg)`;
+      flight.el.style.transform = `scale(${1.05 - t * 0.18}) rotateY(${t * 540}deg) rotateZ(${t * 40}deg)`;
       if (flight.age - flight.trailAt > 0.02) {
         flight.trailAt = flight.age;
         const trail = document.createElement('div');
@@ -445,13 +445,13 @@ export class GameUI {
     const chip = document.getElementById('hud-coins-chip');
     const coin = document.createElement('div');
     coin.className = 'coin-fly';
-    coin.textContent = '●';
+    coin.innerHTML = '<i></i>';
     this.root.appendChild(coin);
     const rect = chip?.getBoundingClientRect();
     const hostRect = this.root.getBoundingClientRect();
     const lane = slot % 6;
-    const sx = x + (lane - 2.5) * 52 + (Math.random() - 0.5) * 18;
-    const sy = y - 42 - lane * 14 - Math.random() * 28;
+    const sx = x + (lane - 2.5) * 28 + (Math.random() - 0.5) * 12;
+    const sy = y - 28 - lane * 10 - Math.random() * 16;
     const tx = rect ? rect.left + rect.width / 2 - hostRect.left : sx;
     const ty = rect ? rect.top + rect.height / 2 - hostRect.top : sy - 80;
     const cx = (sx + tx) / 2 + (tx >= sx ? 78 : -78) + (Math.random() - 0.5) * 40;
@@ -493,7 +493,7 @@ export class GameUI {
     if (!bossWrap) return;
     const t = this.bossIn;
     bossWrap.style.opacity = `${t}`;
-    bossWrap.style.transform = `translateY(${(1 - t) * -12}px)`;
+    bossWrap.style.transform = `translateY(${(1 - t) * -18}px)`;
   }
 
   private paintResult(): void {
@@ -674,7 +674,8 @@ export class GameUI {
     if (top < 156) top = 156;
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
-    el.style.color = color;
+    el.style.color = '#fffef6';
+    el.dataset.tone = color;
     this.floatLayer.appendChild(el);
     window.setTimeout(() => el.remove(), 1050);
   }

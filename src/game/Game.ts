@@ -602,7 +602,7 @@ export class Game {
           this.ui.flyCoin(p.x, p.y, index * 45, index);
         });
         this.ui.tick(count / 60);
-        this.scene.follow(this.world.x, this.world.z, 1 / 20, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating || this.resultOpen, this.world.collapsing(), this.world.laneNarrow());
+        this.scene.follow(this.world.x, this.world.z, 1 / 60, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating || this.resultOpen, this.world.collapsing(), this.world.laneNarrow());
         this.scene.render();
         return snap;
       },

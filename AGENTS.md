@@ -38,7 +38,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - The army formation must stay inside the road and above the bottom HUD in the portrait camera
 - A good late-campaign run should finish with damage around 5 to 7 times the starting value, and the HUD should show both damage and DPS
 - Gate signs must stay large and readable at least two gates ahead, and weapon gates use the same sign size with an icon and the weapon name
-- Night levels use darker ambient light, moonlight, and small warm street-lamp pools while keeping the army and gate numbers readable
+- Night levels keep a night mood with moonlight and warm street-lamp pools, while ambient light and the road stay bright enough for the army, shadows, and gate numbers
 - HUD chips stay opaque and single-line at 360×640 and 430×932, including 15000 troops and two-digit damage
 - UI text uses the bundled Noto Sans SC subset so small Chinese labels keep their correct glyphs
 - Roadside bridges sit above gate signs, with rails and a shallow arch that do not cover the numbers
@@ -48,7 +48,7 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - Character collection shows 3D portraits for 8 heroes unlocked by coins, stars, rescues, or endless score, and each hero keeps a distinct hat, pack, weapon, or cape
 - The level map draws each biome as an illustrated scene with a visible path and round level nodes, and level captions sit below the nodes so the path stays visible
 - Gate signs use a colorblind-safe palette and a shape cue: an up arrow on bonus gates, stripes and a minus on penalty gates. The color-assist toggle defaults on
-- The hero aura is a soft cyan diamond glow, and the castle strike warning is a translucent pulsing red ring drawn above the army
+- The hero aura is a soft circular cyan glow, and the castle strike warning is a translucent pulsing red ring kept off the keep doorway
 - The boss HP bar sits below the HUD chips and must not cover them
 - Castle collapse uses 3D stone debris, dust, and falling towers, then a short victory beat before the win sheet
 - UI defaults to Chinese and can switch to English; reduced motion, settings reset, credits, daily challenge, and achievements stay in the local save

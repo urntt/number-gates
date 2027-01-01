@@ -110,7 +110,7 @@ export function paintLabel(
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = gateSnow ? '#0f172a' : opts.bg;
+  ctx.fillStyle = gateSnow ? '#020617' : opts.bg;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.fill();
   if (gateSnow) {
@@ -119,8 +119,8 @@ export function paintLabel(
     ctx.fill();
   }
   if (opts.cue === 'bad' && gateColorblind) paintStripes(ctx, w, h);
-  ctx.lineWidth = gateSnow ? 22 : 18;
-  ctx.strokeStyle = gateSnow ? '#020617' : (opts.accent ?? 'rgba(255,255,255,0.7)');
+  ctx.lineWidth = gateSnow ? 28 : 18;
+  ctx.strokeStyle = gateSnow ? '#f8fafc' : (opts.accent ?? 'rgba(255,255,255,0.7)');
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
   const gloss = ctx.createLinearGradient(0, 24, 0, h * 0.55);
@@ -252,7 +252,7 @@ function paintWeaponLabel(
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = gateSnow ? '#0f172a' : colors.bg;
+  ctx.fillStyle = gateSnow ? '#020617' : colors.bg;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.fill();
   if (gateSnow) {
@@ -260,8 +260,8 @@ function paintWeaponLabel(
     roundRect(ctx, 28, 28, w - 56, h - 56, 36);
     ctx.fill();
   }
-  ctx.lineWidth = gateSnow ? 22 : 18;
-  ctx.strokeStyle = gateSnow ? '#020617' : colors.accent;
+  ctx.lineWidth = gateSnow ? 28 : 18;
+  ctx.strokeStyle = gateSnow ? '#f8fafc' : colors.accent;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
   ctx.save();
