@@ -5,6 +5,11 @@ import type { GateDef } from '../logic/types.ts';
 
 let gateLang: Lang = 'zh';
 let gateColorblind = true;
+let gateSnow = false;
+
+export function setGateSnow(on: boolean): void {
+  gateSnow = on;
+}
 
 export function setGateLanguage(lang: Lang): void {
   gateLang = lang;
@@ -105,12 +110,17 @@ export function paintLabel(
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = opts.bg;
+  ctx.fillStyle = gateSnow ? '#0f172a' : opts.bg;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.fill();
+  if (gateSnow) {
+    ctx.fillStyle = opts.bg;
+    roundRect(ctx, 28, 28, w - 56, h - 56, 36);
+    ctx.fill();
+  }
   if (opts.cue === 'bad' && gateColorblind) paintStripes(ctx, w, h);
-  ctx.lineWidth = 18;
-  ctx.strokeStyle = opts.accent ?? 'rgba(255,255,255,0.7)';
+  ctx.lineWidth = gateSnow ? 22 : 18;
+  ctx.strokeStyle = gateSnow ? '#020617' : (opts.accent ?? 'rgba(255,255,255,0.7)');
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
   const gloss = ctx.createLinearGradient(0, 24, 0, h * 0.55);
@@ -242,11 +252,16 @@ function paintWeaponLabel(
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = colors.bg;
+  ctx.fillStyle = gateSnow ? '#0f172a' : colors.bg;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.fill();
-  ctx.lineWidth = 18;
-  ctx.strokeStyle = colors.accent;
+  if (gateSnow) {
+    ctx.fillStyle = colors.bg;
+    roundRect(ctx, 28, 28, w - 56, h - 56, 36);
+    ctx.fill();
+  }
+  ctx.lineWidth = gateSnow ? 22 : 18;
+  ctx.strokeStyle = gateSnow ? '#020617' : colors.accent;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
   ctx.save();

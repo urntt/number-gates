@@ -2,10 +2,10 @@ import type { TierId } from './types.ts';
 
 /** Shoulder-to-shoulder width of one displayed unit at scale 1. */
 export const FORMATION_FOOT: Record<TierId, number> = {
-  basic: 0.7,
-  heavy: 0.86,
-  mech: 1.12,
-  giant: 1.62,
+  basic: 0.84,
+  heavy: 1.02,
+  mech: 1.3,
+  giant: 1.84,
 };
 
 export interface FormationMember {
@@ -24,7 +24,7 @@ export function unitFootprint(member: FormationMember): number {
 
 /** Body radius used to keep mixed tiers from intersecting. */
 export function unitRadius(member: FormationMember): number {
-  return unitFootprint(member) * 0.48;
+  return unitFootprint(member) * 0.5;
 }
 
 /**
@@ -145,16 +145,16 @@ function placeBand(
   let width = 0;
   const flush = () => {
     if (row.length === 0) return;
-    const total = row.reduce((sum, index) => sum + unitFootprint(members[index]!), 0);
+    const total = row.reduce((sum, index) => sum + unitFootprint(members[index]!), 0) + Math.max(0, row.length - 1) * 0.08;
     let cursor = -total / 2;
-    const rowDepth = Math.max(...row.map((index) => unitRadius(members[index]!) * 2.2));
+    const rowDepth = Math.max(...row.map((index) => unitRadius(members[index]!) * 2.55));
     for (const index of row) {
       const foot = unitFootprint(members[index]!);
       slots[index] = {
         x: originX + cursor + foot / 2 + stagger,
         z: originZ + dir * depth,
       };
-      cursor += foot;
+      cursor += foot + 0.08;
     }
     depth += rowDepth;
     row = [];
@@ -162,16 +162,16 @@ function placeBand(
   };
   for (const index of ids) {
     const foot = unitFootprint(members[index]!);
-    if (row.length > 0 && width + foot > maxWidth) flush();
+    if (row.length > 0 && width + foot + 0.08 > maxWidth) flush();
     row.push(index);
-    width += foot;
+    width += foot + 0.08;
   }
   flush();
   return depth;
 }
 
 function separateSlots(members: FormationMember[], slots: FormationSlot[]): void {
-  for (let pass = 0; pass < 10; pass += 1) {
+  for (let pass = 0; pass < 14; pass += 1) {
     for (let i = 0; i < slots.length; i += 1) {
       for (let j = i + 1; j < slots.length; j += 1) {
         const a = slots[i]!;

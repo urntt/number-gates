@@ -348,7 +348,7 @@ export class GameUI {
     this.pumpToasts();
   }
 
-  flyCoin(x: number, y: number): void {
+  flyCoin(x: number, y: number, delay = 0): void {
     const host = this.root;
     const chip = document.getElementById('hud-coins-chip');
     const bump = () => {
@@ -361,36 +361,50 @@ export class GameUI {
       bump();
       return;
     }
-    const coin = document.createElement('div');
-    coin.className = 'coin-fly';
-    host.appendChild(coin);
-    const rect = chip?.getBoundingClientRect();
-    const hostRect = host.getBoundingClientRect();
-    const sx = x;
-    const sy = y - 18;
-    const tx = rect ? rect.left + rect.width / 2 - hostRect.left : sx;
-    const ty = rect ? rect.top + rect.height / 2 - hostRect.top : sy - 80;
-    const cx = (sx + tx) / 2 + (tx >= sx ? 42 : -42);
-    const cy = Math.min(sy, ty) - 120;
-    const start = performance.now();
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 1100);
-      const u = 1 - t;
-      const px = u * u * sx + 2 * u * t * cx + t * t * tx;
-      const py = u * u * sy + 2 * u * t * cy + t * t * ty;
-      coin.style.left = `${px}px`;
-      coin.style.top = `${py}px`;
-      coin.style.transform = `scale(${1.05 - t * 0.4})`;
-      coin.style.opacity = `${1 - t * 0.35}`;
-      if (t < 1) requestAnimationFrame(step);
-      else {
-        coin.remove();
-        bump();
-      }
+    const launch = () => {
+      const coin = document.createElement('div');
+      coin.className = 'coin-fly';
+      host.appendChild(coin);
+      const rect = chip?.getBoundingClientRect();
+      const hostRect = host.getBoundingClientRect();
+      const sx = x + (Math.random() - 0.5) * 18;
+      const sy = y - 22;
+      const tx = rect ? rect.left + rect.width / 2 - hostRect.left : sx;
+      const ty = rect ? rect.top + rect.height / 2 - hostRect.top : sy - 80;
+      const cx = (sx + tx) / 2 + (tx >= sx ? 64 : -64);
+      const cy = Math.min(sy, ty) - 150;
+      const start = performance.now();
+      let trailAt = 0;
+      const step = (now: number) => {
+        const t = Math.min(1, (now - start) / 620);
+        const u = 1 - t;
+        const px = u * u * sx + 2 * u * t * cx + t * t * tx;
+        const py = u * u * sy + 2 * u * t * cy + t * t * ty;
+        coin.style.left = `${px}px`;
+        coin.style.top = `${py}px`;
+        coin.style.transform = `scale(${1.18 - t * 0.28}) rotate(${t * 220}deg)`;
+        coin.style.opacity = `${1 - t * 0.12}`;
+        if (now - trailAt > 36) {
+          trailAt = now;
+          const trail = document.createElement('div');
+          trail.className = 'coin-trail';
+          trail.style.left = `${px}px`;
+          trail.style.top = `${py}px`;
+          host.appendChild(trail);
+          window.setTimeout(() => trail.remove(), 280);
+        }
+        if (t < 1) requestAnimationFrame(step);
+        else {
+          coin.remove();
+          bump();
+        }
+      };
+      coin.style.left = `${sx}px`;
+      coin.style.top = `${sy}px`;
+      requestAnimationFrame(step);
     };
-    coin.style.left = `${sx}px`;
-    coin.style.top = `${sy}px`;
-    requestAnimationFrame(step);
+    if (delay > 0) window.setTimeout(launch, delay);
+    else launch();
   }
 
   private pumpToasts(): void {
@@ -548,7 +562,7 @@ export class GameUI {
       if (Math.abs(ox - left) < 84 && Math.abs(oy - top) < 32) top -= 34;
     }
     if (top > hudFloor) top = hudFloor;
-    if (top < 112) top = 112;
+    if (top < 156) top = 156;
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
     el.style.color = color;

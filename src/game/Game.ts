@@ -3,7 +3,7 @@ import { dailyBestFor, loadSave, noteRunStats, recordCampaignWin, recordDailyRun
 import { dailySeed, localDateKey } from '../logic/daily.ts';
 import { evaluateAchievements } from '../logic/achievements.ts';
 import { achievementCopy, t, type Lang } from '../logic/i18n.ts';
-import { setGateColorblind, setGateLanguage } from './labels.ts';
+import { setGateColorblind, setGateLanguage, setGateSnow } from './labels.ts';
 import { setWorldLanguage } from './world.ts';
 import { campaignCoins, campaignStars, endlessCoins, endlessScore } from '../logic/score.ts';
 import { buyCharacter, buyUpgrade, CHARACTERS, grantMilestoneCharacters, startingArmy, unlockCharacter } from '../logic/shop.ts';
@@ -39,6 +39,7 @@ export class Game {
   private pendingUnlock = 0;
   private coachHold = 0;
   private installReady = false;
+  private resultOpen = false;
 
   constructor(canvas: HTMLCanvasElement, uiRoot: HTMLElement, stage: HTMLElement) {
     this.stage = stage;
@@ -282,6 +283,7 @@ export class Game {
     this.mode = 'campaign';
     const start = startingArmy(this.save, level.startCount);
     this.scene.setTheme(id);
+    setGateSnow(this.scene.snow);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'campaign', level, 1, this.save.selectedCharacter));
   }
 
@@ -292,6 +294,7 @@ export class Game {
     this.mode = 'endless';
     const start = startingArmy(this.save, 8);
     this.scene.setTheme(1);
+    setGateSnow(this.scene.snow);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, this.endlessSeed, this.save.selectedCharacter));
   }
 
@@ -302,6 +305,7 @@ export class Game {
     this.mode = 'endless';
     const start = startingArmy(this.save, 8);
     this.scene.setTheme(1);
+    setGateSnow(this.scene.snow);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, this.endlessSeed, this.save.selectedCharacter));
   }
 
@@ -348,6 +352,7 @@ export class Game {
   private teardownWorld(): void {
     this.world?.dispose();
     this.world = null;
+    this.resultOpen = false;
     document.body.classList.remove('in-run');
   }
 
@@ -357,7 +362,10 @@ export class Game {
     const pauseNow = this.input.pausePressed();
     if (pauseNow && !this.pauseLatch && this.world && !this.paused) this.pause();
     this.pauseLatch = pauseNow;
-    if (this.world && !this.paused) {
+    if (this.world && this.resultOpen) {
+      this.world.holdVictory(frameDt);
+      this.scene.follow(this.world.x, this.world.z, frameDt, this.world.army.count, this.world.focusZ(), 0, true, false, false);
+    } else if (this.world && !this.paused) {
       let remaining = frameDt;
       while (remaining > 0 && this.world && !this.world.finished && !this.world.failed) {
         const dt = Math.min(1 / 60, remaining);
@@ -373,10 +381,10 @@ export class Game {
         const p = this.scene.project(floater.x, floater.y, floater.z, rect.width, rect.height);
         this.ui.floater(p.x, p.y, floater.text, floater.color);
       }
-      for (const coin of this.world.takeCoins()) {
+      this.world.takeCoins().forEach((coin, index) => {
         const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
-        this.ui.flyCoin(p.x, p.y);
-      }
+        this.ui.flyCoin(p.x, p.y, index * 45);
+      });
       for (const cue of this.world.takeSfx()) this.playCue(cue);
       this.audio.setMood(snap.bossHp !== null ? 'boss' : 'fight');
       this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing(), this.world.laneNarrow());
@@ -461,9 +469,10 @@ export class Game {
   }
 
   private finishRun(win: boolean): void {
-    if (!this.world) return;
+    if (!this.world || this.resultOpen) return;
     const snap = this.world.snapshot();
-    this.teardownWorld();
+    this.resultOpen = win;
+    if (!win) this.teardownWorld();
     this.input.enabled = false;
     if (this.mode === 'campaign') {
       if (win) {
@@ -583,10 +592,10 @@ export class Game {
           const p = this.scene.project(floater.x, floater.y, floater.z, rect.width, rect.height);
           this.ui.floater(p.x, p.y, floater.text, floater.color);
         }
-        for (const coin of this.world.takeCoins()) {
+        this.world.takeCoins().forEach((coin, index) => {
           const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
-          this.ui.flyCoin(p.x, p.y);
-        }
+          this.ui.flyCoin(p.x, p.y, index * 45);
+        });
         this.scene.follow(this.world.x, this.world.z, 1 / 20, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing(), this.world.laneNarrow());
         this.scene.render();
         return snap;
