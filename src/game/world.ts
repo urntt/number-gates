@@ -704,7 +704,7 @@ export class World {
       }
     }
     this.hidePassedProps();
-    this.aura.position.set(this.x, 0.05, this.z + 1.34);
+    this.aura.position.set(this.x, 0.05, this.z + 1.72);
     const auraPulse = this.reducedMotion ? 1.62 : 1.62 + Math.sin(this.time * 3.4) * 0.08;
     this.aura.scale.setScalar(auraPulse);
     this.aura.rotation.z = this.reducedMotion ? 0 : this.time * 0.35;
