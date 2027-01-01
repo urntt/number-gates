@@ -313,6 +313,7 @@ export class Game {
     this.input.enabled = true;
     this.applySettings();
     this.ui.hud(() => this.pause());
+    document.body.classList.add('in-run');
     this.audio.setMood('fight');
   }
 
@@ -347,6 +348,7 @@ export class Game {
   private teardownWorld(): void {
     this.world?.dispose();
     this.world = null;
+    document.body.classList.remove('in-run');
   }
 
   private loop = (now: number): void => {
@@ -377,7 +379,7 @@ export class Game {
       }
       for (const cue of this.world.takeSfx()) this.playCue(cue);
       this.audio.setMood(snap.bossHp !== null ? 'boss' : 'fight');
-      this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing());
+      this.scene.follow(this.world.x, this.world.z, dt, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing(), this.world.laneNarrow());
       if (snap.failed || snap.finished) this.finishRun(snap.finished && !snap.failed);
     } else if (this.world && this.paused) {
       const snap = this.world.snapshot();
@@ -585,7 +587,7 @@ export class Game {
           const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
           this.ui.flyCoin(p.x, p.y);
         }
-        this.scene.follow(this.world.x, this.world.z, 1 / 20, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing());
+        this.scene.follow(this.world.x, this.world.z, 1 / 20, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing(), this.world.laneNarrow());
         this.scene.render();
         return snap;
       },
@@ -609,6 +611,7 @@ export class Game {
           this.world.peak = Math.max(this.world.peak, n);
         }
       },
+      debugKeep: () => this.world?.debugKeep() ?? null,
       stats: () => ({
         particles: this.world?.liveParticles() ?? 0,
         paused: this.paused,

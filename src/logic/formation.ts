@@ -81,7 +81,7 @@ export function layoutArmy(
   members: FormationMember[],
   originX: number,
   originZ: number,
-  opts: { maxWidth: number; depthDir?: 1 | -1 },
+  opts: { maxWidth: number; depthDir?: 1 | -1; maxDepth?: number },
 ): FormationSlot[] {
   const slots: FormationSlot[] = members.map(() => ({ x: originX, z: originZ }));
   if (members.length === 0) return slots;
@@ -105,6 +105,25 @@ export function layoutArmy(
     const lo = originX - limit + radius;
     const hi = originX + limit - radius;
     slots[i]!.x = lo > hi ? originX : Math.min(hi, Math.max(lo, slots[i]!.x));
+  }
+  const maxDepth = opts.maxDepth ?? (width < 3.2 ? 5.2 : Number.POSITIVE_INFINITY);
+  if (Number.isFinite(maxDepth)) {
+    let front = slots[0]!.z;
+    let back = slots[0]!.z;
+    for (const slot of slots) {
+      if (dir < 0) {
+        front = Math.max(front, slot.z);
+        back = Math.min(back, slot.z);
+      } else {
+        front = Math.min(front, slot.z);
+        back = Math.max(back, slot.z);
+      }
+    }
+    const span = Math.abs(front - back);
+    if (span > maxDepth) {
+      const scale = maxDepth / span;
+      for (const slot of slots) slot.z = front + (slot.z - front) * scale;
+    }
   }
   return slots;
 }

@@ -74,4 +74,15 @@ describe('army formation', () => {
       expect(slot.x).toBeLessThanOrEqual(2.7 + 1.08);
     }
   });
+
+  it('keeps a crowded fork-lane army short enough to stay above the HUD', () => {
+    for (const power of [200, 720, 1200, 15000]) {
+      const units = visualComposition(power);
+      const members = units.map((unit) => ({ tier: unit.tier, scale: SCALE[unit.tier] }));
+      const slots = layoutArmy(members, 0, 10, { maxWidth: 2.12, depthDir: -1 });
+      const zs = slots.map((slot) => slot.z);
+      expect(Math.max(...zs) - Math.min(...zs)).toBeLessThanOrEqual(5.25);
+      for (const slot of slots) expect(Math.abs(slot.x)).toBeLessThan(1.2);
+    }
+  });
 });

@@ -59,7 +59,8 @@ export class GameScene {
     this.sun = new THREE.DirectionalLight('#ffe2b0', 2.4);
     this.sun.position.set(8, 18, -6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(1536, 1536);
+    this.sun.shadow.intensity = 0.72;
     this.sun.shadow.camera.near = 1;
     this.sun.shadow.camera.far = 48;
     this.sun.shadow.camera.left = -14;
@@ -199,6 +200,7 @@ export class GameScene {
     }
     this.trees.castShadow = true;
     this.bushes.castShadow = true;
+    this.rocks.castShadow = true;
     this.trees.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(56 * 3).fill(1), 3);
     this.bushes.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(40 * 3).fill(1), 3);
   }
@@ -235,10 +237,10 @@ export class GameScene {
     if (this.night) {
       this.hemi.color.set('#9db4ff');
       this.hemi.groundColor.set('#1c1917');
-      this.hemi.intensity = 0.28;
-      this.sun.color.set('#c7d7ff');
-      this.sun.intensity = 0.42;
-      this.fill.intensity = 0.08;
+      this.hemi.intensity = 0.22;
+      this.sun.color.set('#d5e2ff');
+      this.sun.intensity = 0.92;
+      this.fill.intensity = 0.06;
       this.renderer.toneMappingExposure = 0.92;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0.85;
@@ -246,10 +248,10 @@ export class GameScene {
     } else {
       this.hemi.color.set('#fff1d6');
       this.hemi.groundColor.set(theme === 'desert' ? '#c2a36b' : theme === 'snow' ? '#dbe7f2' : '#5b8a4a');
-      this.hemi.intensity = 0.46;
+      this.hemi.intensity = 0.22;
       this.sun.color.set('#ffe2b0');
-      this.sun.intensity = 2.4;
-      this.fill.intensity = 0.16;
+      this.sun.intensity = 3.15;
+      this.fill.intensity = 0.1;
       this.renderer.toneMappingExposure = 1.08;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.12;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0;
@@ -271,12 +273,12 @@ export class GameScene {
     this.renderer.setSize(width, height, false);
   }
 
-  follow(x: number, z: number, dt: number, armyCount: number, focusZ = z + 10, intro = 0, celebrating = false, collapsing = false): void {
+  follow(x: number, z: number, dt: number, armyCount: number, focusZ = z + 10, intro = 0, celebrating = false, collapsing = false, narrow = false): void {
     this.shake = Math.max(0, this.shake - dt * 3.2);
     const shake = this.reducedMotion ? 0 : this.shake;
     const jx = (Math.random() - 0.5) * shake * 0.22;
     const jy = (Math.random() - 0.5) * shake * 0.14;
-    const pull = Math.min(12.5, Math.log2(Math.max(1, armyCount)) * 1.25);
+    const pull = Math.min(12.5, Math.log2(Math.max(1, armyCount)) * 1.25) + (narrow ? 2.4 : 0);
     const fov = (celebrating ? 42 : collapsing ? 54 : 50) + Math.min(8, pull * 0.5);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov = fov;
@@ -284,8 +286,8 @@ export class GameScene {
     }
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const targetY = 8.4 + pull * 0.28 + beat * 0.7 - (celebrating ? 1.6 : 0) + (collapsing ? 2.4 : 0);
-    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 3.4 : 0) - (collapsing ? 7.2 : 0);
+    const targetY = 8.4 + pull * 0.28 + beat * 0.7 - (celebrating ? 1.6 : 0) + (collapsing ? 2.4 : 0) + (narrow ? 1.1 : 0);
+    const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 3.4 : 0) - (collapsing ? 7.2 : 0) - (narrow ? 2.2 : 0);
     const jump = Math.abs(targetZ - this.camZ) > 28 || Math.abs(focusZ - this.lookZ) > 28;
     const k = jump ? 1 : 1 - Math.exp(-dt * (beat > 0 ? 3.2 : 5.2));
     this.camX += (targetX - this.camX) * k;
