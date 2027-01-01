@@ -383,7 +383,7 @@ export class Game {
       }
       this.world.takeCoins().forEach((coin, index) => {
         const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
-        this.ui.flyCoin(p.x, p.y, index * 45);
+        this.ui.flyCoin(p.x, p.y, index * 45, index);
       });
       for (const cue of this.world.takeSfx()) this.playCue(cue);
       this.audio.setMood(snap.bossHp !== null ? 'boss' : 'fight');
@@ -594,7 +594,7 @@ export class Game {
         }
         this.world.takeCoins().forEach((coin, index) => {
           const p = this.scene.project(coin.x, coin.y, coin.z, rect.width, rect.height);
-          this.ui.flyCoin(p.x, p.y, index * 45);
+          this.ui.flyCoin(p.x, p.y, index * 45, index);
         });
         this.scene.follow(this.world.x, this.world.z, 1 / 20, this.world.army.count, this.world.focusZ(), snap.bossIntro, snap.celebrating, this.world.collapsing(), this.world.laneNarrow());
         this.scene.render();

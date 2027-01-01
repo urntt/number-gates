@@ -348,7 +348,7 @@ export class GameUI {
     this.pumpToasts();
   }
 
-  flyCoin(x: number, y: number, delay = 0): void {
+  flyCoin(x: number, y: number, delay = 0, slot = 0): void {
     const host = this.root;
     const chip = document.getElementById('hud-coins-chip');
     const bump = () => {
@@ -368,16 +368,28 @@ export class GameUI {
       host.appendChild(coin);
       const rect = chip?.getBoundingClientRect();
       const hostRect = host.getBoundingClientRect();
-      const sx = x + (Math.random() - 0.5) * 18;
-      const sy = y - 22;
+      const sx = x + (slot - 1.5) * 34 + (Math.random() - 0.5) * 16;
+      const sy = y - 18 - Math.random() * 36;
       const tx = rect ? rect.left + rect.width / 2 - hostRect.left : sx;
       const ty = rect ? rect.top + rect.height / 2 - hostRect.top : sy - 80;
-      const cx = (sx + tx) / 2 + (tx >= sx ? 64 : -64);
-      const cy = Math.min(sy, ty) - 150;
+      const cx = (sx + tx) / 2 + (tx >= sx ? 78 : -78) + (Math.random() - 0.5) * 40;
+      const cy = Math.min(sy, ty) - 120 - Math.random() * 50;
       const start = performance.now();
       let trailAt = 0;
+      let pausedAt = 0;
+      let pausedFor = 0;
       const step = (now: number) => {
-        const t = Math.min(1, (now - start) / 680);
+        const hold = Boolean((window as unknown as { __NG_HOLD_COINS?: boolean }).__NG_HOLD_COINS);
+        if (hold) {
+          if (!pausedAt) pausedAt = now;
+          requestAnimationFrame(step);
+          return;
+        }
+        if (pausedAt) {
+          pausedFor += now - pausedAt;
+          pausedAt = 0;
+        }
+        const t = Math.min(1, (now - start - pausedFor) / 680);
         const u = 1 - t;
         const px = u * u * sx + 2 * u * t * cx + t * t * tx;
         const py = u * u * sy + 2 * u * t * cy + t * t * ty;

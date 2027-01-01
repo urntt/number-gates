@@ -1129,7 +1129,8 @@ export class World {
       const block = new THREE.Mesh(stoneGeometry(i + 3, i === 2 || i === 5), i % 2 === 0 ? hallStone : hallLite);
       block.scale.setScalar(0.7);
       const side = i < 3 ? -1 : 1;
-      block.position.set(side * (1.85 + (i % 3) * 0.14), 0.18, -0.55 + (i % 2) * 0.18);
+      block.visible = false;
+      block.position.set(side * (2.4 + (i % 3) * 0.14), 0.18, 0.4 + (i % 2) * 0.18);
       block.rotation.set(i * 0.4, i * 0.55, i * 0.22);
       interior.add(block);
     }
@@ -1584,13 +1585,17 @@ export class World {
         }
         if (stage === 1) this.burstDoorDebris(boss, 4);
         if (stage === 2) {
-          for (const name of ['gate-door', 'gate-door-arch', 'arch-cap', 'arch-tympanum', 'door-back', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'crack-c', 'crack-d']) {
+          for (const name of ['gate-door', 'gate-door-arch', 'arch-cap', 'arch-tympanum', 'door-back', 'plank-0', 'plank-1', 'plank-2', 'plank-3', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'hole']) {
             const door = boss.mesh.getObjectByName(name);
             if (door) door.visible = false;
           }
           const interior = boss.mesh.getObjectByName('arch-interior');
           if (interior) interior.visible = true;
           this.burstDoorDebris(boss, 5);
+          for (let i = 0; i < 6; i += 1) {
+            const chunk = boss.mesh.getObjectByName(`chunk-${i}`);
+            if (chunk) chunk.visible = false;
+          }
           const fire = boss.mesh.getObjectByName('fire');
           if (fire) fire.visible = true;
           const crackA = boss.mesh.getObjectByName('crack-a');
@@ -2392,8 +2397,8 @@ export class World {
       }
     }
     for (const bit of this.debris) {
-      if (Math.abs(bit.mesh.position.x) < 3.25) {
-        bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.75 : -3.75;
+      if (Math.abs(bit.mesh.position.x) < 3.6) {
+        bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.15 : -4.15;
       }
       if (bit.settled) {
         if (bit.mesh.userData.fade) {
