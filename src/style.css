@@ -455,21 +455,21 @@ body.result-open .result .stack button { padding: 8px 10px; }
   color: #fff7d6; pointer-events: none;
 }
 .coin-fly {
-  position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px;
   pointer-events: none; z-index: 14; transform-style: preserve-3d;
 }
 .coin-fly i {
-  display: block; width: 18px; height: 18px; border-radius: 50%;
+  display: block; width: 24px; height: 24px; border-radius: 50%;
   background:
     radial-gradient(circle at 32% 28%, #fff8d6 0 18%, transparent 19%),
-    linear-gradient(90deg, #b45309 0 18%, #f5c542 38%, #ffe08a 50%, #f5c542 62%, #92400e 100%);
+    linear-gradient(90deg, #b45309 0 16%, #f5c542 36%, #fff3b0 50%, #f5c542 64%, #92400e 100%);
   border: 2px solid #7c2d12;
-  box-shadow: inset -4px 0 0 rgba(120, 53, 15, 0.45), 0 0 10px rgba(245, 197, 66, 0.95);
+  box-shadow: inset -5px 0 0 rgba(120, 53, 15, 0.5), 0 0 12px rgba(245, 197, 66, 0.98);
 }
 .coin-trail {
-  position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%;
-  background: radial-gradient(circle, #fffef2 0%, rgba(253, 224, 71, 0.95) 38%, rgba(245, 197, 66, 0) 76%);
-  box-shadow: 0 0 14px rgba(253, 224, 71, 0.95);
+  position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%;
+  background: radial-gradient(circle, #fffef2 0%, rgba(253, 224, 71, 0.98) 36%, rgba(245, 197, 66, 0) 74%);
+  box-shadow: 0 0 16px rgba(253, 224, 71, 0.98);
   pointer-events: none; z-index: 13;
 }
 body.reduced-motion .coin-fly, body.reduced-motion .coin-trail { display: none; }

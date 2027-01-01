@@ -115,20 +115,20 @@ export function soldierGeometry(tier: TierId, enemy = false, golden = false, ski
   } else {
     const wide = tier !== 'basic' || enemy ? 1.18 : 1;
     parts.push(
-      capsule(0.12 * wide, 0.4, pants, -0.15 * wide, 0.36, 0.05, PART_LLEG),
-      capsule(0.12 * wide, 0.4, pants, 0.15 * wide, 0.36, -0.05, PART_RLEG),
-      limb(0.32 * wide, 0.16, 0.44, boot, -0.15 * wide, 0.08, 0.14, PART_LLEG),
-      limb(0.32 * wide, 0.16, 0.44, boot, 0.15 * wide, 0.08, -0.12, PART_RLEG),
+      capsule(0.14 * wide, 0.46, pants, -0.16 * wide, 0.38, 0.05, PART_LLEG),
+      capsule(0.14 * wide, 0.46, pants, 0.16 * wide, 0.38, -0.05, PART_RLEG),
+      limb(0.38 * wide, 0.18, 0.52, boot, -0.16 * wide, 0.09, 0.16, PART_LLEG),
+      limb(0.38 * wide, 0.18, 0.52, boot, 0.16 * wide, 0.09, -0.14, PART_RLEG),
       capsule(0.2 * wide, 0.34, body, 0, 0.7, 0),
       ball(0.17, skinTone, 0, 1.02, 0.03),
       ball(0.2, dark, 0, 1.1, -0.02, 12),
       limb(0.34, 0.06, 0.22, dark, 0, 0.96, 0.08),
       ball(0.04, '#1e293b', -0.055, 1.01, 0.16, 6),
       ball(0.04, '#1e293b', 0.055, 1.01, 0.16, 6),
-      capsule(0.1, 0.38, body, -0.3 * wide, 0.68, -0.04, PART_LARM),
-      capsule(0.1, 0.38, body, 0.3 * wide, 0.68, 0.06, PART_RARM),
-      limb(0.16, 0.12, 0.16, boot, -0.3 * wide, 0.46, -0.04, PART_LARM),
-      limb(0.16, 0.12, 0.16, boot, 0.3 * wide, 0.46, 0.06, PART_RARM),
+      capsule(0.12, 0.44, body, -0.34 * wide, 0.7, -0.04, PART_LARM),
+      capsule(0.12, 0.44, body, 0.34 * wide, 0.7, 0.06, PART_RARM),
+      limb(0.18, 0.14, 0.18, boot, -0.34 * wide, 0.46, -0.04, PART_LARM),
+      limb(0.18, 0.14, 0.18, boot, 0.34 * wide, 0.46, 0.06, PART_RARM),
       limb(0.08, 0.08, 0.46, enemy ? '#fecaca' : '#f8fafc', 0.34 * wide, 0.4, 0.26, PART_GUN),
       limb(0.22, 0.2, 0.12, dark, 0, 0.52, -0.2),
     );

@@ -334,7 +334,7 @@ export class World {
     );
     this.blobs = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1.15, 0.42),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.62, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.78, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -1671,9 +1671,11 @@ export class World {
         if (warn.material instanceof THREE.MeshBasicMaterial) {
           const grow = boss.telegraph ? 1.05 + (this.reducedMotion ? 0 : Math.sin(this.time * 8) * 0.1) : 0.92;
           warn.visible = true;
-          warn.material.opacity = boss.telegraph ? 0.86 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7)) * 0.12) : 0.46;
-          warn.position.set(this.x, 0.16, Math.min(this.z + 0.9, boss.z - 6.6));
-          warn.scale.setScalar(grow * 0.52);
+          warn.material.opacity = boss.telegraph ? 0.94 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7)) * 0.06) : 0.68;
+          const ahead = this.z + 4.8;
+          const beforeDoor = boss.z - 3.8;
+          warn.position.set(this.x, 0.18, Math.max(this.z + 2.4, Math.min(ahead, beforeDoor)));
+          warn.scale.setScalar(grow * 0.78);
         }
         const cannon = boss.mesh.getObjectByName('cannon');
         if (cannon) cannon.rotation.z = boss.telegraph ? Math.sin(this.time * 16) * 0.2 : 0;
@@ -1958,7 +1960,7 @@ export class World {
     );
     this.hero.visible = this.army.count > 0 && !this.failed;
     const heroStride = this.reducedMotion ? 0 : Math.sin(this.time * 7.2);
-    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.18;
+    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.22;
     this.hero.position.set(this.x, heroBob, this.z + 3.45);
     this.hero.rotation.set(this.reducedMotion ? 0 : -0.14, Math.PI, heroStride * 0.08);
     this.hero.scale.setScalar(1.46);
@@ -1978,7 +1980,7 @@ export class World {
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
       const hop = cheering ? Math.abs(beat) * 0.22 : 0;
-      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.28 : 0.24) * strideScale;
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.3 : 0.28) * strideScale;
       const clear = place.x + sway;
       this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
@@ -1988,11 +1990,11 @@ export class World {
       mesh.setMatrixAt(slot, this.dummy.matrix);
       setPose(mesh, slot, i * 0.91, this.reducedMotion ? 0 : clashing ? 0.55 : cheering ? 1 : 1, this.recoil, 0);
       {
-        const lightX = this.view.night ? 0.72 : -0.78;
-        const lightZ = this.view.night ? 0.55 : 0.62;
+        const lightX = this.view.night ? 1.05 : -1.12;
+        const lightZ = this.view.night ? 0.78 : 0.86;
         this.dummy.position.set(clear + lightX * scale, 0.035, place.z + lightZ * scale);
-        this.dummy.scale.set(scale * 2.35, scale * 0.78, 1);
-        this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.7 : 0.7);
+        this.dummy.scale.set(scale * 3.15, scale * 0.58, 1);
+        this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.78 : 0.78);
         this.dummy.updateMatrix();
         if (blob < this.blobs.count) {
           this.blobs.setMatrixAt(blob, this.dummy.matrix);
@@ -2117,10 +2119,10 @@ export class World {
     this.hideRest(this.enemyShots, ei);
     for (const foe of this.foes) {
       if (foe.count <= 0 || blob >= this.blobs.count) continue;
-      const lightX = this.view.night ? 0.82 : -0.88;
-      this.dummy.position.set(foe.x + lightX, 0.035, foe.z + 0.58);
-      this.dummy.scale.set(2.7, 0.86, 1);
-      this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.7 : 0.7);
+      const lightX = this.view.night ? 1.12 : -1.18;
+      this.dummy.position.set(foe.x + lightX, 0.035, foe.z + 0.82);
+      this.dummy.scale.set(3.2, 0.62, 1);
+      this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.78 : 0.78);
       this.dummy.updateMatrix();
       this.blobs.setMatrixAt(blob, this.dummy.matrix);
       blob += 1;

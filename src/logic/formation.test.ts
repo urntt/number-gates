@@ -77,6 +77,17 @@ describe('army formation', () => {
     }
   });
 
+  it('leaves more room between late open-road rows than inside a fork lane', () => {
+    const units = visualComposition(200);
+    const members = units.map((unit) => ({ tier: unit.tier, scale: SCALE[unit.tier] }));
+    const open = layoutArmy(members, 0, 10, { maxWidth: 7.0, depthDir: -1, maxDepth: 8.6 });
+    const lane = layoutArmy(members, 0, 10, { maxWidth: 2.15, depthDir: -1 });
+    const openSpan = Math.max(...open.map((slot) => slot.z)) - Math.min(...open.map((slot) => slot.z));
+    const laneSpan = Math.max(...lane.map((slot) => slot.z)) - Math.min(...lane.map((slot) => slot.z));
+    expect(minSlotSeparation(open)).toBeGreaterThan(0.9);
+    expect(openSpan).toBeGreaterThan(laneSpan);
+  });
+
   it('keeps a crowded fork-lane army short enough to stay above the HUD', () => {
     for (const power of [200, 720, 1200, 15000]) {
       const units = visualComposition(power);
