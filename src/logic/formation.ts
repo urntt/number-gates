@@ -155,7 +155,7 @@ function placeBand(
   let width = 0;
   const flush = () => {
     if (row.length === 0) return;
-    const gap = 0.78;
+    const gap = maxWidth < 3.2 ? 0.62 : 0.96;
     const total = row.reduce((sum, index) => sum + unitFootprint(members[index]!), 0) + Math.max(0, row.length - 1) * gap;
     let cursor = -total / 2;
     const rowDepth = Math.max(...row.map((index) => unitRadius(members[index]!) * 3.15));
@@ -173,9 +173,10 @@ function placeBand(
   };
   for (const index of ids) {
     const foot = unitFootprint(members[index]!);
-    if (row.length > 0 && width + foot + 0.78 > maxWidth) flush();
+    const gap = maxWidth < 3.2 ? 0.62 : 0.96;
+    if (row.length > 0 && width + foot + gap > maxWidth) flush();
     row.push(index);
-    width += foot + 0.78;
+    width += foot + gap;
   }
   flush();
   return depth;

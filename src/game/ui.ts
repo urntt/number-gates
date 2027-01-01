@@ -101,12 +101,12 @@ export class GameUI {
     this.floats = keepFloats;
     for (const trail of this.trails) {
       trail.age += step;
-      const fade = Math.max(0, 1 - trail.age / 0.36);
+      const fade = Math.max(0, 1 - trail.age / 0.52);
       trail.el.style.opacity = `${fade}`;
-      trail.el.style.transform = `scale(${0.35 + fade * 0.65})`;
+      trail.el.style.transform = `scale(${0.45 + fade * 0.8})`;
     }
     this.trails = this.trails.filter((trail) => {
-      if (trail.age < 0.36) return true;
+      if (trail.age < 0.52) return true;
       trail.el.remove();
       return false;
     });

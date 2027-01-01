@@ -1671,9 +1671,9 @@ export class World {
         if (warn.material instanceof THREE.MeshBasicMaterial) {
           const grow = boss.telegraph ? 1.05 + (this.reducedMotion ? 0 : Math.sin(this.time * 8) * 0.1) : 0.92;
           warn.visible = true;
-          warn.material.opacity = boss.telegraph ? 0.72 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7)) * 0.16) : 0.38;
-          warn.position.set(this.x, 0.14, this.z - 0.35);
-          warn.scale.setScalar(grow * 0.72);
+          warn.material.opacity = boss.telegraph ? 0.86 + (this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7)) * 0.12) : 0.46;
+          warn.position.set(this.x, 0.16, Math.min(this.z + 0.9, boss.z - 6.6));
+          warn.scale.setScalar(grow * 0.52);
         }
         const cannon = boss.mesh.getObjectByName('cannon');
         if (cannon) cannon.rotation.z = boss.telegraph ? Math.sin(this.time * 16) * 0.2 : 0;
@@ -1946,7 +1946,7 @@ export class World {
     let blob = 0;
     const clashing = this.foes.some((foe) => foe.clashing && foe.count > 0);
     const cheering = this.victoryBeat > 0 || this.holdingVictory;
-    const strideScale = 1 + Math.min(0.85, Math.log2(Math.max(1, this.army.count)) * 0.08);
+    const strideScale = 1 + Math.min(1.2, Math.log2(Math.max(1, this.army.count)) * 0.13);
     for (const mat of this.poseMats) setStrideScale(mat, strideScale);
     const fork = this.forks.find((item) => this.z >= item.z && this.z <= item.z + item.length);
     const lane = fork?.lanes.find((item) => Math.abs(this.x - item.x) <= item.width / 2 + 0.05);
@@ -2382,13 +2382,13 @@ export class World {
         mesh = glint;
       } else {
         const paper = new THREE.Mesh(
-          new THREE.BoxGeometry(0.16, 0.018, 0.22),
-          new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.28, metalness: 0.42, emissive: color, emissiveIntensity: 0.35 }),
+          new THREE.BoxGeometry(0.13, 0.016, 0.17),
+          new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.28, metalness: 0.42, emissive: color, emissiveIntensity: 0.35, transparent: true }),
         );
         paper.castShadow = true;
         mesh = paper;
       }
-      mesh.position.set((Math.random() - 0.5) * 7.4, 3.4 + Math.random() * 3.8, z + (Math.random() - 0.15) * 5.2);
+      mesh.position.set((Math.random() - 0.5) * 6.6, 3.6 + Math.random() * 3.4, Math.max(z, this.z + 5.2) + Math.random() * 5.4);
       mesh.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
       this.root.add(mesh);
       this.confetti.push({
@@ -2416,10 +2416,13 @@ export class World {
       const paper = bit.mesh as THREE.Mesh;
       if (paper.material instanceof THREE.MeshStandardMaterial) {
         paper.material.emissiveIntensity = 0.18 + Math.abs(Math.sin(this.time * 9 + bit.spin)) * 0.85;
+        const ahead = bit.mesh.position.z - this.z;
+        paper.material.opacity = ahead < 2.4 ? Math.max(0, (ahead - 1.2) / 1.2) : 1;
       }
-      if (bit.mesh.position.y < 0.2) {
-        bit.mesh.position.y = 5.2 + Math.random() * 1.4;
+      if (bit.mesh.position.y < 0.2 || bit.mesh.position.z < this.z + 1.8) {
+        bit.mesh.position.set((Math.random() - 0.5) * 6.4, 5.2 + Math.random() * 1.4, this.z + 5.4 + Math.random() * 4.6);
         bit.vy = 0.3 + Math.random();
+        bit.vz = Math.abs(bit.vz) * 0.4;
       }
     }
   }
