@@ -330,7 +330,7 @@ export class World {
     );
     this.blobs = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(0.72, 0.46),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.42, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.22, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -631,7 +631,7 @@ export class World {
       this.tickVictoryConfetti(dt, keep?.z ?? this.z);
       if (!this.reducedMotion && Math.random() < 0.1) this.spawnVictoryFireworks((keep?.z ?? this.z) + 1.2);
       if (this.victoryBeat <= 0) this.finished = true;
-      this.aura.position.set(this.x, 0.05, this.z + 1.72);
+      this.aura.position.set(this.x, 0.05, this.z + 2.35);
       this.aura.scale.setScalar(1.7 + Math.sin(this.time * 4) * 0.06);
       this.aura.visible = this.army.count > 0;
       this.bullets.length = 0;
@@ -704,7 +704,7 @@ export class World {
       }
     }
     this.hidePassedProps();
-    this.aura.position.set(this.x, 0.05, this.z + 1.72);
+    this.aura.position.set(this.x, 0.05, this.z + 2.35);
     const auraPulse = this.reducedMotion ? 1.62 : 1.62 + Math.sin(this.time * 3.4) * 0.08;
     this.aura.scale.setScalar(auraPulse);
     this.aura.rotation.z = this.reducedMotion ? 0 : this.time * 0.35;
@@ -1035,14 +1035,14 @@ export class World {
     const gatehouse = new THREE.Group();
     gatehouse.name = 'gatehouse';
     const pierGeo = new THREE.BoxGeometry(0.46, 3.28, 1.15);
-    const pierX = night ? 1.42 : 1.28;
+    const pierX = night ? 1.72 : 1.52;
     const leftPier = new THREE.Mesh(pierGeo, paleStone);
     leftPier.position.set(-pierX, 1.64, -1.15);
     leftPier.castShadow = true;
     const rightPier = new THREE.Mesh(pierGeo, paleStone);
     rightPier.position.set(pierX, 1.64, -1.15);
     rightPier.castShadow = true;
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.28, 1.15), paleStone);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(night ? 3.7 : 3.3, 0.28, 1.15), paleStone);
     lintel.position.set(0, 3.22, -1.15);
     lintel.castShadow = true;
     const sill = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.12, 1.15), paleStone);
@@ -1050,7 +1050,7 @@ export class World {
     sill.receiveShadow = true;
     gatehouse.add(leftPier, rightPier, lintel, sill);
     const doorMat = new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 0.68, emissive: '#7a4a24', emissiveIntensity: night ? 0.62 : 0.08, side: THREE.DoubleSide });
-    const opening = new THREE.Mesh(new THREE.BoxGeometry(night ? 2.55 : 2.28, night ? 2.15 : 2.02, 0.28), doorMat);
+    const opening = new THREE.Mesh(new THREE.BoxGeometry(night ? 3.05 : 2.72, night ? 2.42 : 2.22, 0.28), doorMat);
     opening.position.set(0, night ? 1.12 : 1.06, -1.72);
     opening.castShadow = true;
     opening.name = 'gate-door';
@@ -1086,24 +1086,24 @@ export class World {
     const hallFill = new THREE.MeshBasicMaterial({ color: night ? '#3d2618' : '#3a2c24', fog: false, toneMapped: false });
     const hallLite = new THREE.MeshBasicMaterial({ color: night ? '#e2b57a' : '#cbb89a', fog: false, toneMapped: false });
     const hallGlow = new THREE.MeshBasicMaterial({ color: night ? '#ffe7b0' : '#ffd089', fog: false, toneMapped: false });
-    const hallW = night ? 2.35 : 2.15;
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(hallW, 2.7, 0.16), hallFill);
-    backWall.position.set(0, 1.32, 2.15);
-    const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.7, 3.8), hallStone);
-    leftJamb.position.set(-hallW * 0.48, 1.32, 0.15);
+    const hallW = night ? 2.85 : 2.55;
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(hallW, 2.9, 0.16), hallFill);
+    backWall.position.set(0, 1.42, 3.35);
+    const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 2.9, 5.2), hallStone);
+    leftJamb.position.set(-hallW * 0.5, 1.42, 0.7);
     const rightJamb = leftJamb.clone();
-    rightJamb.position.x = hallW * 0.48;
+    rightJamb.position.x = hallW * 0.5;
     const leftReturn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.9, 0.9), hallDark);
     leftReturn.position.set(-hallW * 0.28, 1.0, 1.35);
     const rightReturn = leftReturn.clone();
     rightReturn.position.x = hallW * 0.28;
-    const hallFloor = new THREE.Mesh(new THREE.BoxGeometry(hallW - 0.12, 0.08, 4.1), hallLite);
-    hallFloor.position.set(0, 0.08, 0.2);
-    const hallRunner = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.03, 3.6), hallGlow);
-    hallRunner.position.set(0, 0.13, 0.15);
-    const hallCeil = new THREE.Mesh(new THREE.BoxGeometry(hallW - 0.12, 0.12, 3.9), hallDark);
-    hallCeil.position.set(0, 2.58, 0.15);
-    const hallSoffit = new THREE.Mesh(new THREE.TorusGeometry(night ? 1.22 : 1.12, 0.08, 8, 18, Math.PI), hallStone);
+    const hallFloor = new THREE.Mesh(new THREE.BoxGeometry(hallW - 0.12, 0.08, 5.4), hallLite);
+    hallFloor.position.set(0, 0.08, 0.7);
+    const hallRunner = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.03, 4.8), hallGlow);
+    hallRunner.position.set(0, 0.13, 0.65);
+    const hallCeil = new THREE.Mesh(new THREE.BoxGeometry(hallW - 0.12, 0.12, 5.2), hallDark);
+    hallCeil.position.set(0, 2.72, 0.7);
+    const hallSoffit = new THREE.Mesh(new THREE.TorusGeometry(night ? 1.48 : 1.32, 0.09, 8, 18, Math.PI), hallStone);
     hallSoffit.position.set(0, 2.05, -1.52);
     hallSoffit.rotation.y = Math.PI;
     const innerFrame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.62, 0.12), hallStone);
@@ -1129,13 +1129,13 @@ export class World {
       const block = new THREE.Mesh(stoneGeometry(i + 3, i === 2 || i === 5), i % 2 === 0 ? hallStone : hallLite);
       block.scale.setScalar(0.7);
       const side = i < 3 ? -1 : 1;
-      block.position.set(side * (0.42 + (i % 3) * 0.12), 0.18, -1.28 + (i % 2) * 0.18);
+      block.position.set(side * (1.85 + (i % 3) * 0.14), 0.18, -0.55 + (i % 2) * 0.18);
       block.rotation.set(i * 0.4, i * 0.55, i * 0.22);
       interior.add(block);
     }
     group.add(interior);
     const arch = new THREE.Mesh(
-      new THREE.TorusGeometry(night ? 1.28 : 1.18, 0.16, 8, 20, Math.PI),
+      new THREE.TorusGeometry(night ? 1.52 : 1.36, 0.16, 8, 20, Math.PI),
       new THREE.MeshBasicMaterial({ color: '#fde68a', fog: false }),
     );
     arch.position.set(0, night ? 2.08 : 2.0, -1.86);
@@ -1271,7 +1271,7 @@ export class World {
       const chunk = new THREE.Mesh(stoneGeometry(i + 1, false), chunkMat);
       chunk.name = `chunk-${i}`;
       chunk.visible = false;
-      chunk.position.set((i - 2.5) * 0.7, 2.4, -1.2);
+      chunk.position.set((i < 3 ? -1 : 1) * (1.55 + (i % 3) * 0.28), 2.4, -1.2);
       group.add(chunk);
     }
     const warn = makeTelegraphMesh();
@@ -1549,7 +1549,7 @@ export class World {
             const merlon = boss.mesh.getObjectByName(`merlon-${i}`);
             if (merlon) merlon.visible = false;
           }
-          if (t > 0.62) this.settleFallenTowers(boss);
+          if (t > 0.4) this.settleFallenTowers(boss);
           boss.mesh.traverse((obj) => {
             if (obj instanceof THREE.Sprite) obj.visible = false;
           });
@@ -1617,8 +1617,12 @@ export class World {
         const chunk = boss.mesh.getObjectByName(`chunk-${i}`);
         if (!chunk || !chunk.visible || !chunk.userData.fall) continue;
         chunk.position.y = Math.max(0.2, chunk.position.y - dt * 2.4);
+        chunk.position.x += (chunk.position.x >= 0 ? 1 : -1) * dt * 2.8;
         chunk.rotation.x += dt * 3;
-        if (chunk.position.y <= 0.22) chunk.userData.fall = 0;
+        if (chunk.position.y <= 0.22) {
+          chunk.userData.fall = 0;
+          chunk.position.x = chunk.position.x >= 0 ? Math.max(3.35, chunk.position.x) : Math.min(-3.35, chunk.position.x);
+        }
       }
       if (boss.stage > 0 && Math.random() < 0.16) this.particles.burst((Math.random() - 0.5) * 2.2, 2.8, boss.z, '#44403c', 3, 1.2);
       if (boss.stage > 1 && Math.random() < 0.12) this.particles.burst((Math.random() - 0.5) * 1.6, 3.2, boss.z, '#78716c', 2, 0.8);
@@ -1896,21 +1900,6 @@ export class World {
     }
   }
 
-  private clearRubbleX(x: number, z: number): number {
-    let clear = x;
-    for (const bit of this.debris) {
-      if (Math.abs(bit.mesh.position.z - z) > 1.05) continue;
-      if (Math.abs(bit.mesh.position.x - clear) < 0.92) {
-        clear += clear >= bit.mesh.position.x ? 0.86 : -0.86;
-      }
-    }
-    for (const spot of this.rubbleSpots) {
-      if (Math.abs(spot.z - z) > 1.15) continue;
-      if (Math.abs(spot.x - clear) < 1.02) clear += clear >= spot.x ? 0.82 : -0.82;
-    }
-    return THREE.MathUtils.clamp(clear, -3.05, 3.05);
-  }
-
   private float(x: number, y: number, z: number, text: string, color: string): void {
     const stacked = this.floaters.filter((item) => Math.abs(item.z - z) < 2.4 && Math.abs(item.x - x) < 1.6).length;
     this.floaters.push({ x, y: y + stacked * 0.85, z, text, color });
@@ -1934,13 +1923,13 @@ export class World {
     const armySlots = layoutArmy(
       units.map((unit) => ({ tier: unit.tier, scale: tierScale(unit.tier) })),
       this.x,
-      this.z - 0.42,
-      { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 5.8, depthDir: -1, ...(lane ? { maxDepth: 5.2 } : {}) },
+      this.z - 0.95,
+      { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 5.8, depthDir: -1, maxDepth: lane ? 5.2 : 6.4 },
     );
     this.hero.visible = this.army.count > 0 && !this.failed;
-    const heroStride = this.reducedMotion ? 0 : Math.sin(this.time * 10.4);
-    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.28;
-    this.hero.position.set(this.x, heroBob, this.z + 1.72);
+    const heroStride = this.reducedMotion ? 0 : Math.sin(this.time * 9.6);
+    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.42;
+    this.hero.position.set(this.x, heroBob, this.z + 2.35);
     this.hero.rotation.set(this.reducedMotion ? 0 : -0.22, Math.PI, heroStride * 0.06);
     this.hero.scale.setScalar(1.46);
     units.forEach((unit, i) => {
@@ -1950,7 +1939,7 @@ export class World {
       const place = armySlots[i];
       if (slot >= mesh.count || !place) return;
       const scale = tierScale(unit.tier);
-      const stride = Math.sin(this.time * (cheering ? 8.2 : 10.4) + i * 0.91);
+      const stride = Math.sin(this.time * (cheering ? 7.6 : 9.6) + i * 0.91);
       const wobble = Math.sin(this.z * 3.1 + i) * 0.03;
       const sway = Math.sin(this.z * 2.4 + i * 0.7) * 0.04;
       const beat = clashing ? Math.sin(this.z * 11 + i * 0.7) : cheering ? Math.sin(this.time * 8.2 + i * 0.91) : 0;
@@ -1959,8 +1948,8 @@ export class World {
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
       const hop = cheering ? Math.abs(beat) * 0.42 : 0;
-      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.3 : 0.38);
-      const clear = this.clearRubbleX(place.x + sway, place.z);
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.36 : 0.5);
+      const clear = place.x + sway;
       this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
       const lean = this.reducedMotion ? 0 : cheering ? -0.16 : -0.24;
@@ -1968,9 +1957,9 @@ export class World {
       this.dummy.updateMatrix();
       mesh.setMatrixAt(slot, this.dummy.matrix);
       setPose(mesh, slot, i * 0.91, this.reducedMotion ? 0 : clashing ? 0.4 : cheering ? 0.92 : 1, this.recoil, 0);
-      const shadowSlide = this.view.shadowsOn ? 0.28 : 0;
-      this.dummy.position.set(clear + shadowSlide, 0.035, place.z - shadowSlide * 0.55);
-      this.dummy.scale.set(scale * 1.15, scale * 0.85, 1);
+      const shadowSlide = this.view.shadowsOn ? 0.42 : 0;
+      this.dummy.position.set(clear + shadowSlide, 0.035, place.z - shadowSlide * 0.7);
+      this.dummy.scale.set(scale * (this.view.shadowsOn ? 0.72 : 1.15), scale * (this.view.shadowsOn ? 0.55 : 0.85), 1);
       this.dummy.rotation.set(-Math.PI / 2, 0, 0);
       this.dummy.updateMatrix();
       if (blob < this.blobs.count) {
@@ -2163,12 +2152,12 @@ export class World {
         mesh = rock;
       }
       const side = i % 2 === 0 ? -1 : 1;
-      mesh.position.set(side * (2.35 + Math.random() * 0.35), 1.2 + Math.random() * 1.1, boss.z - 2.45);
+      mesh.position.set(side * (3.7 + Math.random() * 0.35), 1.2 + Math.random() * 1.1, boss.z - 2.2);
       mesh.rotation.set(Math.random() * 0.6, Math.random() * 0.8, Math.random() * 0.5);
       this.root.add(mesh);
       this.debris.push({
         mesh,
-        vx: side * (3.6 + Math.random() * 1.8),
+        vx: side * (1.4 + Math.random() * 1.2),
         vy: 2.6 + Math.random() * 1.8,
         vz: -0.6 - Math.random() * 0.8,
         rx: (Math.random() - 0.5) * 4.2,
@@ -2311,14 +2300,15 @@ export class World {
       for (let i = 0; i < 9; i += 1) {
         const mesh = new THREE.Mesh(stoneGeometry(i + 30, i < 3), i % 2 === 0 ? stone : pale);
         mesh.castShadow = true;
-        mesh.position.set(origin.x + side * (0.2 + (i % 3) * 0.18), 0.45 + (i % 4) * 0.28, origin.z + (i % 3) * 0.16);
+        mesh.scale.setScalar(1.35);
+        mesh.position.set(origin.x + side * (0.35 + (i % 3) * 0.22), 0.7 + (i % 4) * 0.32, origin.z + (i % 3) * 0.16);
         mesh.rotation.set(i * 0.4, i * 0.3, i * 0.2);
         mesh.userData.fade = 1;
         this.root.add(mesh);
         this.debris.push({
           mesh,
-          vx: side * (1.6 + Math.random() * 2.4) + (Math.random() - 0.5),
-          vy: 2.2 + Math.random() * 2.8,
+          vx: side * (2.4 + Math.random() * 2.8) + (Math.random() - 0.5),
+          vy: 3.1 + Math.random() * 3.2,
           vz: (Math.random() - 0.5) * 1.8,
           rx: (Math.random() - 0.5) * 8,
           ry: (Math.random() - 0.5) * 8,
@@ -2394,7 +2384,17 @@ export class World {
   }
 
   private updateDebris(dt: number): void {
+    for (const boss of this.bosses) {
+      for (let i = 0; i < 6; i += 1) {
+        const chunk = boss.mesh.getObjectByName(`chunk-${i}`);
+        if (!chunk || !chunk.visible) continue;
+        if (chunk.position.y <= 0.28 || !chunk.userData.fall) chunk.visible = false;
+      }
+    }
     for (const bit of this.debris) {
+      if (Math.abs(bit.mesh.position.x) < 3.25) {
+        bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.75 : -3.75;
+      }
       if (bit.settled) {
         if (bit.mesh.userData.fade) {
           bit.mesh.userData.fade = Math.max(0, bit.mesh.userData.fade - dt * 0.22);
@@ -2408,16 +2408,12 @@ export class World {
           });
           if (fade <= 0.02) bit.mesh.visible = false;
         }
-        if (Math.abs(bit.mesh.position.x) < 2.85) {
-          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.45 : -3.45;
+        if (Math.abs(bit.mesh.position.x) < 3.2) {
+          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.7 : -3.7;
         }
         const keep = this.bosses[this.bosses.length - 1];
-        if (keep && Math.abs(bit.mesh.position.z - keep.z) < 3.6 && Math.abs(bit.mesh.position.x) < 2.7) {
-          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.5 : -3.5;
-        }
-        if (Math.abs(bit.mesh.position.z - this.z) < 2.8 && Math.abs(bit.mesh.position.x - this.x) < 2.8) {
-          const side = bit.mesh.position.x >= this.x ? 1 : -1;
-          bit.mesh.position.x = THREE.MathUtils.clamp(bit.mesh.position.x + side * dt * 9.2, -4.5, 4.5);
+        if (keep && Math.abs(bit.mesh.position.z - keep.z) < 4.2 && Math.abs(bit.mesh.position.x) < 3.15) {
+          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.75 : -3.75;
         }
         continue;
       }
@@ -2425,12 +2421,9 @@ export class World {
       bit.mesh.position.x += bit.vx * dt;
       bit.mesh.position.y += bit.vy * dt;
       bit.mesh.position.z += bit.vz * dt;
-      if (Math.abs(bit.mesh.position.x) < 2.7) {
-        bit.mesh.position.x += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 8.4;
-        bit.vx += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 6;
-      }
-      if (Math.abs(bit.mesh.position.z - this.z) < 2.2 && Math.abs(bit.mesh.position.x - this.x) < 2.4) {
-        bit.mesh.position.x += (bit.mesh.position.x >= this.x ? 1 : -1) * dt * 8;
+      if (Math.abs(bit.mesh.position.x) < 3.15) {
+        bit.mesh.position.x += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 11;
+        bit.vx += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 8;
       }
       bit.mesh.rotation.x += bit.rx * dt;
       bit.mesh.rotation.y += bit.ry * dt;
@@ -2444,7 +2437,7 @@ export class World {
           bit.settled = true;
           bit.mesh.rotation.x = 0.1;
           bit.mesh.rotation.z = (Math.random() - 0.5) * 0.4;
-          if (Math.abs(bit.mesh.position.x) < 2.85) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.45 : -3.45;
+          if (Math.abs(bit.mesh.position.x) < 3.2) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 3.7 : -3.7;
         }
       }
     }

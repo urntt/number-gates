@@ -64,11 +64,12 @@ export class GameScene {
     this.sun.shadow.mapSize.set(1536, 1536);
     this.sun.shadow.intensity = 1;
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.camera.far = 42;
-    this.sun.shadow.camera.left = -12;
-    this.sun.shadow.camera.right = 12;
-    this.sun.shadow.camera.top = 14;
-    this.sun.shadow.camera.bottom = -10;
+    this.sun.shadow.camera.far = 48;
+    this.sun.shadow.camera.left = -16;
+    this.sun.shadow.camera.right = 16;
+    this.sun.shadow.camera.top = 18;
+    this.sun.shadow.camera.bottom = -12;
+    this.sun.shadow.intensity = 1;
     this.sun.shadow.bias = -0.00035;
     this.sun.shadow.normalBias = 0.035;
     this.sun.shadow.radius = 1.6;
@@ -241,11 +242,12 @@ export class GameScene {
     if (this.night) {
       this.hemi.color.set('#9db4ff');
       this.hemi.groundColor.set('#1c1917');
-      this.hemi.intensity = 0.2;
-      this.sun.color.set('#c9d7ff');
-      this.sun.intensity = 1.15;
+      this.hemi.intensity = 0.1;
+      this.sun.color.set('#ffe0b0');
+      this.sun.intensity = 2.55;
       this.fill.color.set('#6f8dff');
-      this.fill.intensity = 0.28;
+      this.fill.intensity = 0.34;
+      this.sun.shadow.intensity = 1;
       this.renderer.toneMappingExposure = 0.92;
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 1.4;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0.85;
@@ -262,6 +264,7 @@ export class GameScene {
       (this.lamps.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.12;
       (this.pools.material as THREE.MeshBasicMaterial).opacity = 0;
       (this.signs.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.08;
+      this.sun.shadow.intensity = 1;
     }
     for (const lamp of this.lampLights) lamp.intensity = this.night ? 2.4 : 0;
   }

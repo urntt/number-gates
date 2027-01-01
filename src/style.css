@@ -261,7 +261,7 @@ button:active { transform: translateY(1px); }
   box-shadow: 0 8px 18px rgba(0,0,0,0.22);
   opacity: 1;
   transform: translateY(0);
-  transition: opacity 0.38s ease, transform 0.38s ease;
+  transition: opacity 0.55s ease, transform 0.55s ease;
 }
 .boss-name { font-size: 12px; color: #ffe4e6; margin-bottom: 4px; font-weight: 800; letter-spacing: 0.4px; }
 .hidden { display: none; }
@@ -426,10 +426,11 @@ body.result-open .result-sheet { margin-top: 8px; }
   color: #fff7d6; pointer-events: none;
 }
 .coin-fly {
-  position: absolute; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%;
+  position: absolute; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #fff8d6, #f5c542 52%, #b45309);
   border: 3px solid #7c2d12;
   box-shadow: 0 0 0 3px rgba(255, 243, 191, 0.9), 0 0 18px rgba(245, 197, 66, 0.85), 0 6px 12px rgba(0, 0, 0, 0.4);
+  color: #7c2d12; font-size: 42px; line-height: 86px; text-align: center; font-weight: 800;
   pointer-events: none; z-index: 14;
 }
 .coin-trail {

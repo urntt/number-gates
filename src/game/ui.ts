@@ -364,6 +364,7 @@ export class GameUI {
     const launch = () => {
       const coin = document.createElement('div');
       coin.className = 'coin-fly';
+      coin.textContent = '●';
       host.appendChild(coin);
       const rect = chip?.getBoundingClientRect();
       const hostRect = host.getBoundingClientRect();
@@ -376,7 +377,7 @@ export class GameUI {
       const start = performance.now();
       let trailAt = 0;
       const step = (now: number) => {
-        const t = Math.min(1, (now - start) / 620);
+        const t = Math.min(1, (now - start) / 680);
         const u = 1 - t;
         const px = u * u * sx + 2 * u * t * cx + t * t * tx;
         const py = u * u * sy + 2 * u * t * cy + t * t * ty;

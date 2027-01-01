@@ -2,10 +2,10 @@ import type { TierId } from './types.ts';
 
 /** Shoulder-to-shoulder width of one displayed unit at scale 1. */
 export const FORMATION_FOOT: Record<TierId, number> = {
-  basic: 0.84,
-  heavy: 1.02,
-  mech: 1.3,
-  giant: 1.84,
+  basic: 0.98,
+  heavy: 1.16,
+  mech: 1.46,
+  giant: 2.02,
 };
 
 export interface FormationMember {
@@ -106,6 +106,13 @@ export function layoutArmy(
     const hi = originX + limit - radius;
     slots[i]!.x = lo > hi ? originX : Math.min(hi, Math.max(lo, slots[i]!.x));
   }
+  separateSlots(members, slots);
+  for (let i = 0; i < slots.length; i += 1) {
+    const radius = unitRadius(members[i]!);
+    const lo = originX - limit + radius;
+    const hi = originX + limit - radius;
+    slots[i]!.x = lo > hi ? originX : Math.min(hi, Math.max(lo, slots[i]!.x));
+  }
   const maxDepth = opts.maxDepth ?? (width < 3.2 ? 5.2 : Number.POSITIVE_INFINITY);
   if (Number.isFinite(maxDepth)) {
     let front = slots[0]!.z;
@@ -145,16 +152,16 @@ function placeBand(
   let width = 0;
   const flush = () => {
     if (row.length === 0) return;
-    const total = row.reduce((sum, index) => sum + unitFootprint(members[index]!), 0) + Math.max(0, row.length - 1) * 0.08;
+    const total = row.reduce((sum, index) => sum + unitFootprint(members[index]!), 0) + Math.max(0, row.length - 1) * 0.16;
     let cursor = -total / 2;
-    const rowDepth = Math.max(...row.map((index) => unitRadius(members[index]!) * 2.55));
+    const rowDepth = Math.max(...row.map((index) => unitRadius(members[index]!) * 2.85));
     for (const index of row) {
       const foot = unitFootprint(members[index]!);
       slots[index] = {
         x: originX + cursor + foot / 2 + stagger,
         z: originZ + dir * depth,
       };
-      cursor += foot + 0.08;
+      cursor += foot + 0.16;
     }
     depth += rowDepth;
     row = [];
@@ -162,9 +169,9 @@ function placeBand(
   };
   for (const index of ids) {
     const foot = unitFootprint(members[index]!);
-    if (row.length > 0 && width + foot + 0.08 > maxWidth) flush();
+    if (row.length > 0 && width + foot + 0.16 > maxWidth) flush();
     row.push(index);
-    width += foot + 0.08;
+    width += foot + 0.16;
   }
   flush();
   return depth;
