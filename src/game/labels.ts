@@ -6,9 +6,14 @@ import type { GateDef } from '../logic/types.ts';
 let gateLang: Lang = 'zh';
 let gateColorblind = true;
 let gateSnow = false;
+let gateNight = false;
 
 export function setGateSnow(on: boolean): void {
   gateSnow = on;
+}
+
+export function setGateNight(on: boolean): void {
+  gateNight = on;
 }
 
 export function setGateLanguage(lang: Lang): void {
@@ -110,17 +115,18 @@ export function paintLabel(
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = gateSnow ? '#020617' : opts.bg;
+  const plate = gateSnow || gateNight;
+  ctx.fillStyle = plate ? '#020617' : opts.bg;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.fill();
-  if (gateSnow) {
+  if (plate) {
     ctx.fillStyle = opts.bg;
     roundRect(ctx, 28, 28, w - 56, h - 56, 36);
     ctx.fill();
   }
   if (opts.cue === 'bad' && gateColorblind) paintStripes(ctx, w, h);
-  ctx.lineWidth = gateSnow ? 28 : 18;
-  ctx.strokeStyle = gateSnow ? '#f8fafc' : (opts.accent ?? 'rgba(255,255,255,0.7)');
+  ctx.lineWidth = plate ? 28 : 18;
+  ctx.strokeStyle = plate ? '#f8fafc' : (opts.accent ?? 'rgba(255,255,255,0.7)');
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
   const gloss = ctx.createLinearGradient(0, 24, 0, h * 0.55);
@@ -129,15 +135,15 @@ export function paintLabel(
   ctx.fillStyle = gloss;
   roundRect(ctx, 28, 28, w - 56, h * 0.38, 36);
   ctx.fill();
-  const farSnow = Boolean(gateSnow && opts.far);
-  ctx.fillStyle = farSnow ? '#fffef6' : opts.fg;
+  const farContrast = Boolean((gateSnow || gateNight) && opts.far);
+  ctx.fillStyle = farContrast || gateNight ? '#fffef6' : opts.fg;
   const shootable = Boolean(opts.sub || opts.progress !== undefined);
   const size = text.length > 5 ? 108 : text.length > 3 ? 142 : shootable ? 156 : 196;
   ctx.font = `bold ${size}px "Noto Sans SC", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = farSnow ? 22 : 16;
-  ctx.strokeStyle = farSnow ? '#020617' : 'rgba(0,0,0,0.72)';
+  ctx.lineWidth = farContrast || gateNight ? 22 : 16;
+  ctx.strokeStyle = farContrast || gateNight ? '#020617' : 'rgba(0,0,0,0.72)';
   const textY = shootable ? h * 0.30 : h * 0.5;
   ctx.strokeText(text, w / 2, textY);
   ctx.fillText(text, w / 2, textY);
@@ -253,16 +259,17 @@ function paintWeaponLabel(
   const w = canvas.width;
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = gateSnow ? '#020617' : colors.bg;
+  const plate = gateSnow || gateNight;
+  ctx.fillStyle = plate ? '#020617' : colors.bg;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.fill();
-  if (gateSnow) {
+  if (plate) {
     ctx.fillStyle = colors.bg;
     roundRect(ctx, 28, 28, w - 56, h - 56, 36);
     ctx.fill();
   }
-  ctx.lineWidth = gateSnow ? 28 : 18;
-  ctx.strokeStyle = gateSnow ? '#f8fafc' : colors.accent;
+  ctx.lineWidth = plate ? 28 : 18;
+  ctx.strokeStyle = plate ? '#f8fafc' : colors.accent;
   roundRect(ctx, 16, 16, w - 32, h - 32, 48);
   ctx.stroke();
   ctx.save();

@@ -36,14 +36,17 @@ Do not add a GitHub Pages deploy workflow unless the owner asks. CI should keep 
 - The army must stay a visible swarm: body count grows with power up to about 56, with a few larger elites mixed in
 - 10, 50, 200, 1200, and 15000 must each draw more bodies than the previous count
 - The army formation must stay inside the road and above the bottom HUD in the portrait camera
-- Running troops keep a readable human silhouette: alternating legs, arm swing, bob, and phase offsets must read at phone size, with limbs staying attached to the body
+- Running troops and nearby red enemies keep a readable human silhouette: alternating legs, arm swing, bob, and phase offsets must read at phone size, including after the camera pulls back, with limbs staying attached to the body
+- The army stays a wide readable swarm: bodies separate from each other and from the hero instead of merging into one blob
 - Troop and enemy shadows stay directional and offset with the key light, including the low-quality fallback
 - Pause and debug stepping must not auto-drop quality, so a slow capture keeps the high-quality shadows
 - World floaters keep a bright fill and a dark plate until they leave
 - A good late-campaign run should finish with damage around 5 to 7 times the starting value, and the HUD should show both damage and DPS
 - Gate signs must stay large and readable at least two gates ahead, and weapon gates use the same sign size with an icon and the weapon name
 - Night levels keep a night mood with moonlight and warm street-lamp pools, while ambient light and the road stay bright enough for the army, shadows, and gate numbers
-- The win sheet sits on the lower part of the screen so the victory march, confetti, and camera drift stay visible above it
+- After the castle falls, troops slow to a stop and cheer with raised arms and jumps, while confetti, spark bursts, and a gentle camera drift stay visible above the win sheet
+- Combat banners sit in a lane below the boss HP bar and the HUD chips, and they queue instead of overlapping
+- Passing a gate flashes the panel, pops the number toward the army count, then shatters the gate before it can clip the camera
 - HUD chips stay opaque and single-line at 360×640 and 430×932, including 15000 troops and two-digit damage
 - UI text uses the bundled Noto Sans SC subset so small Chinese labels keep their correct glyphs
 - Roadside bridges sit above gate signs, with rails and a shallow arch that do not cover the numbers

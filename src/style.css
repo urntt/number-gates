@@ -159,19 +159,33 @@ button:active { transform: translateY(2px) scale(0.98); }
   background: rgba(8, 16, 32, 0.55); border: 1px solid var(--line); font-size: 12px;
 }
 .chip {
-  border-radius: 14px;
+  border-radius: 16px;
   min-width: 0;
   width: 100%;
   height: 52px;
-  padding: 4px 2px;
+  padding: 4px 2px 3px;
   overflow: hidden;
-  background: #0c1424;
-  border: 1px solid rgba(255,255,255,0.18);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  background: linear-gradient(180deg, #1b2a46 0%, #0c1424 58%, #09101c 100%);
+  border: 1px solid rgba(255,255,255,0.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 14px rgba(0,0,0,0.22);
   display: flex;
   flex-direction: column;
   justify-content: center;
+  position: relative;
 }
+.chip i {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #93c5fd;
+  box-shadow: 0 0 8px rgba(147, 197, 253, 0.7);
+}
+.chip-damage i { background: #f5c542; box-shadow: 0 0 8px rgba(245, 197, 66, 0.7); }
+.chip-rate i { background: #34d399; box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); }
+.chip-weapon i { background: #fb7185; box-shadow: 0 0 8px rgba(251, 113, 133, 0.7); }
 .chip span {
   display: block;
   width: 100%;
@@ -215,11 +229,12 @@ button.secondary, button.ghost, .icon-btn {
 }
 .hud-btn {
   color: #f8fafc;
-  background: #0c1424;
-  border: 1px solid rgba(255,255,255,0.2);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.1);
+  background: linear-gradient(180deg, #1b2a46, #0c1424);
+  border: 1px solid rgba(255,255,255,0.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 14px rgba(0,0,0,0.22);
   font-weight: 800;
   letter-spacing: 1px;
+  border-radius: 16px;
 }
 button:disabled { opacity: 0.45; cursor: default; }
 button:active { transform: translateY(1px); }
@@ -247,9 +262,9 @@ button:active { transform: translateY(1px); }
   margin: 8px auto 0;
   padding: 4px 12px;
   border-radius: 999px;
-  background: #0c1424;
+  background: linear-gradient(180deg, #1b2a46, #0c1424);
   color: #f8fafc;
-  border: 1px solid rgba(255,255,255,0.16);
+  border: 1px solid rgba(255,255,255,0.2);
 }
 .progress { height: 8px; border-radius: 99px; background: rgba(8,16,32,0.45); overflow: hidden; border: 1px solid rgba(255,255,255,0.12); }
 .progress > span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #34d399, var(--gold)); }
@@ -283,6 +298,8 @@ button:active { transform: translateY(1px); }
   paint-order: stroke fill;
   text-shadow: 0 0 0 #120c08, 0 2px 0 #120c08, 2px 0 0 #120c08, -2px 0 0 #120c08, 0 -2px 0 #120c08, 0 3px 10px rgba(0,0,0,0.85);
 }
+.floater.banner { z-index: 8; }
+.floater.gate-pop { z-index: 9; font-size: 26px; }
 
 .shop-list, .char-list, .map-list { overflow: auto; }
 .map-list, .shop-list, .char-list {
@@ -431,7 +448,7 @@ body.result-open .screen.overlay.result {
 body.result-open .result-sheet {
   margin-top: auto;
   margin-bottom: calc(8px + var(--safe-bottom));
-  max-height: 28%;
+  max-height: 22%;
   overflow: auto;
   padding: 8px 12px 6px;
   background: rgba(10, 18, 36, 0.9);
@@ -480,11 +497,12 @@ body.reduced-motion .coin-fly, body.reduced-motion .coin-trail { display: none; 
   height: 40px;
   padding: 2px 12px;
   border-radius: 14px;
-  background: #0c1424;
-  border: 1px solid rgba(255,255,255,0.18);
+  background: linear-gradient(180deg, #1b2a46, #0c1424);
+  border: 1px solid rgba(255,255,255,0.22);
   display: flex;
   flex-direction: column;
   justify-content: center;
+  border-radius: 16px;
 }
 .hud-coins span { font-size: 11px; color: #e8eefc; text-align: center; }
 .hud-coins b { color: var(--gold); font-size: 15px; text-align: center; line-height: 1.15; }

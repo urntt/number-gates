@@ -38,7 +38,8 @@ export class GameUI {
   private bossIn = 1;
   private bossLive = false;
   private resultIn = 1;
-  private floats: { el: HTMLDivElement; age: number }[] = [];
+  private floats: { el: HTMLDivElement; age: number; fly?: boolean }[] = [];
+  private bannerQueue: { x: number; y: number; text: string; color: string }[] = [];
   private starAge = 1;
   private starNodes: HTMLElement[] = [];
 
@@ -61,6 +62,7 @@ export class GameUI {
     this.flights = [];
     this.trails = [];
     this.floats = [];
+    this.bannerQueue = [];
     this.starNodes = [];
     this.starAge = 1;
     this.bossLive = false;
@@ -89,16 +91,36 @@ export class GameUI {
         if (this.starAge >= (0.16 + index * 0.18) / 0.7) node.classList.add('show');
       });
     }
-    const keepFloats: { el: HTMLDivElement; age: number }[] = [];
+    const keepFloats: { el: HTMLDivElement; age: number; fly?: boolean }[] = [];
     for (const item of this.floats) {
       item.age += step;
       const fade = item.age <= 0.78 ? 0 : Math.min(1, (item.age - 0.78) / 0.28);
       item.el.style.opacity = `${1 - fade}`;
-      item.el.style.transform = `translate(-50%, ${-50 - fade * 70}%)`;
+      if (item.fly) {
+        const hud = document.getElementById('hud-count');
+        const rect = hud?.getBoundingClientRect();
+        const layer = this.floatLayer?.getBoundingClientRect();
+        if (rect && layer) {
+          const tx = rect.left + rect.width / 2 - layer.left;
+          const ty = rect.top + rect.height / 2 - layer.top;
+          const k = Math.min(1, item.age / 0.55);
+          const x = Number.parseFloat(item.el.dataset.sx ?? '0') + (tx - Number.parseFloat(item.el.dataset.sx ?? '0')) * k;
+          const y = Number.parseFloat(item.el.dataset.sy ?? '0') + (ty - Number.parseFloat(item.el.dataset.sy ?? '0')) * k;
+          item.el.style.left = `${x}px`;
+          item.el.style.top = `${y}px`;
+        }
+        item.el.style.transform = `translate(-50%, -50%) scale(${1.18 - fade * 0.4})`;
+      } else {
+        item.el.style.transform = `translate(-50%, ${-50 - fade * 70}%)`;
+      }
       if (item.age < 1.06) keepFloats.push(item);
       else item.el.remove();
     }
     this.floats = keepFloats;
+    if (this.bannerQueue.length > 0 && !this.floats.some((item) => item.el.classList.contains('banner'))) {
+      const next = this.bannerQueue.shift();
+      if (next) this.placeFloater(next.x, next.y, next.text, next.color);
+    }
     for (const trail of this.trails) {
       trail.age += step;
       const fade = Math.max(0, 1 - trail.age / 0.52);
@@ -582,10 +604,10 @@ export class GameUI {
       <div class="hud">
         <div class="hud-stack">
           <div class="hud-top">
-            <div class="chip"><span>${t(lang, 'troops')}</span><b id="hud-count">1</b></div>
-            <div class="chip"><span id="hud-dmg-label">${t(lang, 'damage')} 1.0</span><b id="hud-power-label">${t(lang, 'power')} 32</b></div>
-            <div class="chip"><span>${t(lang, 'fireRate')}</span><b id="hud-rate">3.2</b></div>
-            <div class="chip"><span>${t(lang, 'weapon')}</span><b id="hud-wep">${weaponLabel('rifle', lang)}</b></div>
+            <div class="chip chip-troops"><i aria-hidden="true"></i><span>${t(lang, 'troops')}</span><b id="hud-count">1</b></div>
+            <div class="chip chip-damage"><i aria-hidden="true"></i><span id="hud-dmg-label">${t(lang, 'damage')} 1.0</span><b id="hud-power-label">${t(lang, 'power')} 32</b></div>
+            <div class="chip chip-rate"><i aria-hidden="true"></i><span>${t(lang, 'fireRate')}</span><b id="hud-rate">3.2</b></div>
+            <div class="chip chip-weapon"><i aria-hidden="true"></i><span>${t(lang, 'weapon')}</span><b id="hud-wep">${weaponLabel('rifle', lang)}</b></div>
             <button class="hud-btn" data-act="pause" aria-label="${t(lang, 'pause')}">II</button>
           </div>
           <div class="boss-wrap hidden" id="boss-wrap">
@@ -674,35 +696,56 @@ export class GameUI {
   }
 
   floater(x: number, y: number, text: string, color: string): void {
+    const banner = /[\u4e00-\u9fff]/.test(text) && text.length >= 3;
+    if (banner && this.floats.some((item) => item.el.classList.contains('banner'))) {
+      this.bannerQueue.push({ x, y, text, color });
+      return;
+    }
+    this.placeFloater(x, y, text, color);
+  }
+
+  private placeFloater(x: number, y: number, text: string, color: string): void {
     if (!this.floatLayer) return;
     const el = document.createElement('div');
-    el.className = 'floater';
+    const banner = /[\u4e00-\u9fff]/.test(text) && text.length >= 3;
+    const gatePop = /^[+×xX÷-]/.test(text) || text.includes('→');
+    el.className = banner ? 'floater banner' : gatePop ? 'floater gate-pop' : 'floater';
     el.textContent = text;
     const height = this.floatLayer.clientHeight || 1;
     const width = this.floatLayer.clientWidth || 1;
     let left = x;
     let top = y;
-    const signTop = height * 0.2;
-    const signBottom = height * 0.5;
-    const hudFloor = height - 156;
-    if (top > signTop && top < signBottom) {
-      top = signTop - 28;
-      left = Math.min(width - 40, Math.max(40, left + (left < width / 2 ? -34 : 34)));
+    const bossWrap = document.getElementById('boss-wrap');
+    const bossLive = Boolean(bossWrap && !bossWrap.classList.contains('hidden') && Number(bossWrap.style.opacity || '1') > 0.05);
+    const laneTop = bossLive ? 168 : 118;
+    const laneBottom = Math.min(height * 0.42, height - 176);
+    if (banner) {
+      left = width * 0.5;
+      top = Math.min(laneBottom, Math.max(laneTop, top));
+    } else {
+      const signTop = height * 0.2;
+      const signBottom = height * 0.5;
+      if (top > signTop && top < signBottom) {
+        top = signTop - 28;
+        left = Math.min(width - 40, Math.max(40, left + (left < width / 2 ? -34 : 34)));
+      }
+      for (const other of this.floatLayer.querySelectorAll<HTMLElement>('.floater')) {
+        const ox = Number.parseFloat(other.style.left);
+        const oy = Number.parseFloat(other.style.top);
+        if (Math.abs(ox - left) < 84 && Math.abs(oy - top) < 32) top -= 34;
+      }
+      if (top > height - 156) top = height - 156;
+      if (top < laneTop) top = laneTop;
     }
-    for (const other of this.floatLayer.querySelectorAll<HTMLElement>('.floater')) {
-      const ox = Number.parseFloat(other.style.left);
-      const oy = Number.parseFloat(other.style.top);
-      if (Math.abs(ox - left) < 84 && Math.abs(oy - top) < 32) top -= 34;
-    }
-    if (top > hudFloor) top = hudFloor;
-    if (top < 156) top = 156;
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
+    el.dataset.sx = `${left}`;
+    el.dataset.sy = `${top}`;
     el.style.color = '#fffef6';
     el.style.opacity = '1';
     el.dataset.tone = color;
     this.floatLayer.appendChild(el);
-    this.floats.push({ el, age: 0 });
+    this.floats.push({ el, age: 0, fly: gatePop });
   }
 
   result(opts: {

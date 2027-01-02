@@ -3,7 +3,7 @@ import { dailyBestFor, loadSave, noteRunStats, recordCampaignWin, recordDailyRun
 import { dailySeed, localDateKey } from '../logic/daily.ts';
 import { evaluateAchievements } from '../logic/achievements.ts';
 import { achievementCopy, t, type Lang } from '../logic/i18n.ts';
-import { setGateColorblind, setGateLanguage, setGateSnow } from './labels.ts';
+import { setGateColorblind, setGateLanguage, setGateNight, setGateSnow } from './labels.ts';
 import { setWorldLanguage } from './world.ts';
 import { campaignCoins, campaignStars, endlessCoins, endlessScore } from '../logic/score.ts';
 import { buyCharacter, buyUpgrade, CHARACTERS, grantMilestoneCharacters, startingArmy, unlockCharacter } from '../logic/shop.ts';
@@ -284,6 +284,7 @@ export class Game {
     const start = startingArmy(this.save, level.startCount);
     this.scene.setTheme(id);
     setGateSnow(this.scene.snow);
+    setGateNight(this.scene.night);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'campaign', level, 1, this.save.selectedCharacter));
   }
 
@@ -295,6 +296,7 @@ export class Game {
     const start = startingArmy(this.save, 8);
     this.scene.setTheme(1);
     setGateSnow(this.scene.snow);
+    setGateNight(this.scene.night);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, this.endlessSeed, this.save.selectedCharacter));
   }
 
@@ -306,6 +308,7 @@ export class Game {
     const start = startingArmy(this.save, 8);
     this.scene.setTheme(1);
     setGateSnow(this.scene.snow);
+    setGateNight(this.scene.night);
     this.beginWorld(new World(this.scene, { ...start, weapon: 'rifle' }, 'endless', undefined, this.endlessSeed, this.save.selectedCharacter));
   }
 

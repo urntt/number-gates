@@ -28,7 +28,7 @@ import {
 import { createLabel, gateFrameColor, paintBadge, paintGate, paintKeepBadge, type LabelTexture } from './labels.ts';
 import { ParticleSystem } from './particles.ts';
 import { makeAuraMesh, makeBlobTexture, makeTelegraphMesh } from './rings.ts';
-import { animatedSoldierMaterial, bindHeroPose, bindPoseAttributes, markPoseDirty, setPose, setPoseScale, setPoseTime, setStrideScale, soldierDepthMaterial } from './pose.ts';
+import { animatedSoldierMaterial, bindHeroPose, bindPoseAttributes, markPoseDirty, setHeroCheer, setPose, setPoseScale, setPoseTime, setStrideScale, soldierDepthMaterial } from './pose.ts';
 import type { GameScene } from './scene.ts';
 
 export type RunMode = 'campaign' | 'endless';
@@ -82,6 +82,7 @@ interface LiveGate {
   label: LabelTexture;
   bounce: number;
   farPainted: boolean;
+  passAge: number;
 }
 
 interface LiveFoe {
@@ -158,6 +159,8 @@ interface DebrisBit {
   ry: number;
   rz: number;
   settled: boolean;
+  settleAge: number;
+  bounces: number;
 }
 
 interface DyingUnit {
@@ -267,6 +270,7 @@ export class World {
   private confetti: { mesh: THREE.Object3D; vx: number; vy: number; vz: number; spin: number }[] = [];
   private victoryBeat = 0;
   private holdingVictory = false;
+  private cheerHold = 0;
   private coinBursts: { x: number; y: number; z: number }[] = [];
   private reducedMotion = false;
 
@@ -334,7 +338,7 @@ export class World {
     );
     this.blobs = new THREE.InstancedMesh(
       new THREE.PlaneGeometry(1.15, 0.42),
-      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.78, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: makeBlobTexture(), transparent: true, opacity: 0.92, depthWrite: false }),
       MAX_SOLDIERS + 80,
     );
     this.playerShots.frustumCulled = false;
@@ -408,10 +412,13 @@ export class World {
     this.time += dt;
     const keep = this.bosses[this.bosses.length - 1];
     const limit = (keep?.z ?? this.z) + 16;
-    this.z = Math.min(limit, this.z + ARMY_SPEED * 0.26 * dt);
+    this.cheerHold += dt;
+    const slow = Math.max(0, 1 - this.cheerHold / 0.85);
+    this.z = Math.min(limit, this.z + ARMY_SPEED * 0.22 * slow * dt);
     this.updateDebris(dt);
     this.tickVictoryConfetti(dt, this.z + 2.4);
-    if (!this.reducedMotion && Math.random() < 0.1) this.spawnVictoryFireworks(this.z + 5.4);
+    if (!this.reducedMotion && Math.random() < 0.16) this.spawnVictoryFireworks(this.z + 5.4);
+    if (!this.reducedMotion && Math.random() < 0.22) this.particles.burst(this.x + (Math.random() - 0.5) * 2.4, 1.6, this.z + 1.2, '#fde68a', 8, 2.4, 1.6, 1.8);
     this.particles.update(dt);
     this.smoke.update(dt);
     this.aura.position.set(this.x, 0.05, this.z + 3.45);
@@ -646,9 +653,12 @@ export class World {
       this.victoryBeat = Math.max(0, this.victoryBeat - dt);
       const keep = this.bosses[this.bosses.length - 1];
       const limit = (keep?.z ?? this.z) + 2.6;
-      this.z = Math.min(limit, this.z + ARMY_SPEED * 0.34 * dt);
+      this.cheerHold += dt;
+      const slow = Math.max(0, 1 - this.cheerHold / 0.9);
+      this.z = Math.min(limit, this.z + ARMY_SPEED * 0.28 * slow * dt);
       this.tickVictoryConfetti(dt, this.z + 2.4);
-      if (!this.reducedMotion && Math.random() < 0.1) this.spawnVictoryFireworks((keep?.z ?? this.z) + 1.2);
+      if (!this.reducedMotion && Math.random() < 0.16) this.spawnVictoryFireworks((keep?.z ?? this.z) + 1.2);
+      if (!this.reducedMotion && Math.random() < 0.2) this.particles.burst(this.x + (Math.random() - 0.5) * 2.2, 1.5, this.z + 1.1, '#67e8f9', 7, 2.2, 1.5, 1.6);
       if (this.victoryBeat <= 0) this.finished = true;
       this.aura.position.set(this.x, 0.05, this.z + 3.45);
       this.aura.scale.setScalar(1.7 + Math.sin(this.time * 4) * 0.06);
@@ -716,6 +726,7 @@ export class World {
     if (this.mode === 'campaign' && castleDown && lastKeep && (this.z >= lastKeep.z - 2.8 || this.z >= this.finishZ)) {
       if (this.victoryBeat <= 0 && !this.finished) {
         this.victoryBeat = 4.2;
+        this.cheerHold = 0;
         for (const boss of this.bosses) this.leaveFallenKeep(boss);
         this.scatterVictoryRubble(lastKeep.z);
         this.spawnVictoryFireworks(lastKeep.z);
@@ -726,7 +737,7 @@ export class World {
     this.aura.position.set(this.x, 0.05, this.z + 3.45);
     const auraPulse = this.reducedMotion ? 1.62 : 1.62 + Math.sin(this.time * 3.4) * 0.08;
     this.aura.scale.setScalar(auraPulse);
-    this.aura.rotation.z = this.reducedMotion ? 0 : this.time * 0.35;
+    this.aura.rotation.z = 0;
     this.aura.visible = this.army.count > 0;
     this.syncVisuals();
     this.layoutBadges();
@@ -923,7 +934,7 @@ export class World {
     group.add(beam, lintel);
     group.position.set(x, 0, z);
     this.root.add(group);
-    this.gates.push({ id: nextId++, row, z, x, width, gate, hits: 0, used: false, mesh: group, panel, label, bounce: 0, farPainted: false });
+    this.gates.push({ id: nextId++, row, z, x, width, gate, hits: 0, used: false, mesh: group, panel, label, bounce: 0, farPainted: false, passAge: 0 });
   }
 
   private spawnFoe(z: number, x: number, count: number, ranged: boolean, damage: number): void {
@@ -1345,7 +1356,7 @@ export class World {
     for (let i = 0; i < shots; i += 1) {
       if (this.bullets.filter((b) => !b.enemy).length >= MAX_BULLETS) break;
       const spread = this.army.weapon === 'spread' || this.army.weapon === 'mg' ? (i - (shots - 1) / 2) * 0.22 : (i - (shots - 1) / 2) * 0.08;
-      const muzzle = this.z + 3.95;
+      const muzzle = this.z + 5.35;
       const shotZ = Math.min(muzzle + i * 0.28, Math.max(muzzle, shotCap));
       this.bullets.push({
         x: this.x + spread,
@@ -1459,10 +1470,11 @@ export class World {
         paintBadge(foe.tag, String(foe.count), { bg: foe.ranged ? '#5b21b6' : '#9f1239', fg: '#ffffff', accent: '#ffe4e6' });
         this.float(foe.x, 2.2, foe.z, `-${before - foe.count}`, '#ffd0d0');
         this.sfx.push('hit');
-        this.particles.burst(foe.x, 0.9, foe.z, '#fb7185', 8, 2.2);
-        this.particles.burst(bullet.x, 1.05, foe.z, '#fff7d6', 5, 2.6);
-        this.smoke.puff(foe.x, 0.7, foe.z, '#fecdd3', 3, 1.1);
-        this.view.addShake(0.04);
+        this.particles.burst(foe.x, 0.9, foe.z, '#fb7185', 12, 2.6);
+        this.particles.burst(bullet.x, 1.05, foe.z, '#fff7d6', 8, 3.0);
+        this.smoke.puff(foe.x, 0.7, foe.z, '#fecdd3', 5, 1.3);
+        if (lost >= 6) this.spawnFlash(bullet.x, foe.z);
+        this.view.addShake(lost >= 8 ? 0.1 : 0.05);
         this.fitBadge(foe.label, foe.count);
         if (!foe.clashing) this.spawnDeath(foe.x, foe.z, true, foe.ranged ? 1.28 : 1.32);
         if (foe.count <= 0) {
@@ -1470,8 +1482,11 @@ export class World {
           this.coins += 1;
           this.sfx.push('coin');
           this.burstCoins(foe.x, 1.4, foe.z, 4);
-          this.particles.burst(foe.x, 0.8, foe.z, '#fecdd3', 14, 2.6);
-          this.smoke.puff(foe.x, 0.6, foe.z, '#e7e5e4', 6, 1.4);
+          this.particles.burst(foe.x, 0.8, foe.z, '#fecdd3', 22, 3.2);
+          this.particles.burst(foe.x, 1.2, foe.z, '#fff7d6', 12, 2.8);
+          this.smoke.puff(foe.x, 0.6, foe.z, '#e7e5e4', 10, 1.7);
+          this.spawnFlash(foe.x, foe.z);
+          this.view.addShake(0.12);
         }
         if (bullet.blast) {
           this.particles.burst(bullet.x, 1.1, foe.z, '#fb923c', 42, 5.6, 3.1);
@@ -1525,7 +1540,8 @@ export class World {
           this.particles.burst(0, 1.8, boss.z, '#f5c542', 28, 3.4);
           this.smoke.puff(0, 1.6, boss.z, '#f4efe8', 10, 1.8);
           this.sfx.push('explode');
-          this.view.addShake(0.28);
+          this.view.addShake(0.34);
+          this.spawnFlash(0, boss.z);
         }
       }
     }
@@ -1696,14 +1712,37 @@ export class World {
   }
 
   private fadeGates(): void {
-    const layers = [...new Set(this.gates.filter((gate) => !gate.used && gate.z > this.z + 0.2).map((gate) => gate.z))].sort((a, b) => a - b);
+    const layers = [...new Set(this.gates.filter((gate) => !gate.used && gate.z > this.z - 0.35 && gate.z < this.z + 18).map((gate) => gate.z))].sort((a, b) => a - b);
     const visible = new Set(layers.slice(0, 2));
     const second = layers[1];
     for (const gate of this.gates) {
-      if (gate.used) continue;
+      if (gate.used) {
+        gate.passAge += 1 / 60;
+        const t = gate.passAge;
+        gate.mesh.visible = t < 0.72 && gate.z > this.z - 7.5;
+        const flash = t < 0.16 ? 1 : Math.max(0, 1 - (t - 0.16) / 0.56);
+        gate.panel.opacity = flash;
+        gate.panel.color.set(t < 0.18 ? '#fff7d6' : '#ffffff');
+        const sign = gate.mesh.children[0];
+        if (sign) {
+          const pop = t < 0.18 ? 1 + t * 1.4 : Math.max(0.15, 1.25 - (t - 0.18) * 1.8);
+          sign.scale.setScalar(pop);
+          sign.position.y = (gate.gate.shootable ? 5.18 : 5.55) + t * 1.6;
+          sign.rotation.z = t * 0.8;
+        }
+        gate.mesh.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+            obj.material.transparent = true;
+            obj.material.opacity = flash;
+            obj.material.emissiveIntensity = 0.55 + (t < 0.18 ? 1.4 : flash);
+          }
+        });
+        continue;
+      }
       const dist = gate.z - this.z;
       gate.panel.opacity = 1;
-      gate.mesh.visible = dist > 0.2 && visible.has(gate.z);
+      gate.panel.color.set('#ffffff');
+      gate.mesh.visible = dist > -0.28 && visible.has(gate.z);
       gate.bounce = Math.max(0, gate.bounce - 0.08);
       const sign = gate.mesh.children[0];
       if (sign) {
@@ -1761,7 +1800,8 @@ export class World {
       );
       for (const gate of row) {
         gate.used = true;
-        gate.mesh.visible = false;
+        gate.passAge = 0;
+        gate.mesh.visible = true;
       }
       const chosen = index >= 0 ? row[index] : undefined;
       if (!chosen) continue;
@@ -1775,7 +1815,9 @@ export class World {
       const live = resolvedGate(chosen.gate, chosen.hits);
       const delta = this.army.count - before;
       const side = chosen.x >= this.x ? -1.7 : 1.7;
-      this.float(this.x + side, 2.15, this.z - 0.35, formatGatePass(live, delta), '#ffffff');
+      this.float(this.x + side, 2.45, this.z + 0.4, formatGatePass(live, delta), '#ffffff');
+      this.particles.burst(chosen.x, 2.4, chosen.z, '#f8fafc', 16, 2.8, 2.2, 2.4);
+      this.smoke.puff(chosen.x, 1.8, chosen.z, '#e2e8f0', 8, 1.6);
       this.gatesPassed += 1;
       this.sfx.push(`gate:${live.op}`);
       this.particles.burst(chosen.x, 1.6, chosen.z, chosen.gate.golden ? '#f5c542' : '#86efac', 22, 3.1);
@@ -1948,7 +1990,7 @@ export class World {
     let blob = 0;
     const clashing = this.foes.some((foe) => foe.clashing && foe.count > 0);
     const cheering = this.victoryBeat > 0 || this.holdingVictory;
-    const strideScale = 1 + Math.min(1.2, Math.log2(Math.max(1, this.army.count)) * 0.13);
+    const strideScale = 1.18 + Math.min(1.55, Math.log2(Math.max(1, this.army.count)) * 0.18);
     for (const mat of this.poseMats) setStrideScale(mat, strideScale);
     const fork = this.forks.find((item) => this.z >= item.z && this.z <= item.z + item.length);
     const lane = fork?.lanes.find((item) => Math.abs(this.x - item.x) <= item.width / 2 + 0.05);
@@ -1956,14 +1998,17 @@ export class World {
       units.map((unit) => ({ tier: unit.tier, scale: tierScale(unit.tier) })),
       this.x,
       this.z - 1.85,
-      { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 7.0, depthDir: -1, maxDepth: lane ? 5.6 : 8.6 },
+      { maxWidth: lane ? Math.max(1.7, lane.width - 0.18) : 7.4, depthDir: -1, maxDepth: lane ? 5.6 : 8.8, heroX: this.x, heroZ: this.z + 3.45 },
     );
     this.hero.visible = this.army.count > 0 && !this.failed;
     const heroStride = this.reducedMotion ? 0 : Math.sin(this.time * 7.2);
-    const heroBob = this.reducedMotion ? 0 : Math.abs(heroStride) * 0.22;
+    const heroCheer = cheering && !this.reducedMotion;
+    const heroHop = heroCheer ? Math.abs(Math.sin(this.time * 6.6)) * 0.42 : 0;
+    const heroBob = this.reducedMotion ? 0 : heroCheer ? heroHop : Math.abs(heroStride) * 0.3;
     this.hero.position.set(this.x, heroBob, this.z + 3.45);
-    this.hero.rotation.set(this.reducedMotion ? 0 : -0.14, Math.PI, heroStride * 0.08);
+    this.hero.rotation.set(this.reducedMotion ? 0 : heroCheer ? -0.04 : -0.14, Math.PI, heroCheer ? Math.sin(this.time * 5.2) * 0.08 : heroStride * 0.1);
     this.hero.scale.setScalar(1.46);
+    setHeroCheer(this.hero, heroCheer ? 1 : 0, 0.2, this.time);
     units.forEach((unit, i) => {
       const mesh = this.soldierMeshes[unit.tier];
       const slot = buckets[unit.tier];
@@ -1979,8 +2024,8 @@ export class World {
       const collapse = clashing && front ? this.clashPulse : 0;
       const lunge = clashing ? 0.28 + beat * 0.16 : 0;
       const recoil = clashing && beat < -0.35 ? 0.08 : 0;
-      const hop = cheering ? Math.abs(beat) * 0.22 : 0;
-      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.3 : 0.28) * strideScale;
+      const hop = cheering ? Math.abs(beat) * 0.46 : 0;
+      const runBob = this.reducedMotion ? 0 : Math.abs(stride) * (cheering ? 0.12 : 0.4) * strideScale;
       const clear = place.x + sway;
       this.dummy.position.set(clear, wobble + runBob + Math.abs(beat) * 0.05 - collapse * 0.16 + hop, place.z + lunge - recoil - collapse * 0.12);
       this.dummy.scale.setScalar(scale * (clashing || cheering ? 1 + Math.max(0, beat) * 0.06 : 1) * (1 - collapse * 0.12));
@@ -1988,12 +2033,12 @@ export class World {
       this.dummy.rotation.set(clashing ? -0.22 - beat * 0.08 - collapse * 0.35 : lean - this.recoil * 0.08, Math.PI + sway * 1.2, beat * 0.1 + stride * 0.05 + collapse * 0.2);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(slot, this.dummy.matrix);
-      setPose(mesh, slot, i * 0.91, this.reducedMotion ? 0 : clashing ? 0.55 : cheering ? 1 : 1, this.recoil, 0);
+      setPose(mesh, slot, i * 0.91, this.reducedMotion ? 0 : clashing ? 0.55 : cheering ? 0 : 1, this.recoil, 0, cheering && !this.reducedMotion ? 1 : 0);
       {
         const lightX = this.view.night ? 1.05 : -1.12;
         const lightZ = this.view.night ? 0.78 : 0.86;
         this.dummy.position.set(clear + lightX * scale, 0.035, place.z + lightZ * scale);
-        this.dummy.scale.set(scale * 3.15, scale * 0.58, 1);
+        this.dummy.scale.set(scale * 3.55, scale * 0.72, 1);
         this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.78 : 0.78);
         this.dummy.updateMatrix();
         if (blob < this.blobs.count) {
@@ -2028,7 +2073,7 @@ export class World {
         tier: eliteCrowd && i === 0 ? ('heavy' as const) : tier,
         scale: eliteCrowd && i === 0 ? scale * 1.45 : scale,
       }));
-      const slots = layoutCrowd(members, foe.x, foe.z, { maxWidth: 5.6, depthDir: 1, rowGap: foe.clashing ? 0.58 : 0.66 });
+      const slots = layoutCrowd(members, foe.x, foe.z, { maxWidth: 6.1, depthDir: 1, rowGap: foe.clashing ? 0.78 : 0.92 });
       for (let i = 0; i < shown; i += 1) {
         const place = slots[i];
         if (!place) continue;
@@ -2039,7 +2084,7 @@ export class World {
         const front = place.z < foe.z + 0.35;
         const collapse = foe.clashing && front ? this.clashPulse : 0;
         const lunge = foe.clashing ? -0.26 - beat * 0.14 : 0;
-        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.38;
+        const runBob = this.reducedMotion ? 0 : Math.abs(Math.sin(this.time * 7.2 + i * 0.8)) * 0.52 * strideScale;
         this.dummy.position.set(place.x, bob + runBob + Math.abs(beat) * 0.04 - collapse * 0.18, place.z + lunge + collapse * 0.1);
         this.dummy.scale.setScalar(bodyScale * (foe.clashing ? 1 + Math.max(0, -beat) * 0.05 : 1) * (1 - collapse * 0.14));
         this.dummy.rotation.set(foe.clashing ? 0.2 + beat * 0.08 + collapse * 0.4 : 0, Math.PI, -beat * 0.08 - collapse * 0.18);
@@ -2121,7 +2166,7 @@ export class World {
       if (foe.count <= 0 || blob >= this.blobs.count) continue;
       const lightX = this.view.night ? 1.12 : -1.18;
       this.dummy.position.set(foe.x + lightX, 0.035, foe.z + 0.82);
-      this.dummy.scale.set(3.2, 0.62, 1);
+      this.dummy.scale.set(3.7, 0.78, 1);
       this.dummy.rotation.set(-Math.PI / 2, 0, this.view.night ? -0.78 : 0.78);
       this.dummy.updateMatrix();
       this.blobs.setMatrixAt(blob, this.dummy.matrix);
@@ -2202,6 +2247,8 @@ export class World {
         ry: (Math.random() - 0.5) * 3.4,
         rz: (Math.random() - 0.5) * 3.6,
         settled: false,
+        settleAge: 0,
+        bounces: 0,
       });
     }
   }
@@ -2226,6 +2273,8 @@ export class World {
         ry: (Math.random() - 0.5) * 7,
         rz: (Math.random() - 0.5) * 7,
         settled: false,
+        settleAge: 0,
+        bounces: 0,
       });
     }
     const hideNames = ['wall', 'gatehouse', 'base', 'arch-interior', 'arch-tympanum', 'door-back', 'smoke', 'hole', 'fire', 'crack-a', 'crack-b', 'crack-c', 'crack-d', 'crack-e', 'crack-f', 'cannon', 'gate-door', 'gate-door-arch', 'arch-cap', 'arch', 'plank-0', 'plank-1', 'plank-2', 'plank-3'];
@@ -2267,6 +2316,7 @@ export class World {
       rubble.position.set(side * (3.42 + (i % 3) * 0.26), 0.18, keepZ - 1.4 + Math.floor(i / 5) * 1.5 + (i % 2) * 0.45);
       rubble.rotation.y = (i - 4) * 0.16;
       rubble.castShadow = true;
+      rubble.receiveShadow = true;
       this.root.add(rubble);
       this.rubbleSpots.push({ x: rubble.position.x, z: rubble.position.z });
     }
@@ -2353,6 +2403,8 @@ export class World {
           ry: (Math.random() - 0.5) * 12,
           rz: (Math.random() - 0.5) * 12,
           settled: false,
+          settleAge: 0,
+          bounces: 0,
         });
       }
     }
@@ -2384,7 +2436,7 @@ export class World {
         mesh = glint;
       } else {
         const paper = new THREE.Mesh(
-          new THREE.BoxGeometry(0.13, 0.016, 0.17),
+          new THREE.BoxGeometry(0.2, 0.02, 0.26),
           new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.28, metalness: 0.42, emissive: color, emissiveIntensity: 0.35, transparent: true }),
         );
         paper.castShadow = true;
@@ -2438,55 +2490,49 @@ export class World {
       }
     }
     for (const bit of this.debris) {
-      if (Math.abs(bit.mesh.position.x) < 4.15) {
-        bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.7 : -4.7;
+      if (Math.abs(bit.mesh.position.x) < 4.2) {
+        bit.mesh.position.x += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 10;
+        bit.vx += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 8;
       }
       if (bit.settled) {
-        if (bit.mesh.userData.fade) {
-          bit.mesh.userData.fade = Math.max(0, bit.mesh.userData.fade - dt * 0.55);
-          const fade = bit.mesh.userData.fade;
-          bit.mesh.scale.setScalar(0.35 + fade * 0.65);
-          bit.mesh.traverse((obj) => {
-            if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
-              obj.material.transparent = true;
-              obj.material.opacity = 0.25 + fade * 0.75;
-            }
-          });
-          if (fade <= 0.02) bit.mesh.visible = false;
-        }
-        if (Math.abs(bit.mesh.position.x) < 4.15) {
-          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.7 : -4.7;
-        }
-        const keep = this.bosses[this.bosses.length - 1];
-        if (keep && Math.abs(bit.mesh.position.z - keep.z) < 5.2 && Math.abs(bit.mesh.position.x) < 4.15) {
-          bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.7 : -4.7;
-        }
+        bit.settleAge += dt;
+        const fadeStart = 0.38;
+        const fade = bit.settleAge <= fadeStart ? 1 : Math.max(0, 1 - (bit.settleAge - fadeStart) / 0.72);
+        bit.mesh.scale.setScalar(Math.max(0.08, fade));
+        bit.mesh.position.y = 0.16 - (1 - fade) * 0.12;
+        bit.mesh.traverse((obj) => {
+          if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+            obj.material.transparent = true;
+            obj.material.opacity = fade;
+          }
+        });
+        if (fade <= 0.02) bit.mesh.visible = false;
+        if (Math.abs(bit.mesh.position.x) < 4.2) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.75 : -4.75;
         continue;
       }
-      bit.vy -= (bit.mesh.userData.fade ? 9.5 : 14) * dt;
+      bit.vy -= 12.5 * dt;
       bit.mesh.position.x += bit.vx * dt;
       bit.mesh.position.y += bit.vy * dt;
       bit.mesh.position.z += bit.vz * dt;
-      if (Math.abs(bit.mesh.position.x) < 4.15) {
-        bit.mesh.position.x += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 18;
-        bit.vx += (bit.mesh.position.x >= 0 ? 1 : -1) * dt * 12;
-      }
-      if (bit.mesh.userData.fade && !bit.settled) {
-        bit.mesh.userData.fade = Math.max(0.15, bit.mesh.userData.fade - dt * 0.35);
-      }
       bit.mesh.rotation.x += bit.rx * dt;
       bit.mesh.rotation.y += bit.ry * dt;
       bit.mesh.rotation.z += bit.rz * dt;
       if (bit.mesh.position.y <= 0.16) {
         bit.mesh.position.y = 0.16;
-        bit.vy *= bit.mesh.userData.fade ? -0.46 : -0.28;
-        bit.vx *= 0.62;
-        bit.vz *= 0.62;
-        if (Math.abs(bit.vy) < 0.55) {
+        bit.bounces += 1;
+        bit.vy = Math.abs(bit.vy) * (bit.bounces < 3 ? 0.42 : 0);
+        bit.vx *= 0.7;
+        bit.vz *= 0.7;
+        bit.rx *= 0.55;
+        bit.ry *= 0.55;
+        bit.rz *= 0.55;
+        if (bit.bounces >= 3 || Math.abs(bit.vy) < 0.7) {
           bit.settled = true;
-          bit.mesh.rotation.x = 0.1;
-          bit.mesh.rotation.z = (Math.random() - 0.5) * 0.4;
-          if (Math.abs(bit.mesh.position.x) < 4.15) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.7 : -4.7;
+          bit.settleAge = 0;
+          bit.vy = 0;
+          bit.mesh.rotation.x = 0.12;
+          bit.mesh.rotation.z = (bit.mesh.position.x >= 0 ? 1 : -1) * 0.18;
+          if (Math.abs(bit.mesh.position.x) < 4.2) bit.mesh.position.x = bit.mesh.position.x >= 0 ? 4.75 : -4.75;
         }
       }
     }

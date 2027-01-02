@@ -2,10 +2,10 @@ import type { TierId } from './types.ts';
 
 /** Shoulder-to-shoulder width of one displayed unit at scale 1. */
 export const FORMATION_FOOT: Record<TierId, number> = {
-  basic: 0.98,
-  heavy: 1.16,
-  mech: 1.46,
-  giant: 2.02,
+  basic: 1.12,
+  heavy: 1.32,
+  mech: 1.62,
+  giant: 2.18,
 };
 
 export interface FormationMember {
@@ -59,7 +59,7 @@ export function layoutCrowd(
     const total = membersInRow.reduce((sum, member) => sum + unitFootprint(member), 0);
     let cursor = -total / 2;
     const stagger = rowIndex % 2 === 0 ? 0 : 0.06;
-    const rowDepth = Math.max(opts.rowGap ?? 0.64, ...membersInRow.map((member) => unitFootprint(member) * 0.72));
+    const rowDepth = Math.max(opts.rowGap ?? 0.92, ...membersInRow.map((member) => unitFootprint(member) * 0.86));
     for (const member of membersInRow) {
       const foot = unitFootprint(member);
       slots.push({
@@ -70,6 +70,7 @@ export function layoutCrowd(
     }
     depth += rowDepth;
   });
+  separateSlots(members, slots);
   return slots;
 }
 
@@ -81,14 +82,14 @@ export function layoutArmy(
   members: FormationMember[],
   originX: number,
   originZ: number,
-  opts: { maxWidth: number; depthDir?: 1 | -1; maxDepth?: number },
+  opts: { maxWidth: number; depthDir?: 1 | -1; maxDepth?: number; heroX?: number; heroZ?: number },
 ): FormationSlot[] {
   const slots: FormationSlot[] = members.map(() => ({ x: originX, z: originZ }));
   if (members.length === 0) return slots;
   const dir = opts.depthDir ?? -1;
   const groups: Record<TierId, number[]> = { basic: [], heavy: [], mech: [], giant: [] };
   members.forEach((member, index) => groups[member.tier].push(index));
-  const width = Math.min(opts.maxWidth, 7.2);
+  const width = Math.min(opts.maxWidth, 7.6);
 
   let depth = 0;
   depth = placeBand(members, slots, groups.heavy, originX, originZ, dir, depth, width, 0);
@@ -100,18 +101,23 @@ export function layoutArmy(
   }
   separateSlots(members, slots);
   const limit = width * 0.5;
-  for (let i = 0; i < slots.length; i += 1) {
-    const radius = unitRadius(members[i]!);
-    const lo = originX - limit + radius;
-    const hi = originX + limit - radius;
-    slots[i]!.x = lo > hi ? originX : Math.min(hi, Math.max(lo, slots[i]!.x));
-  }
+  const clampX = () => {
+    for (let i = 0; i < slots.length; i += 1) {
+      const radius = unitRadius(members[i]!);
+      const lo = originX - limit + radius;
+      const hi = originX + limit - radius;
+      slots[i]!.x = lo > hi ? originX : Math.min(hi, Math.max(lo, slots[i]!.x));
+    }
+  };
+  clampX();
   separateSlots(members, slots);
-  for (let i = 0; i < slots.length; i += 1) {
-    const radius = unitRadius(members[i]!);
-    const lo = originX - limit + radius;
-    const hi = originX + limit - radius;
-    slots[i]!.x = lo > hi ? originX : Math.min(hi, Math.max(lo, slots[i]!.x));
+  clampX();
+  if (opts.heroX !== undefined && opts.heroZ !== undefined) {
+    pushOffHero(members, slots, opts.heroX, opts.heroZ);
+    clampX();
+    separateSlots(members, slots);
+    pushOffHero(members, slots, opts.heroX, opts.heroZ);
+    clampX();
   }
   const maxDepth = opts.maxDepth ?? (width < 3.2 ? 5.2 : Number.POSITIVE_INFINITY);
   if (Number.isFinite(maxDepth)) {
@@ -155,10 +161,10 @@ function placeBand(
   let width = 0;
   const flush = () => {
     if (row.length === 0) return;
-    const gap = maxWidth < 3.2 ? 0.62 : 0.96;
+    const gap = maxWidth < 3.2 ? 0.7 : 1.12;
     const total = row.reduce((sum, index) => sum + unitFootprint(members[index]!), 0) + Math.max(0, row.length - 1) * gap;
     let cursor = -total / 2;
-    const rowDepth = Math.max(...row.map((index) => unitRadius(members[index]!) * 3.15));
+    const rowDepth = Math.max(...row.map((index) => unitRadius(members[index]!) * 3.35));
     for (const index of row) {
       const foot = unitFootprint(members[index]!);
       slots[index] = {
@@ -173,7 +179,7 @@ function placeBand(
   };
   for (const index of ids) {
     const foot = unitFootprint(members[index]!);
-    const gap = maxWidth < 3.2 ? 0.62 : 0.96;
+    const gap = maxWidth < 3.2 ? 0.7 : 1.12;
     if (row.length > 0 && width + foot + gap > maxWidth) flush();
     row.push(index);
     width += foot + gap;
@@ -182,8 +188,27 @@ function placeBand(
   return depth;
 }
 
+function pushOffHero(members: FormationMember[], slots: FormationSlot[], heroX: number, heroZ: number): void {
+  for (let i = 0; i < slots.length; i += 1) {
+    const slot = slots[i]!;
+    const need = unitRadius(members[i]!) + 0.72;
+    let dx = slot.x - heroX;
+    let dz = slot.z - heroZ;
+    let dist = Math.hypot(dx, dz);
+    if (dist >= need) continue;
+    if (dist < 0.001) {
+      dx = 0.04;
+      dz = -0.08;
+      dist = Math.hypot(dx, dz);
+    }
+    const push = need - dist;
+    slot.x += (dx / dist) * push;
+    slot.z += (dz / dist) * push;
+  }
+}
+
 function separateSlots(members: FormationMember[], slots: FormationSlot[]): void {
-  for (let pass = 0; pass < 14; pass += 1) {
+  for (let pass = 0; pass < 18; pass += 1) {
     for (let i = 0; i < slots.length; i += 1) {
       for (let j = i + 1; j < slots.length; j += 1) {
         const a = slots[i]!;

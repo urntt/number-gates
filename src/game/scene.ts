@@ -96,7 +96,7 @@ export class GameScene {
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
 
-    this.roadTex = makeRoadTexture();
+    this.roadTex = makeRoadTexture('grass');
     this.road = new THREE.Mesh(
       new THREE.PlaneGeometry(9.2, 520),
       new THREE.MeshStandardMaterial({ map: this.roadTex, color: '#ffffff', roughness: 0.62, metalness: 0.04 }),
@@ -226,6 +226,10 @@ export class GameScene {
     const sky = theme === 'desert' ? '#f0c27a' : theme === 'snow' ? '#d6e6f5' : theme === 'night' ? '#070b16' : '#8ec8f5';
     (this.ground.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#2a2422' : ground);
     (this.road.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#f0e2d0' : '#ffffff');
+    this.roadTex.dispose();
+    this.roadTex = makeRoadTexture(theme);
+    (this.road.material as THREE.MeshStandardMaterial).map = this.roadTex;
+    (this.road.material as THREE.MeshStandardMaterial).needsUpdate = true;
     (this.shoulderL.material as THREE.MeshStandardMaterial).color.set(shoulder);
     this.scene.background = new THREE.Color(sky);
     this.trees.visible = theme === 'grass' || theme === 'snow' || theme === 'night';
@@ -244,8 +248,8 @@ export class GameScene {
     (this.barrels.material as THREE.MeshStandardMaterial).color.set(theme === 'night' ? '#7f1d1d' : theme === 'desert' ? '#92400e' : '#b45309');
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.set(theme === 'night' ? '#1a2236' : theme === 'desert' ? '#f3d7a1' : theme === 'snow' ? '#e2eef8' : '#c5ddf2');
-      this.scene.fog.near = theme === 'night' ? 42 : 36;
-      this.scene.fog.far = theme === 'night' ? 162 : 150;
+      this.scene.fog.near = theme === 'night' ? 28 : theme === 'desert' ? 32 : 30;
+      this.scene.fog.far = theme === 'night' ? 148 : theme === 'desert' ? 168 : 156;
     }
     if (this.night) {
       this.hemi.color.set('#d7e4ff');
@@ -306,7 +310,8 @@ export class GameScene {
     }
     const beat = Math.max(0, Math.min(1, intro));
     const targetX = x * 0.3;
-    const drift = celebrating && !this.reducedMotion ? Math.sin(this.camClock * 0.55) * 0.55 : 0;
+    const drift = celebrating && !this.reducedMotion ? Math.sin(this.camClock * 0.42) * 1.15 : 0;
+    const orbit = celebrating && !this.reducedMotion ? Math.cos(this.camClock * 0.42) * 0.85 : 0;
     const targetY = 4.7 + pull * 0.18 + beat * 0.6 - (celebrating ? 0.35 : 0) + (collapsing ? 2.1 : 0) + (narrow ? 1.0 : 0);
     const targetZ = z - 12.2 - pull * 0.82 - beat * 0.6 + (celebrating ? 2.6 : 0) - (collapsing ? 7.2 : 0) - (narrow ? 2.2 : 0);
     const jump = Math.abs(targetZ - this.camZ) > 28 || Math.abs(focusZ - this.lookZ) > 28;
@@ -315,8 +320,8 @@ export class GameScene {
     this.camY += (targetY - this.camY) * k;
     this.camZ += (targetZ - this.camZ) * k;
     this.lookZ += (focusZ - this.lookZ) * k;
-    this.camera.position.set(this.camX + jx + drift, this.camY + jy, this.camZ);
-    this.camera.lookAt(x * 0.45 + drift * 0.35, 0.34 + beat * 0.82, this.lookZ);
+    this.camera.position.set(this.camX + jx + drift, this.camY + jy + orbit * 0.12, this.camZ + orbit * 0.35);
+    this.camera.lookAt(x * 0.45 + drift * 0.45, 0.42 + beat * 0.82, this.lookZ);
 
     this.sky.position.set(0, 0, z + 20);
     this.ground.position.z = z + 140;
@@ -354,7 +359,7 @@ export class GameScene {
         const lane = 6.6 + (i % 6) * 0.62;
         const zz = z - 18 + ((i * 6.7 + z * 0.12) % 96);
         this.dummy.position.set(side * lane, 0, zz);
-        this.dummy.scale.setScalar(0.9 + (i % 5) * 0.1);
+        this.dummy.scale.setScalar(0.68 + (i % 7) * 0.14);
         this.dummy.rotation.set(0, i * 0.7, 0);
       }
       this.dummy.updateMatrix();
@@ -384,8 +389,8 @@ export class GameScene {
 
     for (let i = 0; i < 12; i += 1) {
       const side = i % 2 === 0 ? -1 : 1;
-      this.dummy.position.set(side * (22 + (i % 3) * 6), -2.4, z + 70 + i * 9);
-      this.dummy.scale.set(18 + (i % 3) * 5, 8 + (i % 4), 12);
+      this.dummy.position.set(side * (26 + (i % 3) * 8), -3.2, z + 78 + i * 11);
+      this.dummy.scale.set(22 + (i % 4) * 6, 10 + (i % 5) * 1.4, 16);
       this.dummy.rotation.set(0, 0, 0);
       this.dummy.updateMatrix();
       this.hills.setMatrixAt(i, this.dummy.matrix);
@@ -394,8 +399,8 @@ export class GameScene {
 
     for (let i = 0; i < 9; i += 1) {
       const side = i % 2 === 0 ? -1 : 1;
-      this.dummy.position.set(side * (10 + (i % 4) * 7), 4.5, z + 118 + (i % 3) * 8);
-      this.dummy.scale.set(14 + (i % 3) * 3, 16 + (i % 4) * 2, 12);
+      this.dummy.position.set(side * (14 + (i % 4) * 8), 3.2, z + 128 + (i % 3) * 10);
+      this.dummy.scale.set(18 + (i % 3) * 4, 20 + (i % 4) * 3, 16);
       this.dummy.rotation.set(0, i * 0.4, 0);
       this.dummy.updateMatrix();
       this.mountains.setMatrixAt(i, this.dummy.matrix);
@@ -547,24 +552,54 @@ function makeSky(): THREE.CanvasTexture {
   return tex;
 }
 
-function makeRoadTexture(): THREE.CanvasTexture {
+function makeRoadTexture(theme: 'grass' | 'desert' | 'snow' | 'night'): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 512;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#4e555e';
+  const base = theme === 'desert' ? '#8a6a3e' : theme === 'snow' ? '#6b7280' : theme === 'night' ? '#3f3a36' : '#4a524c';
+  ctx.fillStyle = base;
   ctx.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 160; i += 1) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.16)';
-    ctx.fillRect((i * 37) % 256, (i * 53) % 512, 22, 12);
+  for (let y = 0; y < 512; y += 16) {
+    for (let x = 0; x < 256; x += 16) {
+      const shade = ((x * 13 + y * 7) % 9) - 4;
+      ctx.fillStyle = `rgba(255,255,255,${0.03 + Math.max(0, shade) * 0.012})`;
+      ctx.fillRect(x, y, 16, 16);
+      ctx.strokeStyle = 'rgba(20, 16, 12, 0.18)';
+      ctx.strokeRect(x + 0.5, y + 0.5, 15, 15);
+    }
   }
-  ctx.fillStyle = '#f7f1e4';
-  ctx.fillRect(6, 0, 18, 512);
-  ctx.fillRect(232, 0, 18, 512);
-  ctx.fillStyle = '#f6c445';
+  for (let i = 0; i < 220; i += 1) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.18)';
+    ctx.fillRect((i * 37) % 256, (i * 53) % 512, 10 + (i % 5) * 4, 4 + (i % 3) * 3);
+  }
+  ctx.strokeStyle = theme === 'desert' ? 'rgba(92, 58, 24, 0.45)' : 'rgba(18, 16, 14, 0.42)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 18; i += 1) {
+    ctx.beginPath();
+    ctx.moveTo(28 + (i * 19) % 190, (i * 47) % 512);
+    ctx.lineTo(48 + (i * 23) % 180, ((i * 47) % 512) + 28);
+    ctx.stroke();
+  }
+  ctx.fillStyle = theme === 'desert' ? '#d6b06a' : theme === 'snow' ? '#e2e8f0' : '#c4b8a4';
+  ctx.fillRect(0, 0, 22, 512);
+  ctx.fillRect(234, 0, 22, 512);
+  ctx.fillStyle = theme === 'snow' ? '#f8fafc' : '#f7f1e4';
+  ctx.fillRect(8, 0, 8, 512);
+  ctx.fillRect(240, 0, 8, 512);
+  if (theme === 'snow') {
+    for (let i = 0; i < 26; i += 1) {
+      const side = i % 2 === 0 ? 10 : 214;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.92)' : 'rgba(226, 232, 240, 0.78)';
+      ctx.beginPath();
+      ctx.ellipse(side + (i % 4) * 4, (i * 41) % 512, 16 + (i % 3) * 4, 10, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.fillStyle = theme === 'desert' ? '#f3d27a' : '#f6c445';
   for (let y = 0; y < 512; y += 64) ctx.fillRect(116, y, 24, 40);
-  ctx.fillStyle = 'rgba(18, 16, 14, 0.38)';
-  for (let i = 0; i < 28; i += 1) ctx.fillRect(30 + (i * 17) % 180, (i * 29) % 512, 30, 5);
+  ctx.fillStyle = 'rgba(18, 16, 14, 0.32)';
+  for (let i = 0; i < 36; i += 1) ctx.fillRect(30 + (i * 17) % 180, (i * 29) % 512, 34, 4);
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
