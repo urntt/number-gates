@@ -361,29 +361,28 @@ function paintCue(ctx: CanvasRenderingContext2D, cue: 'good' | 'bad' | 'power' |
   ctx.lineWidth = far ? 12 : 8;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const s = far ? 2.15 : 1;
+  const s = far ? 1.15 : 1;
   if (cue === 'bad') {
     ctx.fillRect(w * 0.16, h * 0.12, w * 0.2 * s, 22 * s);
     ctx.strokeRect(w * 0.16, h * 0.12, w * 0.2 * s, 22 * s);
   } else if (cue === 'power') {
     ctx.beginPath();
-    ctx.moveTo(w * 0.5, h * 0.14);
-    ctx.lineTo(w * 0.5 + 0.08 * w * s, h * 0.22);
-    ctx.lineTo(w * 0.5, h * 0.22 + 0.08 * h * s);
-    ctx.lineTo(w * 0.5 - 0.08 * w * s, h * 0.22);
+    ctx.moveTo(w * 0.5, h * 0.1);
+    ctx.lineTo(w * 0.5 + 0.07 * w * s, h * 0.18);
+    ctx.lineTo(w * 0.5, h * 0.18 + 0.07 * h * s);
+    ctx.lineTo(w * 0.5 - 0.07 * w * s, h * 0.18);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
   } else {
     ctx.beginPath();
-    ctx.moveTo(w * 0.18, h * 0.26);
-    ctx.lineTo(w * 0.28, h * 0.1);
-    ctx.lineTo(w * 0.38, h * 0.26);
+    ctx.moveTo(w * 0.18, h * 0.22);
+    ctx.lineTo(w * 0.28, h * 0.08);
+    ctx.lineTo(w * 0.38, h * 0.22);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillRect(w * 0.25, h * 0.22, w * 0.06 * s, h * 0.12 * s);
-    ctx.fillRect(w * 0.2, h * 0.25, w * 0.16 * s, 18 * s);
+    ctx.fillRect(w * 0.25, h * 0.2, w * 0.06 * s, h * 0.08 * s);
   }
   ctx.restore();
 }

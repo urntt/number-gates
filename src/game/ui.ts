@@ -100,16 +100,23 @@ export class GameUI {
         const hud = document.getElementById('hud-count');
         const rect = hud?.getBoundingClientRect();
         const layer = this.floatLayer?.getBoundingClientRect();
+        const k = Math.min(1, item.age / 0.58);
+        const ease = 1 - (1 - k) * (1 - k);
         if (rect && layer) {
           const tx = rect.left + rect.width / 2 - layer.left;
           const ty = rect.top + rect.height / 2 - layer.top;
-          const k = Math.min(1, item.age / 0.55);
-          const x = Number.parseFloat(item.el.dataset.sx ?? '0') + (tx - Number.parseFloat(item.el.dataset.sx ?? '0')) * k;
-          const y = Number.parseFloat(item.el.dataset.sy ?? '0') + (ty - Number.parseFloat(item.el.dataset.sy ?? '0')) * k;
-          item.el.style.left = `${x}px`;
-          item.el.style.top = `${y}px`;
+          const sx = Number.parseFloat(item.el.dataset.sx ?? '0');
+          const sy = Number.parseFloat(item.el.dataset.sy ?? '0');
+          item.el.style.left = `${sx + (tx - sx) * ease}px`;
+          item.el.style.top = `${sy + (ty - sy) * ease}px`;
         }
-        item.el.style.transform = `translate(-50%, -50%) scale(${1.18 - fade * 0.4})`;
+        const flyFade = k < 0.72 ? 1 : Math.max(0, 1 - (k - 0.72) / 0.28);
+        item.el.style.opacity = `${flyFade}`;
+        item.el.style.transform = `translate(-50%, -50%) scale(${1.12 - ease * 0.78})`;
+        if (item.age >= 0.62) {
+          item.el.remove();
+          continue;
+        }
       } else {
         item.el.style.transform = `translate(-50%, ${-50 - fade * 70}%)`;
       }
@@ -675,6 +682,12 @@ export class GameUI {
         }
         bossWrap.classList.remove('hidden');
         this.paintBoss();
+        if (this.floatLayer) {
+          for (const banner of this.floatLayer.querySelectorAll<HTMLElement>('.floater.banner')) {
+            const top = Number.parseFloat(banner.style.top);
+            if (Number.isFinite(top) && top < 168) banner.style.top = '168px';
+          }
+        }
         const bossBar = document.getElementById('boss-bar');
         if (bossBar) bossBar.style.width = `${Math.max(0, (snap.bossHp / snap.bossMax) * 100)}%`;
         setText('boss-name', `${t(lang, 'castle')} ${Math.ceil(snap.bossHp)} / ${Math.ceil(snap.bossMax)}`);
@@ -767,12 +780,14 @@ export class GameUI {
     this.root.innerHTML = `
       <div class="screen solid overlay interactive result ${opts.win ? 'win' : 'lose'}">
         <div class="sheet result-sheet meta-sheet">
-          <div class="result-badge">${opts.win ? t(lang, 'win') : t(lang, 'lose')}</div>
+          <div class="result-head">
+            <div class="result-badge">${opts.win ? t(lang, 'win') : t(lang, 'lose')}</div>
+            <h1 class="title">${opts.title}</h1>
+            ${stars}
+          </div>
           <div class="result-flourish" aria-hidden="true">${(opts.win ? [0, 1, 2, 3] : [0, 1, 2]).map(() => `<img alt="" src="${portraitUrl('recruit')}">`).join('')}</div>
           <div class="result-burst" aria-hidden="true">${opts.win ? '<b></b><b></b><b></b><b></b><b></b>' : ''}</div>
-          <h1 class="title">${opts.title}</h1>
           <p class="subtitle">${opts.win ? t(lang, 'winSub') : t(lang, 'loseSub')}</p>
-          ${stars}
           <div class="result-lines">${opts.lines.map((line) => `<p>${line}</p>`).join('')}</div>
           <div class="stack">
             <button data-act="primary">${opts.primary}</button>
